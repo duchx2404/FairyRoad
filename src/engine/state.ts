@@ -310,7 +310,7 @@ function loadMeta(): Meta {
       googleClientId: '744884064365-0lt381v4e24g1ihe6botta6tf4dripuv.apps.googleusercontent.com',
       serverUrl: 'http://localhost:3001',
       url: 'http://127.0.0.1:11434',
-      model: 'huihui_ai/qwen3-abliterated:14b',
+      model: 'huihui_ai/gemma-4-abliterated:12b',
       aiBio: true,
       anim: true,
       free: true,
@@ -325,6 +325,8 @@ function loadMeta(): Meta {
     const karma = Math.max(m.karma ?? 0, 9999999);
     const karmaTotal = Math.max(m.karmaTotal ?? 0, 9999999);
     const settings = { ...base.settings, ...(m.settings || {}) };
+    // Qwen3 14B đã gỡ khỏi máy (2026-11-11), thay bằng Gemma 4 12B: cài đặt cũ còn trỏ Qwen thì chuyển sang
+    if (settings.model === 'huihui_ai/qwen3-abliterated:14b') settings.model = base.settings.model;
     if (!settings.geminiModel || settings.geminiModel === 'gemini-2.5-flash') {
       settings.geminiModel = 'gemini-flash-latest';
     }
