@@ -4,4 +4,10 @@ __pycache__/
 *.pyc
 *.log
 
-/public/generated/song-tu/
+# Bí mật: không bao giờ đưa lên GitHub
+OAuth client/
+client_secret*.json
+.env
+.env.*
+
+/public/generated/

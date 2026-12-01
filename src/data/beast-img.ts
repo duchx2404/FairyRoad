@@ -1,0 +1,22 @@
+// Sinh bởi tools/ve_yeu_thu.py: cỡ hình yêu thú trong public/thu.
+export const BEAST_IMG: Record<string, [number, number]> = {
+  bang_hung: [397, 640],
+  hac_lang: [640, 579],
+  hai_giao: [640, 626],
+  khong_trung: [640, 599],
+  lang_vuong: [568, 640],
+  liet_su: [554, 640],
+  loi_thu: [640, 552],
+  ma_anh: [586, 640],
+  ngo_cong: [640, 587],
+  phe_kim: [640, 417],
+  sa_hat: [640, 606],
+  thanh_mang: [640, 597],
+  thiet_tru: [640, 615],
+  thu_yeu: [640, 640],
+  thuy_te: [640, 530],
+  tu_dieu: [596, 640],
+  tuyet_ho: [620, 640],
+  vien: [640, 639],
+  xich_ho: [636, 640],
+};

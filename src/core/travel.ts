@@ -1,0 +1,61 @@
+// Đi lại và hiểu biết về bản đồ. Đi từng chặng; chặng hiểm có thể gặp chuyện giữa đường và dừng lại ở đó.
+import { AMBUSH, startAmbush } from './battle.ts';
+import { passTime } from './cultivation.ts';
+import { drawEvent, hasEvent } from './events.ts';
+import { PlayerError, type Ctx, type RunState } from './state.ts';
+import { travelYears, type Route, type World } from './world.ts';
+
+/** Xác suất gặp chuyện mỗi chặng cho một bậc nguy hiểm. */
+const ROAD_RISK = 0.06;
+
+/** Tới nơi: biết rõ chỗ này và nghe nói các nơi kề. */
+export function discover(run: RunState, world: World, id: string): void {
+  run.map[id] = 'den';
+  for (const n of world.next(id)) run.map[n.id] ??= 'nghe';
+}
+
+export interface TravelPlan {
+  route?: Route;
+  years: number;
+  block?: string;
+}
+
+/** Tính trước chuyến đi; không đổi gì. Chỉ đi qua nơi đã từng tới, đích chỉ cần nghe nói. */
+export function travelPlan(run: RunState, world: World, to: string): TravelPlan {
+  if (to === run.place) return { years: 0, block: 'Đang ở đây rồi.' };
+  if (!world.places.has(to) || !run.map[to]) return { years: 0, block: 'Chưa biết nơi này.' };
+  const known = (id: string) => run.map[id] === 'den';
+  const route = world.route(run.place, to, run.player.realm, known);
+  if (!route) {
+    const ever = world.route(run.place, to, 99, known);
+    return { years: 0, block: ever ? 'Đường quá hiểm, cảnh giới chưa đủ.' : 'Chưa biết đường tới.' };
+  }
+  return { route, years: travelYears(route.len, run.player.realm) };
+}
+
+/** Trả true nếu tới nơi, false nếu bị chặn giữa đường (sự kiện ở run.active, trận ở run.battle) hoặc hết thọ. */
+export function travel(ctx: Ctx, to: string): boolean {
+  const { run, world } = ctx;
+  if (run.active) throw new PlayerError('Đang có việc dở.');
+  const plan = travelPlan(run, world, to);
+  if (plan.block || !plan.route) throw new PlayerError(plan.block ?? 'Không đi được.');
+  const { path } = plan.route;
+  for (let i = 1; i < path.length; i++) {
+    const road = world.next(run.place).filter((n) => n.id === path[i] && (n.road.minRealm ?? 0) <= run.player.realm)
+      .sort((a, b) => a.road.len - b.road.len)[0].road;
+    passTime(ctx, travelYears(road.len, run.player.realm));
+    if (run.dead) return false;
+    run.place = path[i];
+    discover(run, world, path[i]);
+    const danger = world.place(path[i]).danger;
+    if (hasEvent(ctx, 'duong') && ctx.rng.chance(danger * ROAD_RISK)) {
+      drawEvent(ctx, 'duong');
+      return i === path.length - 1;
+    }
+    if (danger >= 2 && ctx.rng.chance(danger * AMBUSH)) {
+      startAmbush(ctx);
+      return i === path.length - 1;
+    }
+  }
+  return true;
+}
