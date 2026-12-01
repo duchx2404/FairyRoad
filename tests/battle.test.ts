@@ -3,20 +3,22 @@ import { test } from 'node:test';
 import { autoAct, battleAct, battleItems, beastFoes, burnCost, canUse, canUy, elMult, estimate, fightPreview, fleeChance, humanFoes, huntBlock, huntHint, intentView, me, order, playerUnit, sparBlock, startAmbush, startBattle, startHunt, startSpar, type BattleOpts } from '../src/core/battle.ts';
 import { cultivate } from '../src/core/cultivation.ts';
 import type { BattleAct, BattleEnd, BattleState, El, StateId, Unit } from '../src/core/battle-types.ts';
-import { unit, validateEvents, type EventDef } from '../src/core/events.ts';
+import { validateEvents, type EventDef } from '../src/core/events.ts';
 import { Game, huntYears, sparYears } from '../src/core/game.ts';
 import { addNpc } from '../src/core/npc.ts';
 import { keyed, Rng } from '../src/core/rng.ts';
 import { pack, unpack, type Store } from '../src/core/save.ts';
 import { createRun, lifespan, SAVE_VERSION, type Ctx, type RunState } from '../src/core/state.ts';
+import { INNATE } from '../src/core/study.ts';
 import { World } from '../src/core/world.ts';
 import { BEASTS } from '../src/data/beasts.ts';
 import { EVENTS } from '../src/data/events/index.ts';
 import { k } from '../src/data/events/dsl.ts';
 import { ITEMS } from '../src/data/items.ts';
-import { npcPath, PATH_IDS, PATHS, skillsFor } from '../src/data/paths.ts';
-import { REALMS } from '../src/data/realms.ts';
+import { npcPath, npcSkills, PATH_IDS, PATHS } from '../src/data/paths.ts';
+import { REALMS, unitOf } from '../src/data/realms.ts';
 import { SKILLS } from '../src/data/skills.ts';
+import { teach } from './bot.ts';
 
 class Mem implements Store {
   m = new Map<string, string>();
@@ -29,8 +31,9 @@ const W = new World({
   places: [{ id: 'x', name: 'X', kind: 'rung', region: 'r', x: 0, y: 0, danger: 3, qi: 1 }, { id: 'y', name: 'Y', kind: 'thon', region: 'r', x: 1, y: 0, danger: 0, qi: 1 }],
 });
 const mkRun = (seed = 's', path: (typeof PATH_IDS)[number] = 'kiem', realm = 2, stage = 1): RunState => {
-  const run = createRun({ seed, name: 'Thử', gender: 'nam', path }, W);
-  Object.assign(run.player, { realm, stage, el: 'kim', stats: { can: 10, ngo: 10, than: 10, khi: 10 } });
+  const run = createRun({ seed, name: 'Thử', gender: 'nam' }, W);
+  Object.assign(run.player, { realm, stage, el: 'kim', stones: 20, bag: {}, stats: { can: 10, ngo: 10, than: 10, khi: 10 } });
+  teach(run, path);
   return run;
 };
 const ctxOf = (run: RunState): Ctx => ({ run, rng: new Rng(run.rng), events: new Map(), world: W, news: new Map() });
@@ -77,13 +80,13 @@ test('mọi chiêu, lối, loài hợp lệ', () => {
     if (s.ult) assert.ok(s.fx.startsWith('tk_') && s.cooldown, id);
   }
   assert.equal(SKILLS.thuong.cost, 0);
-  const used = new Set(['thuong']);
+  const used = new Set(['thuong', INNATE]);
   for (const p of PATH_IDS) {
     assert.equal(PATHS[p].skills.length, 5);
     for (const s of PATHS[p].skills) { assert.ok(SKILLS[s.id], s.id); assert.ok(!used.has(s.id), s.id); used.add(s.id); }
     assert.equal(SKILLS[PATHS[p].skills[3].id].fx, `tk_${p}`);
-    assert.deepEqual([0, 1, 2, 3, 4, 9].map((r) => skillsFor(p, r, 0).length), [0, 1, 3, 4, 5, 5]);
-    assert.equal(skillsFor(p, 1, 2).length, 2);
+    assert.deepEqual([0, 1, 2, 3, 4, 9].map((r) => npcSkills(p, r, 0).length), [0, 1, 3, 4, 5, 5]);
+    assert.equal(npcSkills(p, 1, 2).length, 2);
   }
   for (const [id, b] of Object.entries(BEASTS)) {
     assert.equal(id, b.id);
@@ -350,17 +353,22 @@ test('thắng: thương thế, linh thạch, tu vi, vật phẩm áp đúng mộ
 
 test('vật phẩm trong trận: một món mỗi hiệp, đúng công dụng', () => {
   const run = mkRun();
-  Object.assign(run.player.bag, { hoi: 2, bua: 1, tinh: 1, thao: 1, khoang: 3 });
+  Object.assign(run.player.bag, { 'hoi.2': 2, hoi: 1, 'bua.2': 1, tinh: 1, thao: 1, khoang: 3 });
   const { b, p, f, act } = arena({ run, foe: { k: 3 } });
   f.atk = 0.1;
-  assert.deepEqual(battleItems(run).map((x) => x.id).sort(), ['bua', 'hoi', 'thao', 'tinh']);
+  assert.deepEqual(battleItems(run).map((x) => x.id).sort(), ['bua.2', 'hoi', 'hoi.2', 'thao', 'tinh']);
+  p.hp = 10;
+  act({ do: 'vat', id: 'hoi.2' });
+  assert.equal(p.hp, 10 + Math.round(p.maxHp * 0.4));
+  assert.equal(run.player.bag['hoi.2'], 1);
+  assert.throws(() => act({ do: 'vat', id: 'bua.2' }), /một vật/);
+  act({ do: 'het_luot' });
+  // Phẩm thấp ở cảnh giới cao: dược lực chỉ còn ba phần mười.
   p.hp = 10;
   act({ do: 'vat', id: 'hoi' });
-  assert.equal(p.hp, 10 + Math.round(p.maxHp * 0.4));
-  assert.equal(run.player.bag.hoi, 1);
-  assert.throws(() => act({ do: 'vat', id: 'bua' }), /một vật/);
+  assert.equal(p.hp, 10 + Math.round(p.maxHp * 0.12));
   act({ do: 'het_luot' });
-  act({ do: 'vat', id: 'bua' });
+  act({ do: 'vat', id: 'bua.2' });
   assert.equal(p.shield, Math.round(p.maxHp * 0.3));
   act({ do: 'het_luot' });
   put(p, 'cam', 3); put(p, 'me', 3); put(p, 'doc', 3, 1);
@@ -372,7 +380,7 @@ test('vật phẩm trong trận: một món mỗi hiệp, đúng công dụng', 
 
 const game = (seed: string, o: { events?: EventDef[]; path?: (typeof PATH_IDS)[number]; store?: Store; realm?: number } = {}) => {
   const g = new Game({ store: o.store ?? new Mem(), world: W, events: o.events, items: ITEMS });
-  g.newRun({ seed, name: 'Thử', gender: 'nam', path: o.path ?? 'kiem' }, (r) => { r.player.realm = o.realm ?? 2; r.place = 'x'; });
+  g.newRun({ seed, name: 'Thử', gender: 'nam' }, (r) => { Object.assign(r.player, { realm: o.realm ?? 2, stones: 20, bag: {} }); r.place = 'x'; teach(r, o.path ?? 'kiem'); });
   return g;
 };
 
@@ -510,7 +518,7 @@ test('thoát, hoà, thua trong trận sự kiện: chỉ áp phần hợp với 
     let x = play(0, end);
     assert.equal(x.o.text.length, 1);
     assert.doesNotMatch(x.o.text[0], /Bại/);
-    assert.deepEqual([x.p.stones, x.n.affinity, x.p.progress, x.p.injury, x.p.demon, x.p.bag], [1000, 0, 0.5, 0, 0, {}]);
+    assert.deepEqual([x.p.stones, x.n.affinity, x.p.progress, x.p.injury, x.p.demon, x.p.bag.thao], [1000, 0, 0.5, 0, 0, undefined]);
     assert.deepEqual([x.r.flags.duoc, x.r.flags.hong, x.r.later!.map((l) => l.id)], [undefined, true, ['xau']]);
     assert.ok(Math.abs(x.r.year - 1000.1) < 1e-9);
     x = play(1, end);
@@ -519,7 +527,7 @@ test('thoát, hoà, thua trong trận sự kiện: chỉ áp phần hợp với 
   const lost = play(0, 'thua');
   assert.equal(lost.o.text.length, 1);
   assert.match(lost.o.text[0], /lết dậy/);
-  assert.equal(lost.p.stones, 600 + 5 * lost.u);
+  assert.deepEqual([lost.p.stones, lost.n.affinity, lost.p.bag.thao], [600, 0, undefined]); // chỉ mất 40%, không kèm thưởng vô cớ
   const spared = play(1, 'thua');
   assert.deepEqual(spared.o.text, ['Bại.']);
   assert.equal(spared.p.stones, 1000 - 5 * spared.u);
@@ -529,13 +537,13 @@ test('thoát, hoà, thua trong trận sự kiện: chỉ áp phần hợp với 
 test('giá trả lúc vào trận: vật và linh thạch kể lại khi đóng, sống qua tải lại', () => {
   const store = new Mem(), events: EventDef[] = [{ id: 'e', title: 'T', text: 'a', weight: 1, choices: [{ ...k('Đ', 'luc 12 thu', 'Thắng.', 'Bại.', '', 'lt-1 vat.thao-1') }, { text: 'bỏ' }] }];
   let g = game('gia', { events, store });
-  g.run!.player.bag = { thao: 2 };
+  g.run!.player.bag = { 'thao.2': 2 };
   g.run!.active = { id: 'e' };
   assert.ok(g.choose(0));
   g = new Game({ store, world: W, events, items: ITEMS });
   g.run!.battle!.end = 'thoat';
   g.battle({ do: 'dong' });
-  assert.deepEqual(g.outcome!.items, [['thao', -1]]);
+  assert.deepEqual(g.outcome!.items, [['thao.2', -1]]);
   assert.deepEqual(g.outcome!.changes, [`Linh thạch -${g.unit()}`]);
 });
 
@@ -595,12 +603,12 @@ test('phần thưởng: linh thạch, tu vi đúng công thức; kẻ kém, ch�
   const one = win(4, 1);
   let s = one.s;
   near(s.exp, 0.0095);
-  const u = unit(one.run);
+  const u = unitOf(4);
   assert.ok(s.stones >= 2 * u && s.stones <= 4 * u, `${s.stones}`);
   near(win(4, 3).s.exp, Math.round(3 * 0.0095 * 3 ** -0.35 * 1e4) / 1e4);
   s = win(3, 1).s;
   near(s.exp, 0.0014);
-  assert.ok(s.stones >= 0.8 * u && s.stones <= 1.6 * u);
+  assert.ok(s.stones >= 2 * unitOf(3) && s.stones <= 4 * unitOf(3), 'linh thạch theo cỡ kẻ địch');
   near(win(2, 1).s.exp, 0);
   near(win(5, 1).s.exp, 0.0152);
   near(win(3, 1, 'duong').s.exp, 0);
@@ -710,6 +718,7 @@ test('máu vào trận theo thương thế, trần khiên 60%, bạo kích ×1,6
 test('đòn và trạng thái: xuyên thủ, sàn 15%, đè cảnh giới, tự hồi, tự dựng khiên, mê, né, phản đòn', () => {
   const a = arena({ run: mkRun('x', 'kiem', 4, 1), foe: { k: 1 } });
   a.f.def = a.p.atk * 100;
+  a.p.power = {};
   const raw = (id: string) => estimate(a.run, a.p, id, a.f).v / (a.p.atk * SKILLS[id].mult * (SKILLS[id].hits ?? 1));
   assert.ok(Math.abs(raw('ngu_kiem') - 0.15) < 0.01, 'sàn');
   a.f.def = a.p.atk;
@@ -753,16 +762,29 @@ test('đòn và trạng thái: xuyên thủ, sàn 15%, đè cảnh giới, tự 
   assert.deepEqual(calm.p.states, []);
   // Vật rơi: thú rơi linh thảo, linh khoáng; người thỉnh thoảng rơi đan, bùa.
   const drops: Record<string, number> = {};
-  let men = 0;
+  let men = 0, books = 0;
   for (let i = 0; i < 200; i++) for (const human of [false, true]) {
     const run = mkRun(`r${i}`), ctx = ctxOf(run), o = { realm: 2, stage: () => 1, k: 1, n: 1, place: W.place('x') };
     startBattle(ctx, { cause: { by: 'san' }, foes: human ? humanFoes(ctx, o) : beastFoes(ctx, o) });
     put(run.battle!.units[1], 'doc', 9, 1e9);
     me(run.battle!).maxHp = me(run.battle!).hp = 1e9;
     while (!run.battle!.end) battleAct(ctx, { do: 'het_luot' });
-    for (const [id, n] of run.battle!.spoils!.items) if (human) men += n; else drops[id] = (drops[id] ?? 0) + n;
+    for (const [id, n] of run.battle!.spoils!.items) if (!human) drops[id] = (drops[id] ?? 0) + n; else if (id.startsWith('s_')) books += n; else men += n;
   }
-  assert.ok(drops.thao > 55 && drops.thao < 105 && drops.khoang > 45 && drops.khoang < 95 && men > 15 && men < 50, JSON.stringify([drops, men]));
+  assert.ok(drops['thao.2'] > 55 && drops['thao.2'] < 105 && drops['khoang.2'] > 45 && drops['khoang.2'] < 95 && men > 15 && men < 50 && books > 5 && books < 40, JSON.stringify([drops, men, books]));
+  // Sách rơi đúng là chép tay của chiêu kẻ ấy vừa dùng.
+  let seen = 0;
+  for (let i = 0; i < 300; i++) {
+    const run = mkRun(`b${i}`), ctx = ctxOf(run);
+    startBattle(ctx, { cause: { by: 'duong' }, foes: humanFoes(ctx, { realm: 2, stage: () => 1, k: 1, n: 2, place: W.place('x') }) });
+    const b = run.battle!;
+    me(b).maxHp = me(b).hp = 1e9;
+    for (let j = 0; j < 3; j++) battleAct(ctx, { do: 'het_luot' });
+    for (const f of b.units.slice(1)) put(f, 'doc', 9, 1e9);
+    while (!b.end) battleAct(ctx, { do: 'het_luot' });
+    for (const [id] of b.spoils!.items) if (id.startsWith('s_')) { seen++; assert.ok(b.units.slice(1).some((f) => id === `s_${f.last}_1`), id); }
+  }
+  assert.ok(seen > 20, `${seen}`);
 });
 
 test('uy áp: hơn một cảnh giới chưa đủ; máy đi săn không doạ con mồi', () => {
@@ -865,7 +887,7 @@ test('lựa chọn đánh nhau: đủ chỗ, báo trước dễ hiểu, mọi tr
   assert.ok(fights.length >= 22, `${fights.length}`);
   for (const { e, c, i } of fights) for (let realm = e.when?.realm?.[0] ?? 0; realm <= 9; realm++) {
     const g = new Game({ store: new Mem(), world: W, events: EVENTS, items: ITEMS });
-    g.newRun({ seed: e.id, name: 'Thử', gender: 'nu', path: 'anh' }, (r) => { r.player.realm = realm; r.place = 'x'; r.player.stones = 1e5; });
+    g.newRun({ seed: e.id, name: 'Thử', gender: 'nu' }, (r) => { r.player.realm = realm; r.place = 'x'; r.player.stones = 1e5; teach(r, 'anh'); });
     addNpc(g.run!, { id: 'n', name: 'Lý An', gender: 'nu', age: 30, talent: 1, place: 'x' });
     assert.match(fightPreview(g.run!, c, W), /^giao chiến.*sức/);
     g.run!.active = { id: e.id, npc: 'n' };
@@ -886,7 +908,7 @@ test('bản lưu bản 2: thêm lối tu và hệ', () => {
   assert.equal(up.version, SAVE_VERSION);
   assert.equal(up.player.path, 'kiem');
   assert.ok(ELS.includes(up.player.el));
-  assert.equal(createRun({ seed: 's', name: 'a', gender: 'nam', path: 'doc' }, W).player.el, createRun({ seed: 's', name: 'b', gender: 'nu', path: 'the' }, W).player.el);
+  assert.equal(createRun({ seed: 's', name: 'a', gender: 'nam' }, W).player.el, createRun({ seed: 's', name: 'b', gender: 'nu' }, W).player.el);
 });
 
 test('bị chặn giữa đường: có trận, dừng đúng nơi', () => {
@@ -903,9 +925,10 @@ test('bị chặn giữa đường: có trận, dừng đúng nơi', () => {
 test('cân bằng: 8 lối, cảnh giới 0..5', () => {
   const N = 150;
   const fight = (path: (typeof PATH_IDS)[number], realm: number, gap: number, mode: 'thu' | 'tu' | 'nhom', i: number): BattleState => {
-    const run = createRun({ seed: `${path}${realm}${gap}${mode}${i}`, name: 'T', gender: 'nam', path }, W), r = keyed(run.seed, 'can'), p = run.player;
+    const run = createRun({ seed: `${path}${realm}${gap}${mode}${i}`, name: 'T', gender: 'nam' }, W), r = keyed(run.seed, 'can'), p = run.player;
     p.realm = realm;
     p.stage = realm ? r.int(0, 3) : 0;
+    teach(run, path, 0.95);
     const ctx = ctxOf(run);
     const o = { realm: realm + gap, stage: () => (gap ? r.int(0, 3) : Math.max(0, Math.min(3, p.stage + r.int(-1, 1)))), k: 0.93, n: mode === 'nhom' ? 3 : 1, place: W.place('x') };
     startBattle(ctx, { cause: { by: 'san' }, foes: mode === 'tu' ? humanFoes(ctx, o) : beastFoes(ctx, o), noFlee: true });

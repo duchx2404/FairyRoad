@@ -1,7 +1,8 @@
-// Tám lối tu: chiêu nào mở ở cảnh giới nào, và lối của người khác suy từ seed.
+// Tám lối tu: năm chiêu mỗi lối, mốc chiêu của người khác, và lối của người khác suy từ seed.
 import type { El, PathId } from '../core/battle-types.ts';
 import { keyed } from '../core/rng.ts';
 import type { World } from '../core/world.ts';
+import { ELS } from './els.ts';
 
 export interface PathDef {
   name: string;
@@ -9,7 +10,7 @@ export interface PathDef {
   skills: { id: string; realm: number; stage: number }[];
 }
 
-/** Mốc mở chiêu: Luyện Khí sơ kỳ, Luyện Khí hậu kỳ, Trúc Cơ, Kết Đan (tuyệt kỹ), Nguyên Anh. */
+/** Mốc người khác có chiêu:Luyện Khí sơ kỳ, Luyện Khí hậu kỳ, Trúc Cơ, Kết Đan (tuyệt kỹ), Nguyên Anh. */
 const OPEN = [[1, 0], [1, 2], [2, 0], [3, 0], [4, 0]] as const;
 const path = (name: string, about: string, ids: string): PathDef => ({ name, about, skills: ids.split(' ').map((id, i) => ({ id, realm: OPEN[i][0], stage: OPEN[i][1] })) });
 
@@ -24,7 +25,6 @@ export const PATHS: Record<PathId, PathDef> = {
   anh: path('Ảnh Tu', 'Nhanh, khó trúng, đánh từ trong bóng.', 'u_anh phu_van phong_nhan kinh_hoa phong_loi'),
 };
 export const PATH_IDS = Object.keys(PATHS) as PathId[];
-export const ELS: readonly El[] = ['kim', 'moc', 'thuy', 'hoa', 'tho', 'loi', 'phong', 'bang'];
 
 /** Hệ của người chơi: theo seed. */
 export const playerEl = (seed: string): El => keyed(seed, 'el').pick(ELS)!;
@@ -41,5 +41,6 @@ export function npcEl(seed: string, npc: { id: string; faction?: string }, world
   return own && rng.chance(0.75) ? (own as El) : any;
 }
 
-export const skillsFor = (p: PathId, realm: number, stage: number): string[] =>
+/** Chiêu của người khác: coi như đã học từ trước theo cảnh giới. Người chơi thì phải có sách (xem core/study.ts). */
+export const npcSkills = (p: PathId, realm: number, stage: number): string[] =>
   PATHS[p].skills.filter((s) => realm > s.realm || (realm === s.realm && stage >= s.stage)).map((s) => s.id);

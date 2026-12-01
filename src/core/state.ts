@@ -3,10 +3,13 @@ import { fromSeed, keyed, type Rng, type RngState } from './rng.ts';
 import type { BattleState, El, PathId } from './battle-types.ts';
 import type { EventDef } from './events.ts';
 import type { World } from './world.ts';
+import { skillBook } from '../data/books.ts';
+import { EL_NAME } from '../data/els.ts';
+import { ORIGIN_IDS, ORIGIN_LOOK, ORIGINS, rootName } from '../data/origins.ts';
 import { playerEl } from '../data/paths.ts';
 import { REALMS } from '../data/realms.ts';
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 export type Stat = 'can' | 'ngo' | 'than' | 'khi'; // căn cốt, ngộ tính, thần thức, khí vận
 export type LifeKind = 'dot_pha' | 'that_bai' | 'qua_doi';
@@ -14,6 +17,8 @@ export type LifeKind = 'dot_pha' | 'that_bai' | 'qua_doi';
 export interface Player {
   name: string;
   gender: 'nam' | 'nu';
+  origin: string; // xuất thân; 'cu' = kiếp chuyển từ bản 3
+  /** Dáng vẻ theo lối gần nhất. Lối đang theo thật sự: wayOf trong study.ts. */
   path: PathId;
   el: El;
   born: number;
@@ -27,7 +32,28 @@ export interface Player {
   demon: number; // tâm ma 0..100
   stones: number;
   bag: Record<string, number>;
-  fails: number; // số lần đột phá hỏng ở cảnh giới hiện tại
+  scar: number; // vết tổn do xung kích hỏng 0..75, trừ tỉ lệ đột phá, chữa được
+  books: Record<string, number>; // sách đã học → độ thuần 0,5..1
+  mach: Mach; // sách đang vận hành
+}
+
+export interface Mach {
+  tam?: string;
+  than?: string;
+  chieu: string[];
+}
+
+/** Phiên đấu giá đang dự. Hạn mức của khách khác không lưu: suy từ khoá theo món (xem market.ts). */
+export interface AuctionState {
+  place: string;
+  term: number;
+  at: number; // món thứ mấy
+  price?: number; // giá đang đứng; chưa ai trả thì không có
+  lead?: number; // khách đang dẫn, chỉ số trong rivals; người chơi không bao giờ dẫn khi tới lượt mình
+  rivals: { name: string; npc?: string; out?: boolean }[];
+  lines: string[]; // lời kể trong phiên
+  won: string[];
+  paid: number;
 }
 
 /** Chuyện vừa xảy ra trong đời NPC; sự kiện có thể khớp vào đây. */
@@ -127,6 +153,19 @@ export interface RunState {
   draws: number; // số lần rút sự kiện, làm khoá ngẫu nhiên
   active?: ActiveEvent;
   battle?: BattleState; // đang giao chiến: mọi việc khác phải chờ
+  auction?: AuctionState; // đang dự đấu giá: mọi việc khác phải chờ
+  /** Thôn khởi đầu. */
+  home?: string;
+  /** Sách đã mua trong kỳ này: nơi → [kỳ, mã sách]. */
+  bought: Record<string, [number, string[]]>;
+  /** Phiên đấu giá đã dự: nơi → kỳ. */
+  bids: Record<string, number>;
+  /** Công đóng góp theo từng tông: nơi đóng → công. */
+  cong: Record<string, number>;
+  /** Việc tông đã làm trong kỳ: nơi → [kỳ, số việc]. */
+  jobs: Record<string, [number, number]>;
+  /** Sách đã đổi ở Tàng Kinh Các: nơi → mã sách. */
+  lent: Record<string, string[]>;
   later?: Pending[];
   log: LogLine[];
   dead?: { year: number; cause: string };
@@ -166,29 +205,48 @@ export interface NewRun {
   seed: string;
   name: string;
   gender: 'nam' | 'nu';
-  path: PathId;
+}
+
+/** Trời gieo: xuất thân, linh căn, bốn chỉ số. Tất định theo seed, không gieo lại. */
+export function birthOf(seed: string): { origin: string; el: El; root: number; stats: Record<Stat, number>; rng: RngState } {
+  const rng = fromSeed(`${seed}|run`), origin = keyed(seed, 'origin').pick(ORIGIN_IDS)!, add = ORIGINS[origin].stat;
+  const stat = (id: Stat) => rng.int(8, 14) + (add[id] ?? 0);
+  const stats = { can: stat('can'), ngo: stat('ngo'), than: stat('than'), khi: stat('khi') };
+  return { origin, el: playerEl(seed), root: Math.round(rng.range(0.6, 1.6) * 100) / 100, stats, rng: rng.state };
+}
+/** Sách mang theo từ xuất thân. */
+export function giftOf(origin: string, el: El): string | undefined {
+  const gift = ORIGINS[origin]?.gift;
+  return gift === 'tam' ? `t_${el}` : gift && skillBook(gift)?.id;
 }
 
 export function createRun(o: NewRun, world: World): RunState {
-  const rng = fromSeed(`${o.seed}|run`);
-  const stat = () => rng.int(8, 14);
+  const { origin, el, root, stats, rng } = birthOf(o.seed), from = ORIGINS[origin], gift = giftOf(origin, el);
+  const home = keyed(o.seed, 'start').pick(world.def.starts ?? []) ?? world.def.start;
+  const map: RunState['map'] = {};
+  if (from.gift === 'duong') {
+    const here = world.place(home), far = (p: { x: number; y: number }) => Math.hypot(p.x - here.x, p.y - here.y);
+    const near = world.def.places.filter((p) => p.kind === 'cho' && p.region === here.region).concat(world.def.places.filter((p) => p.kind === 'kinh')).sort((a, b) => far(a) - far(b))[0];
+    const route = near && world.route(home, near.id, 0, () => true);
+    for (const id of route?.path.slice(1) ?? []) map[id] = id === near.id ? 'nghe' : 'den';
+  }
   return {
     version: SAVE_VERSION,
     seed: o.seed,
-    rng: rng.state,
+    rng,
     worldId: world.def.id,
     began: 1000,
     year: 1000,
-    place: keyed(o.seed, 'start').pick(world.def.starts ?? []) ?? world.def.start,
-    map: {},
+    place: home,
+    home,
+    map,
     slots: {},
     player: {
-      name: o.name, gender: o.gender, path: o.path, el: playerEl(o.seed), born: 1000 - 12, lifeBonus: 0,
-      stats: { can: stat(), ngo: stat(), than: stat(), khi: stat() },
-      root: Math.round(rng.range(0.6, 1.6) * 100) / 100,
-      realm: 0, stage: 0, progress: 0, injury: 0, demon: 0, stones: 20, bag: {}, fails: 0,
+      name: o.name, gender: o.gender, origin, path: ORIGIN_LOOK[origin], el, born: 1000 - 12, lifeBonus: 0,
+      stats, root,
+      realm: 0, stage: 0, progress: 0, injury: 0, demon: 0, stones: from.stones, bag: { ...from.bag, ...(gift && { [gift]: 1 }) }, scar: 0, books: {}, mach: { chieu: [] },
     },
-    npcs: {}, flags: {}, seen: {}, pity: {}, draws: 0,
-    log: [{ year: 1000, text: 'Một kiếp mới bắt đầu.', tone: 'mark' }],
+    npcs: {}, flags: {}, seen: {}, pity: {}, draws: 0, bought: {}, bids: {}, cong: {}, jobs: {}, lent: {},
+    log: [{ year: 1000, text: `Một kiếp mới bắt đầu: ${from.name.toLowerCase()}, linh căn ${EL_NAME[el]} ${rootName(root)}.`, tone: 'mark' }],
   };
 }

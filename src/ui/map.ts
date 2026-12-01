@@ -283,8 +283,9 @@ export class MapView {
       c.font = font;
       const half = c.measureText(t).width / 2;
       const boxOf = ([x, y]: [number, number]): Box => [x - half - 2, y - 8, x + half + 2, y + 8];
-      let at = spots.map((f) => f(half)).find((q) => !clash(boxOf(q)));
-      if (!at) { if (!always) return; at = spots[0](half); }
+      const all = spots.map((f) => f(half)), over = (b: Box) => taken.reduce((a, q) => a + Math.max(0, Math.min(b[2], q[2]) - Math.max(b[0], q[0])) * Math.max(0, Math.min(b[3], q[3]) - Math.max(b[1], q[1])), 0);
+      let at = all.find((q) => !clash(boxOf(q)));
+      if (!at) { if (!always) return; at = all.map((q) => [q, over(boxOf(q))] as const).sort((a, b) => a[1] - b[1])[0][0]; } // hết chỗ trống: chỗ đè ít nhất
       taken.push(boxOf(at));
       c.textAlign = 'center'; c.textBaseline = 'middle';
       c.lineJoin = 'round';
@@ -297,11 +298,16 @@ export class MapView {
       const [x, y] = here.at, top = y - here.s / 2 + 2;
       drawPlayer(c, x, top);
       taken.push([x - 15, top - 40, x + 15, top]);
-      text(run.player.name, [() => [x, top - 48]], `700 15px ${FONT}`, '#9c1d18', true);
+      // Trên ghim, rồi hai bên ghim, rồi xa dần: tên không được đè ấn nơi bên cạnh.
+      const seats: ((half: number) => [number, number])[] = [() => [x, top - 48], (h) => [x + 19 + h, top - 26], (h) => [x - 19 - h, top - 26]];
+      for (const up of [66, 84, 102]) seats.push(() => [x, top - up], (h) => [x + h, top - up], (h) => [x - h, top - up]);
+      seats.push((h) => [x + 19 + h, top - 8], (h) => [x - 19 - h, top - 8]);
+      text(run.player.name, seats, `700 15px ${FONT}`, '#9c1d18', true);
     }
     // Nơi quan trọng ghi tên trước; chấm nhỏ không được chiếm chỗ của chúng.
     const major = (e: (typeof items)[number]) => e.big || e.p.kind === 'kinh' || focus(e.p);
-    for (const e of items) if (major(e)) text(e.p.name, around(e.at[0], e.at[1], e.full ? e.s / 2 : 4), `700 15px ${FONT}`, '#5a1712', focus(e.p));
+    const wide = (x: number, y: number, r: number): ((half: number) => [number, number])[] => [...around(x, y, r), (h) => [x + h, y + r + 9], (h) => [x - h, y + r + 9], () => [x, y + r + 26], (h) => [x + h, y + r + 26], (h) => [x - h, y + r + 26]];
+    for (const e of items) if (major(e)) text(e.p.name, (focus(e.p) ? wide : around)(e.at[0], e.at[1], e.full ? e.s / 2 : 4), `700 15px ${FONT}`, '#5a1712', focus(e.p));
     for (const e of items) if (!e.full) { const [x, y] = e.at; taken.push([x - 3, y - 3, x + 3, y + 3]); }
     for (const e of items) {
       const { p, at: [x, y], full, s } = e, dot = KIND[p.kind].dot;

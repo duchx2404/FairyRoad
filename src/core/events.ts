@@ -5,10 +5,13 @@ import { die, passTime } from './cultivation.ts';
 import { addAffinity, meet } from './npc.ts';
 import { keyed, type Rng } from './rng.ts';
 import { addLog, age, PlayerError, type Ctx, type LifeKind, type NpcState, type Pending, type RunState, type Stat } from './state.ts';
+import { learn, learnBlock, pickBook } from './study.ts';
 import type { World } from './world.ts';
 import { BEASTS } from '../data/beasts.ts';
-import { PATHS } from '../data/paths.ts';
-import { REALMS } from '../data/realms.ts';
+import { BOOKS, type BookKind, type Edition } from '../data/books.ts';
+import { BASE_IDS, bestOf, gradeId, gradeOf, ITEM, potency } from '../data/items.ts';
+import { npcPath, PATHS } from '../data/paths.ts';
+import { REALMS, unitOf } from '../data/realms.ts';
 
 export interface Cond {
   realm?: [number, number];
@@ -36,6 +39,9 @@ export type Effect =
   | { do: 'item'; id: string; add: number }
   | { do: 'stat'; id: Stat; add: number }
   | { do: 'injury'; add: number }
+  | { do: 'scar'; add: number } // vết tổn do xung kích hỏng
+  /** Một quyển sách: hop hợp linh căn, noi hệ đậm của nơi, nguoi lối của người trong chuyện, hoặc mã sách. learn = học sẵn nếu đủ cảnh giới. */
+  | { do: 'book'; by: string; kind?: BookKind; edition?: Edition; learn?: boolean }
   | { do: 'demon'; add: number }
   | { do: 'exp'; add: number } // phần của một tiểu cảnh giới
   | { do: 'life'; add: number } // phần trăm thọ của cảnh giới
@@ -57,7 +63,7 @@ export interface Choice {
   check?: { stat: CheckStat; diff: number };
   /** Đánh thật thay vì gieo: yêu thú, tu sĩ, bọn cướp. check.diff thành hệ số mạnh. */
   fight?: 'thu' | 'tu' | 'cuop';
-  foe?: { beast?: string; path?: PathId; name?: string; gender?: 'nam' | 'nu'; ma?: boolean; n?: number; spare?: boolean }; // ma: lối ma đạo; spare: thua không mất mạng
+  foe?: { beast?: string; path?: PathId; name?: string; gender?: 'nam' | 'nu'; ma?: boolean; n?: number; spare?: boolean; run?: boolean }; // ma: lối ma đạo; spare: thua không mất mạng; run: thú chạy thành đàn
   effects?: Effect[]; // luôn chạy; phần âm là giá phải trả
   success?: Effect[];
   partial?: Effect[];
@@ -101,9 +107,24 @@ export interface EventDef {
 export const LIFE_WINDOW = 10;
 export const EXPLORE_YEARS = 0.25;
 
-/** Linh thạch trong sự kiện tính theo cỡ này, để thưởng phạt không vô nghĩa ở cảnh giới cao. */
-const UNIT = [1, 2, 4, 8, 15, 28, 50, 85, 130, 200];
-export const unit = (run: RunState): number => UNIT[Math.min(run.player.realm, UNIT.length - 1)];
+/** Cỡ việc ở một nơi: nơi nhỏ không trả nổi cỡ của người tu cao. */
+const PLACE_SIZE: Record<string, number> = { thon: 2, tran: 3, quan: 4, thanh: 5, kinh: 9, cho: 9, bicanh: 9, linhmach: 9 };
+function sizeRealm(run: RunState, world: World): number {
+  const here = world.place(run.place);
+  const tier = here.kind === 'tong' ? (world.def.factions ?? []).find((f) => f.kind === 'tong' && f.seat === here.id)?.tier ?? 1 : 0;
+  return Math.min(run.player.realm, tier ? 3 + tier * 2 : PLACE_SIZE[here.kind] ?? 3 + here.danger);
+}
+/** Cỡ linh thạch của việc ở chỗ đang đứng. Chỉ dùng cho thưởng phạt của sự kiện; giá mua bán là giá tuyệt đối. */
+export const unit = (run: RunState, world: World): number => unitOf(sizeRealm(run, world));
+/** Vật sự kiện cho: phẩm theo cỡ việc. Vật sự kiện đòi cũng phải từ phẩm ấy trở lên. */
+export const eventItem = (run: RunState, world: World, id: string): string => (BASE_IDS.includes(id) ? gradeId(id, gradeOf(sizeRealm(run, world))) : id);
+/** Các mã vật trong túi đủ phẩm cho việc ở đây, phẩm thấp trước. */
+function fitItems(run: RunState, world: World, id: string): string[] {
+  if (!BASE_IDS.includes(id)) return [id];
+  return [1, 2, 3, 4].filter((g) => g >= gradeOf(sizeRealm(run, world))).map((g) => gradeId(id, g));
+}
+const countItem = (run: RunState, world: World, id: string): number => fitItems(run, world, id).reduce((a, x) => a + (run.player.bag[x] ?? 0), 0);
+const lack = (run: RunState, world: World, id: string, n: number): string => `Cần ${n} ${ITEM.get(eventItem(run, world, id))?.name.toLowerCase() ?? 'vật phẩm'}.`;
 
 /** Lý do không thoả, để giao diện hiện lựa chọn mờ kèm lời giải thích. */
 export function failReason(run: RunState, c: Cond | undefined, world: World): string | undefined {
@@ -117,7 +138,7 @@ export function failReason(run: RunState, c: Cond | undefined, world: World): st
   if (c.fac && !(world.def.factions ?? []).some((f) => f.kind === c.fac && f.seat === here.id)) return 'Không ở đúng nơi.';
   if (c.el && !c.el.some((e) => here.els?.[e] !== undefined)) return 'Không ở đúng nơi.';
   if (c.stones && p.stones < c.stones) return `Cần ${c.stones} linh thạch.`;
-  if (c.item && !(p.bag[c.item] > 0)) return 'Thiếu vật phẩm.';
+  if (c.item && !countItem(run, world, c.item)) return lack(run, world, c.item, 1);
   if (c.flag && !run.flags[c.flag]) return 'Chưa đủ cơ duyên.';
   if (c.notFlag && run.flags[c.notFlag]) return 'Việc này đã qua.';
   if (c.injury && p.injury < c.injury) return 'Không hợp lúc này.';
@@ -130,8 +151,8 @@ export function choiceBlock(run: RunState, c: Choice, world: World): string | un
   const why = failReason(run, c.need, world);
   if (why) return why;
   for (const e of c.effects ?? []) {
-    if (e.do === 'pay' && e.add < 0 && run.player.stones < -e.add * unit(run)) return `Cần ${-e.add * unit(run)} linh thạch.`;
-    if (e.do === 'item' && e.add < 0 && (run.player.bag[e.id] ?? 0) < -e.add) return 'Thiếu vật phẩm.';
+    if (e.do === 'pay' && e.add < 0 && run.player.stones < -e.add * unit(run, world)) return `Cần ${-e.add * unit(run, world)} linh thạch.`;
+    if (e.do === 'item' && e.add < 0 && countItem(run, world, e.id) < -e.add) return lack(run, world, e.id, -e.add);
   }
   return undefined;
 }
@@ -253,11 +274,16 @@ export function chanceLabel(run: RunState, p: number): string {
   return p >= 0.7 ? 'nhiều phần được' : p >= 0.35 ? 'khó đoán' : 'hiểm';
 }
 
+/** Bùa hộ thân đỡ nạn nặng: phần thương thế còn phải chịu. */
+function wardCut(run: RunState): number {
+  const id = bestOf(run.player.bag, 'bua', run.player.realm);
+  return id ? 1 - 0.5 * potency(id, run.player.realm) : 1;
+}
 /** Cái giá tệ nhất về thương thế, để giao diện cảnh báo trước. */
 export function worstInjury(run: RunState, c: Choice): number {
   const sum = (l?: Effect[]) => (l ?? []).reduce((a, e) => a + (e.do === 'injury' ? e.add : 0), 0);
   const worst = sum(c.effects) + Math.max(0, sum(c.success), sum(c.partial), sum(c.failure));
-  return worst >= 15 && run.player.bag.bua > 0 ? worst / 2 : worst;
+  return worst >= 15 ? worst * wardCut(run) : worst;
 }
 
 /** Bảo hiểm xui: điểm cộng dồn bằng tổng tỉ lệ đã trượt; quá 1 thì tỉ lệ tăng dần, tới 3 thì chắc trúng. */
@@ -284,16 +310,28 @@ export function applyEffects(ctx: Ctx, effects: readonly Effect[] | undefined, a
         note(`Linh thạch ${signed(e.add)}`);
         break;
       case 'pay': {
-        const got = Math.max(-p.stones, e.add * unit(run));
+        const got = Math.max(-p.stones, e.add * unit(run, ctx.world));
         p.stones += got;
         if (got) note(`Linh thạch ${signed(got)}`);
         break;
       }
-      case 'item': giveItem(ctx, e.id, e.add); break;
+      case 'item':
+        if (e.add >= 0 || !BASE_IDS.includes(e.id)) giveItem(ctx, e.add > 0 ? eventItem(run, ctx.world, e.id) : e.id, e.add);
+        else for (let i = 0; i < -e.add; i++) giveItem(ctx, fitItems(run, ctx.world, e.id).find((x) => p.bag[x] > 0) ?? e.id, -1);
+        break;
+      case 'book': {
+        const npc = act.npc ? run.npcs[act.npc] : undefined;
+        const b = pickBook(run, ctx.world, ctx.rng, { by: e.by, kind: e.kind, edition: e.edition, src: 'su_kien', ...(e.by === 'nguoi' && npc && { school: npcPath(run.seed, npc, ctx.world) }) });
+        giveItem(ctx, b.id, 1);
+        if (e.learn && !learnBlock(run, b.id)) { learn(ctx, b.id); note(`Học ${b.name}`); }
+        break;
+      }
+      case 'scar': p.scar = Math.max(0, p.scar + e.add); break;
       case 'stat': p.stats[e.id] = Math.max(1, p.stats[e.id] + e.add); note(`${STAT_NAME[e.id]} ${signed(e.add)}`); break;
       case 'injury': {
         let add = e.add;
-        if (add >= 15 && p.bag.bua > 0) { add = Math.round(add / 2); giveItem(ctx, 'bua', -1); }
+        const ward = add >= 15 ? bestOf(p.bag, 'bua', p.realm) : undefined;
+        if (ward) { add = Math.round(add * wardCut(run)); giveItem(ctx, ward, -1); }
         note(`Thương thế ${signed(add)}`);
         if (p.injury + add >= 100) die(ctx, 'trọng thương không qua khỏi');
         else p.injury = Math.max(0, p.injury + add);
@@ -323,7 +361,7 @@ export function applyEffects(ctx: Ctx, effects: readonly Effect[] | undefined, a
         const points = run.pity[e.group] ?? 0;
         if (ctx.rng.chance(pityChance(e.chance, points))) {
           run.pity[e.group] = 0;
-          giveItem(ctx, e.id, 1);
+          giveItem(ctx, eventItem(run, ctx.world, e.id), 1);
         } else run.pity[e.group] = points + e.chance;
         break;
       }
@@ -356,7 +394,7 @@ export function fill(ctx: Pick<Ctx, 'run' | 'world'>, text: string, act: { npc?:
   const great = (world.def.factions ?? []).find((f) => f.kind === 'tong' && f.tier === 3 && world.place(f.seat).region === here.region)?.name ?? 'đại tông';
   const toc = (world.def.factions ?? []).find((f) => f.kind === 'toc' && f.seat === here.id);
   return text.replaceAll('{npc}', name(act.npc)).replaceAll('{npc2}', name(act.npc2)).replaceAll('{ta}', run.player.name)
-    .replaceAll('{noi}', here.name).replaceAll('{cu}', act.from ? world.place(act.from).name : here.name)
+    .replaceAll('{noi}', here.name).replaceAll('{o}', here.id).replaceAll('{cu}', act.from ? world.place(act.from).name : here.name)
     .replaceAll('{nuoc}', world.def.regions?.find((r) => r.id === here.region)?.name ?? 'vùng này').replaceAll('{tong}', great)
     .replaceAll('{toc}', toc ? `${toc.family} gia` : 'gia tộc nơi này');
 }
@@ -402,7 +440,7 @@ export function validateEvents(list: readonly EventDef[], items: ReadonlySet<str
     const cast = d.life || d.who || d.chain, body = JSON.stringify(d);
     if (!cast && body.includes('{npc}')) bad('dùng {npc} nhưng không có life, who hay chain');
     if (!d.who?.two && !d.chain && body.includes('{npc2}')) bad('dùng {npc2} nhưng không có who.two');
-    const slot = body.match(/\{(?!npc2?\}|noi\}|cu\}|nuoc\}|tong\}|toc\}|ta\})[^"{}:]*\}/);
+    const slot = body.match(/\{(?!npc2?\}|noi\}|o\}|cu\}|nuoc\}|tong\}|toc\}|ta\})[^"{}:]*\}/);
     if (slot) bad(`chỗ điền lạ ${slot[0]}`);
     if ((d.back || d.alive) && !d.chain) bad('back/alive chỉ dùng cho chuỗi');
     const costs = (c: Choice) => (c.effects ?? []).some((e) => (e.do === 'pay' || e.do === 'item') && e.add < 0);
@@ -415,6 +453,8 @@ export function validateEvents(list: readonly EventDef[], items: ReadonlySet<str
       if (c.foe && (!c.fight || (c.foe.beast && !BEASTS[c.foe.beast]) || (c.foe.path && !PATHS[c.foe.path]) || (c.foe.n ?? 1) > 4)) bad('kẻ địch khai sai');
       for (const e of [c.effects, c.success, c.partial, c.failure].flatMap((x) => x ?? [])) {
         if ((e.do === 'item' || e.do === 'rare') && !items.has(e.id)) bad(`vật lạ ${e.id}`);
+        if (e.do === 'book' && !['hop', 'noi', 'nguoi'].includes(e.by) && !BOOKS[e.by]) bad(`sách lạ ${e.by}`);
+        if (e.do === 'book' && e.by === 'nguoi' && !cast) bad('sách theo người nhưng sự kiện không có người');
         if (e.do === 'affinity' && !cast) bad('hiệu ứng affinity nhưng sự kiện không có người');
         if (e.do === 'later') { called.add(e.id); if (!all.get(e.id)?.chain) bad(`chuỗi lạ ${e.id}`); else if (all.get(e.id)!.alive && !cast) bad(`chuỗi ${e.id} cần người`); }
       }

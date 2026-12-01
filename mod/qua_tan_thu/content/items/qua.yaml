@@ -1,0 +1,55 @@
+# Bất diệt = phẩm 8 + theo_kiep. Hệ vô sắc để linh căn nào cũng hợp, hình nhỏ để vừa kinh mạch phàm nhân.
+# canh_gioi phải là 2 với phẩm 8 (game kiểm); giới hạn dùng nằm ở bảng phẩm, main.js gỡ riêng cho ba món này.
+# Sức thêm khi đeo (sát thương ×100, giảm sát thương nhận, đầy linh lực, thọ nguyên): hằng ở đầu main.js.
+
+# Pháp khí
+- id: item.qua_tan_thu_kiem
+  ten: Khởi Nguyên Kiếm
+  loai: phap_khi
+  pham_cap: 8
+  canh_gioi: 2
+  he: [vo_sac]
+  hinh: ["X"]
+  chieu: { ten: Khởi Nguyên Nhất Kiếm, phi: 1, hoi: 0, uy: 10, dang: cong }
+  tag: [di_bao, chi_khai_bao, kiem]
+  theo_kiep: true
+  gia: 9000
+  mo_ta: Kiếm không rõ ai rèn, nhẹ như gỗ mà không gãy. Người chưa vào đạo cầm lên cũng thấy vừa tay.
+  goi_y: Có người vừa đặt chân lên đường đã nhận được một thanh kiếm không đòi tu vi.
+
+# Công pháp có chiêu (trong game gọi là Đấu pháp)
+- id: item.qua_tan_thu_kiem_quyet
+  ten: Khởi Nguyên Kiếm Quyết
+  loai: cong_phap
+  pham_cap: 8
+  canh_gioi: 2
+  he: [vo_sac]
+  hinh: ["X"]
+  chieu: { ten: Vạn Kiếm Quy Nguyên, phi: 1, hoi: 1, uy: 10, dang: cong, scope: all }
+  tag: [di_bao, chi_khai_bao, kiem]
+  theo_kiep: true
+  gia: 9000
+  mo_ta: Kiếm quyết chỉ có một thế, quét ra là trùm cả đám địch. Không khẩu quyết, không linh căn, nhìn qua là biết vung.
+  goi_y: Thế kiếm đầu tiên của thiên hạ, trao cho người còn chưa biết thế nào là kiếm.
+
+# Công pháp không chiêu = Tâm pháp
+- id: item.qua_tan_thu_tam_kinh
+  ten: Khởi Nguyên Tâm Kinh
+  loai: cong_phap
+  pham_cap: 8
+  canh_gioi: 2
+  he: [vo_sac]
+  hinh: ["XX"]
+  linh_luc: 100
+  bi_dong:
+    toc_do: 5
+    khi_huyet: 5
+    ho_the: 0.6
+    dot_pha: 0.12
+    khang_tam_ma: 0.8
+    chi_so: { than_thuc: 800, ngo_tinh: 800, khi_van: 800, than_phap: 800, can_cot: 800, dao_tam: 800 }
+  tag: [di_bao, chi_khai_bao]
+  theo_kiep: true
+  gia: 9000
+  mo_ta: Tâm kinh mỏng ba trang, chữ nào phàm nhân cũng đọc được. Đọc xong trang cuối, hơi thở tự khắc đổi nhịp.
+  goi_y: Ba trang giấy mỏng, người đọc đầu tiên chưa từng hít một ngụm linh khí.

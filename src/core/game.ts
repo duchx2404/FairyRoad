@@ -2,21 +2,30 @@
 import { battleAct, huntBlock, sparBlock, startHunt, startSpar } from './battle.ts';
 import type { BattleAct } from './battle-types.ts';
 import { breakthrough, cultivate, passTime, rest } from './cultivation.ts';
-import { afterSeclusion, applyEffects, choose, explore, giveItem, openDue, unit, validateEvents, type Effect, type EventDef } from './events.ts';
+import { afterSeclusion, applyEffects, choose, eventItem, explore, giveItem, openDue, unit, validateEvents, type Effect, type EventDef } from './events.ts';
+import { askBook, askBookBlock, doHomeJob, homeJobs, type HomeJobView } from './home.ts';
+import { auctionAct, auctionEnter, auctionInfo, auctionView, buyBook, shelf, shopLevel, type AuctionAct, type AuctionInfo, type AuctionView, type Shelf } from './market.ts';
 import { meet } from './npc.ts';
 import { syncWorld } from './people.ts';
-import { Rng } from './rng.ts';
+import { keyed, Rng } from './rng.ts';
 import { KEY, load, LOST, pack, save, unpack, type Store } from './save.ts';
+import { doSectJob, library, sectJobs, takeBook, type LibraryView, type SectJob, type SectJobId } from './sect.ts';
+import { equip, equipBlock, inUse, learn, learnBlock, unequip } from './study.ts';
 import { createRun, PlayerError, type Ctx, type NewRun, type Outcome, type RunState } from './state.ts';
 import { discover, travel } from './travel.ts';
 import type { World } from './world.ts';
+import { potency } from '../data/items.ts';
 import { REALMS } from '../data/realms.ts';
 
 export interface ItemDef {
   id: string;
   name: string;
   about: string;
-  price: number; // giá bán, tính theo cỡ cảnh giới như linh thạch trong sự kiện
+  price: number; // giá bán cho tiệm, tuyệt đối
+  kind?: 'duoc' | 'lieu' | 'sach';
+  base?: string; // mã gốc, chung cho bốn phẩm
+  grade?: number; // phẩm 1..4
+  book?: string; // mã sách trong data/books.ts
   use?: Effect[];
   flag?: string; // dùng một lần, giữ hiệu lực tới khi xài
   /** Công dụng trong trận: hồi, dựng khiên (phần khí huyết tối đa), xoá hoảng sợ, mê hoặc, câm lặng. */
@@ -27,7 +36,7 @@ export interface ItemDef {
 export const huntYears = (realm: number): number => 0.1 * REALMS[realm].turn;
 export const sparYears = (realm: number): number => Math.max(0.02, 0.02 * REALMS[realm].turn);
 
-/** Nơi bán được đồ. */
+/** Nơi bán được đồ; sách chỉ bán được ở phường thị, thành, kinh đô. */
 export const MARKETS = ['kinh', 'thanh', 'tran', 'cho'];
 
 export interface GameOptions {
@@ -73,7 +82,15 @@ export class Game {
   }
 
   private fits(run: RunState): boolean {
-    return run.worldId === this.world.def.id && this.world.places.has(run.place);
+    if (run.worldId !== this.world.def.id || !this.world.places.has(run.place)) return false;
+    // Phần nâng cấp cần bản đồ: cờ ký danh bản cũ lưu tên nơi, và thôn khởi đầu.
+    const sect = run.flags.ky_danh;
+    if (sect !== undefined && !this.world.places.has(String(sect))) {
+      const id = this.world.def.places.find((p) => p.kind === 'tong' && p.name === sect)?.id;
+      if (id) run.flags.ky_danh = id; else delete run.flags.ky_danh;
+    }
+    run.home ??= keyed(run.seed, 'start').pick(this.world.def.starts ?? []) ?? this.world.def.start;
+    return true;
   }
   private ctx(run: RunState): Ctx {
     return { run, rng: new Rng(run.rng), events: this.events, world: this.world, news: new Map() };
@@ -94,7 +111,7 @@ export class Game {
     this.emit();
   }
 
-  private act(fn: (ctx: Ctx) => void, fighting = false): boolean {
+  private act(fn: (ctx: Ctx) => void, fighting = false, bidding = false): boolean {
     if (this.locked) return false;
     this.message = undefined;
     this.outcome = undefined;
@@ -103,6 +120,7 @@ export class Game {
       if (!this.run) throw new PlayerError('Chưa có kiếp nào.');
       if (this.run.dead) throw new PlayerError('Kiếp này đã hết.');
       if (this.run.battle && !fighting) throw new PlayerError('Đang giao chiến.');
+      if (this.run.auction && !bidding) throw new PlayerError('Đang dự đấu giá.');
       const run = structuredClone(this.run);
       const ctx = this.ctx(run);
       fn(ctx);
@@ -198,33 +216,115 @@ export class Game {
       passTime(c, sparYears(c.run.player.realm));
       if (c.run.dead) return;
       const n = c.run.npcs[id];
-      if (!n?.alive || n.place !== c.run.place) throw new PlayerError('Người này vừa rời đi.');
-      startSpar(c, id);
+      // Thời gian đã trôi thật: người ấy đi mất thì kể lại, không hoàn tác để khỏi bấm mãi không được.
+      if (!n?.alive || n.place !== c.run.place) c.outcome = { title: 'Luận bàn', choice: n?.name ?? '', text: ['Chờ tới hẹn thì đối phương đã rời đi.'], changes: [], items: [] };
+      else startSpar(c, id);
     });
   }
+  // ---------- Sở học ----------
+  learnBlock(id: string): string | undefined {
+    return this.run ? this.busy() ?? learnBlock(this.run, id) : 'Chưa có kiếp nào.';
+  }
+  learn(id: string): boolean {
+    return this.act((c) => learn(c, id));
+  }
+  equipBlock(id: string): string | undefined {
+    return this.run ? this.busy() ?? equipBlock(this.run, id) : 'Chưa có kiếp nào.';
+  }
+  equip(id: string): boolean {
+    return this.act((c) => equip(c, id));
+  }
+  unequip(id: string): boolean {
+    return this.act((c) => unequip(c, id));
+  }
+  /** Đang trong trận hay phiên đấu giá. */
+  private busy(): string | undefined {
+    return this.run?.battle ? 'Đang giao chiến.' : this.run?.auction ? 'Đang dự đấu giá.' : undefined;
+  }
+
+  // ---------- Nguồn sách ----------
+  homeJobs(): HomeJobView[] {
+    return this.run ? homeJobs(this.run) : [];
+  }
+  homeJob(id: string): boolean {
+    return this.act((c) => doHomeJob(c, id));
+  }
+  shelf(): Shelf | undefined {
+    return this.run && shelf(this.run, this.world);
+  }
+  buyBook(id: string): boolean {
+    return this.act((c) => buyBook(c, id));
+  }
+  /** Lịch đấu giá ở chỗ đang đứng, hoặc ở một nơi đã tới. */
+  auctionInfo(place?: string): AuctionInfo | undefined {
+    return this.run && auctionInfo(this.run, this.world, place);
+  }
+  auctionEnter(): boolean {
+    return this.act(auctionEnter);
+  }
+  auctionView(): AuctionView | undefined {
+    return this.run && auctionView(this.run, this.world);
+  }
+  auction(act: AuctionAct): boolean {
+    return this.act((c) => auctionAct(c, act), false, true);
+  }
+  library(): LibraryView | undefined {
+    return this.run && library(this.run, this.world);
+  }
+  takeBook(id: string): boolean {
+    return this.act((c) => takeBook(c, id));
+  }
+  sectJobs(): SectJob[] {
+    return this.run ? sectJobs(this.run, this.world) : [];
+  }
+  sectJob(id: SectJobId): boolean {
+    return this.act((c) => doSectJob(c, id));
+  }
+  askBookBlock(npc: string): string | undefined {
+    return this.run ? this.busy() ?? askBookBlock(this.run, npc, this.world) : 'Chưa có kiếp nào.';
+  }
+  askBook(npc: string): boolean {
+    return this.act((c) => askBook(c, npc));
+  }
+
   useItem(id: string): boolean {
     return this.act((c) => {
       const item = this.items.get(id), p = c.run.player;
       if (!item || !(p.bag[id] > 0)) throw new PlayerError('Không có vật này.');
       if (!item.use && !item.flag) throw new PlayerError('Vật này không dùng trực tiếp được.');
       if (item.flag && c.run.flags[item.flag]) throw new PlayerError('Dược lực lần trước vẫn còn.');
+      const k = potency(id, p.realm);
       c.outcome = { title: item.name, choice: 'Dùng', text: [], changes: [], items: [] };
       giveItem(c, id, -1);
-      if (item.flag) c.run.flags[item.flag] = true;
-      applyEffects(c, item.use);
+      if (item.flag) c.run.flags[item.flag] = item.flag === 'phaCanh' ? Math.round(0.08 * k * 1e4) / 1e4 : true;
+      applyEffects(c, k === 1 ? item.use : item.use?.map((e) => ('add' in e ? { ...e, add: Math.round(e.add * k * 1e3) / 1e3 } : e)));
     });
   }
-  /** Cỡ linh thạch của sự kiện ở cảnh giới hiện tại. */
+  /** Cỡ linh thạch của sự kiện ở chỗ đang đứng. */
   unit(): number {
-    return this.run ? unit(this.run) : 1;
+    return this.run ? unit(this.run, this.world) : 1;
   }
+  /** Tên vật mà chuyện ở chỗ đang đứng đòi hoặc cho, kèm phẩm. */
+  eventItemName(id: string): string {
+    return this.items.get(this.run ? eventItem(this.run, this.world, id) : id)?.name ?? id;
+  }
+  /** Giá tiệm trả cho một vật. */
   price(id: string): number {
-    return this.run ? (this.items.get(id)?.price ?? 0) * unit(this.run) : 0;
+    return this.items.get(id)?.price ?? 0;
+  }
+  sellBlock(id: string): string | undefined {
+    const run = this.run, item = this.items.get(id);
+    if (!run || !item || !(run.player.bag[id] > 0)) return 'Không có vật này.';
+    const kind = this.world.place(run.place).kind;
+    if (item.kind === 'sach' && !shopLevel(kind)) return 'Sách chỉ bán được ở phường thị, thành, kinh đô.';
+    if (!MARKETS.includes(kind)) return 'Phải tới trấn, thành hoặc phường thị mới bán được.';
+    if (inUse(run.player, id) && run.player.bag[id] <= 1) return 'Sách đang vận hành.';
+    return undefined;
   }
   sell(id: string): boolean {
     return this.act((c) => {
-      if (!MARKETS.includes(this.world.place(c.run.place).kind)) throw new PlayerError('Phải tới trấn, thành hoặc phường thị mới bán được.');
-      if (!(c.run.player.bag[id] > 0)) throw new PlayerError('Không có vật này.');
+      const why = this.sellBlock(id);
+      if (why) throw new PlayerError(why);
       giveItem(c, id, -1);
       c.run.player.stones += this.price(id);
     });

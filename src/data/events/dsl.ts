@@ -1,8 +1,10 @@
 // Cú pháp gọn để viết sự kiện. Mỗi kết quả là 'Lời kể. | hiệu ứng hiệu ứng'.
 // Hiệu ứng: lt linh thạch (theo cỡ cảnh giới), th thương thế, tm tâm ma, tv tu vi (phần tiểu cảnh giới), tho % thọ,
-// nam thời gian, hc / hc2 hảo cảm, can ngo than khi chỉ số, nghe nơi mới, vat.<id>±n, hiem.<id>:<tỉ lệ>, co.<cờ>, sau.<id>:<năm>-<năm>.
+// nam thời gian, hc / hc2 hảo cảm, can ngo than khi chỉ số, nghe nơi mới, vat.<id>±n, hiem.<id>:<tỉ lệ>, co.<cờ>, sau.<id>:<năm>-<năm>,
+// sach.<lọc>[.tam|.chieu][:<ấn bản>] cho sách (lọc: hop, noi, nguoi hoặc mã sách), ngo.<như sach> học sẵn.
 import type { CheckStat, Choice, Cond, Effect, EventDef, Where, Who } from '../../core/events.ts';
 import { BEASTS } from '../beasts.ts';
+import type { BookKind, Edition } from '../books.ts';
 import { PATHS } from '../paths.ts';
 import type { PathId } from '../../core/battle-types.ts';
 import type { LifeKind, Stat } from '../../core/state.ts';
@@ -50,6 +52,8 @@ function effect(t: string): Effect {
   if ((m = /^hiem\.(\w+):([\d.]+)$/.exec(t))) return { do: 'rare', id: m[1], chance: Number(m[2]), group: m[1] };
   if ((m = /^co\.(\w+)(?:=(.+))?$/.exec(t))) return { do: 'flag', id: m[1], value: m[2] ?? true };
   if ((m = /^sau\.(\w+):([\d.]+)-([\d.]+)$/.exec(t))) return { do: 'later', id: m[1], years: [Number(m[2]), Number(m[3])] };
+  if ((m = /^(sach|ngo)\.(\w+)(?:\.(tam|chieu))?(?::([12]))?$/.exec(t)))
+    return { do: 'book', by: m[2], ...(m[3] && { kind: m[3] as BookKind }), ...(m[4] && { edition: Number(m[4]) as Edition }), ...(m[1] === 'ngo' && { learn: true }) };
   throw new Error(`Hiệu ứng lạ: ${t}`);
 }
 const effects = (s: string): Effect[] => s.split(/\s+/).filter(Boolean).map(effect);
@@ -61,7 +65,7 @@ function out(s: string): Effect[] {
 /** Lựa chọn chắc chắn. */
 export const c = (text: string, res: string, cost = '', need?: Cond): Choice => ({ text, success: out(res), ...(cost && { effects: effects(cost) }), ...(need && { need }) });
 
-/** Đánh thật: 'luc 12 thu' (yêu thú), 'tu' (tu sĩ), 'cuop' (bọn cướp); sau đó tùy ý: x3 số kẻ địch, tha = thua không mất mạng, nam / nu = giới tính, ma = lối ma đạo, =Tên_gọi, id loài hoặc lối tu. */
+/** Đánh thật: 'luc 12 thu' (yêu thú), 'tu' (tu sĩ), 'cuop' (bọn cướp); sau đó tùy ý: x3 số kẻ địch, tha = thua không mất mạng, nam / nu = giới tính, ma = lối ma đạo, chay = thú chạy thành đàn, =Tên_gọi, id loài hoặc lối tu. */
 function fight(kind: string, rest: string[]): Pick<Choice, 'fight' | 'foe'> {
   const foe: NonNullable<Choice['foe']> = {};
   for (const w of rest) {
@@ -69,6 +73,7 @@ function fight(kind: string, rest: string[]): Pick<Choice, 'fight' | 'foe'> {
     else if (w === 'tha') foe.spare = true;
     else if (w === 'nam' || w === 'nu') foe.gender = w;
     else if (w === 'ma') foe.ma = true;
+    else if (w === 'chay') foe.run = true;
     else if (w[0] === '=') foe.name = w.slice(1).replaceAll('_', ' ');
     else if (BEASTS[w]) foe.beast = w;
     else if (w in PATHS) foe.path = w as PathId;

@@ -1,0 +1,23 @@
+id: qua_tan_thu
+name: Quà Tân Thủ
+version: 1.2.0
+api_version: 1
+author: duchx
+description: |
+  Mỗi kiếp tặng ba món bất diệt cực mạnh: một pháp khí, một công pháp, một tâm pháp.
+  Phàm nhân đặt lên kinh mạch được ngay, không cần Trúc Cơ.
+  Thiên Lý Nhãn: không còn sương mù, biết thông tin mọi nơi chốn, thần thức dò luôn thành công.
+
+options:
+  - key: tu_tang
+    label: Tự tặng quà
+    hint: Tự bỏ quà vào túi, mỗi kiếp một lần. Tắt thì bấm nút trong ô Quà tân thủ.
+    type: bool
+    default: true
+  - key: thien_ly_nhan
+    label: Thiên Lý Nhãn
+    hint: Không sương mù, biết mọi nơi chốn, thần thức dò luôn thành công. Tắt thì sương đã mở trong kiếp này vẫn mở.
+    type: bool
+    default: true
+
+script: main.js

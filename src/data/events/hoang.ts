@@ -111,7 +111,7 @@ export const DONG = [
   E('chu_di_vang', 'Chủ nhân đi vắng', { k: 'dong', r: [0, 6] },
     'Động phủ sạch sẽ, bàn ghế phủ bụi. Mảnh giấy trên bàn: "Ta đi ba ngày sẽ về." Lịch trên vách dừng ở tám mươi năm trước. Trong lò, hương vẫn còn nửa nén, trận giữ lửa chưa tắt.',
     c('Ở lại tu luyện ít lâu, giữ mọi thứ như cũ', 'Linh khí tụ trong động rất thuần. Trước khi đi, ngươi quét bụi, thay hương mới. | nam+0.25 tv+0.12 tm-3'),
-    k('Lục tìm', 'than 11', 'Dưới giường có hòm nhỏ, để sẵn cho "người tới sau nếu ta không về". | lt+25 vat.tinh+1', 'Trận giữ nhà cũng chưa tắt. | th+16'),
+    k('Lục tìm', 'than 11', 'Dưới giường có hòm nhỏ, để sẵn cho "người tới sau nếu ta không về". Trên cùng là một quyển sách gói vải. | sach.hop lt+10', 'Trận giữ nhà cũng chưa tắt. | th+16'),
     c('Viết thêm một dòng vào mảnh giấy', '"Có khách ghé, không gặp." Ngươi khép cửa thật khẽ. | tm-4')),
 
   E('bich_hoa', 'Bích hoạ thiếu một mảng', { k: 'dong ditich', one: true },
@@ -121,8 +121,8 @@ export const DONG = [
     c('Ngắm rồi đi', 'Màu chàm cổ đẹp lạ. | tm-1')),
   E('bich_hoa_sau', 'Mảng vách trên sạp', { chain: true, k: 'cho thanh tran kinh', flag: 'bich_hoa' },
     'Trên một sạp ở {noi}, giữa đống bình vỡ, ngươi thấy mảng bích hoạ màu chàm khớp với vách ở {cu}.',
-    c('Mua', 'Huyệt cuối nối liền, cả vòng chu thiên sáng lên trong đầu ngươi. | tv+0.3', 'lt-20'),
-    k('Xin ngắm kỹ một lúc', 'than 11', 'Một lúc là đủ để nhớ. | tv+0.25', 'Người bán thấy ngươi ngắm lâu quá, cất đi, tăng giá gấp năm.')),
+    c('Mua', 'Huyệt cuối nối liền. Ngươi ghép với ba vạt áo đã chép, thành trọn một quyển tâm pháp. | sach.hop.tam tv+0.05', 'lt-20'),
+    k('Xin ngắm kỹ một lúc', 'than 11', 'Một lúc là đủ để nhớ. Về phòng ngươi chép nối vào ba vạt áo, thành trọn một quyển tâm pháp. | sach.hop.tam', 'Người bán thấy ngươi ngắm lâu quá, cất đi, tăng giá gấp năm.')),
 
   E('tan_tran', 'Tàn trận còn chạy', { k: 'ditich bicanh dong', dg: [1, 5] },
     'Bước vào {noi}, hướng đông thành hướng nam. Thêm bước nữa, nam thành trên. Tàn trận ngàn năm vẫn chạy.',
@@ -154,7 +154,7 @@ export const DONG = [
 
   E('loi_the', 'Lời thề đạo tâm', { k: 'ditich bicanh', r: [1, 9], one: true },
     'Tàn niệm của một vị tiền bối ngồi trên bệ: "Ta truyền cho ngươi một nửa đạo của ta. Đổi lại, ngươi thề trong mười năm tìm một người khác để truyền tiếp. Không giữ lời, tâm ma tự tới."',
-    c('Thề', 'Một luồng sáng ấm đi qua mi tâm. | tv+0.4 co.loi_the sau.loi_the_sau:8-11'),
+    c('Thề', 'Một luồng sáng ấm đi qua mi tâm, từng câu từng chữ in vào trí nhớ. | ngo.hop.chieu:2 tv+0.1 co.loi_the sau.loi_the_sau:8-11'),
     c('Không thề điều chưa chắc giữ được', 'Tàn niệm gật gù: "Kẻ từ chối thường là kẻ giữ lời." Rồi vẫn cho ngươi một ít. | tv+0.1 tm-3')),
   E('loi_the_sau', 'Tới hạn lời thề', { chain: true, flag: 'loi_the' },
     'Đêm nằm mơ thấy vị tiền bối ở {cu} ngồi đợi, không trách, chỉ đợi. Hạn mười năm sắp hết.',

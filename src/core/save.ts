@@ -13,6 +13,17 @@ export interface Store {
 export const KEY = 'tienlo2.run';
 export const BACKUP = 'tienlo2.run.backup';
 export const LOST = 'tienlo2.run.lost';
+/** Nguyên bản trước khi đổi luật học chiêu, cất một lần. */
+export const OLD3 = 'tienlo2.run.v3';
+
+/** Bảng mốc mở chiêu của bản 3, đóng băng: không phụ thuộc dữ liệu hiện hành. */
+const V3_SKILLS: Record<string, string> = {
+  kiem: 'luu_thuy ngu_kiem canh_kim van_kiem pha_thien', the: 'dia_chan kim_chung that_thuong ba_son kim_than', phu: 'han_bang loi_phu ngu_hanh van_van thai_cuc', dan: 'hoa_cau hoi_xuan dia_hoa phap_luan thuy_man',
+  huyet: 'huyet_sat nhien_huyet huyet_vu huyet_nguyet tich_huyet', quy: 'phe_hon hac_vu cau_hon bach_quy van_ma', doc: 'doc_vu dang_la thuc_cot cuu_u van_moc', anh: 'u_anh phu_van phong_nhan kinh_hoa phong_loi',
+};
+const V3_OPEN = [[1, 0], [1, 2], [2, 0], [3, 0], [4, 0]];
+const V4_SLOTS = [1, 2, 3, 4, 5, 5, 6, 6, 6, 6];
+const V4_BASES = ['thao', 'khoang', 'hoi', 'tinh', 'tu', 'pha', 'tho', 'bua'];
 
 const sum = (body: string): string => hash(body).map((x) => x.toString(36)).join('-');
 
@@ -36,6 +47,26 @@ const steps: Record<number, (data: Record<string, unknown>) => void> = {
     const p = d.player as { path?: string; el?: string };
     p.path ??= 'kiem';
     p.el ??= playerEl(String(d.seed));
+  },
+  // 3 → 4: chiêu nằm trong sách. Chiêu đã mở thành sách toàn bản đã thuần; tâm pháp nhập môn đúng hệ; đan dược có phẩm.
+  3: (d) => {
+    const p = d.player as { path: string; el: string; realm: number; stage: number; bag: Record<string, number>; fails?: number; origin?: string; scar?: number; books?: Record<string, number>; mach?: { tam?: string; chieu: string[] } };
+    const grade = p.realm <= 1 ? 1 : p.realm <= 3 ? 2 : p.realm <= 5 ? 3 : 4;
+    if (grade > 1) for (const id of V4_BASES) if (p.bag[id] > 0) {
+      p.bag[`${id}.${grade}`] = p.bag[id];
+      delete p.bag[id];
+    }
+    const own = (V3_SKILLS[p.path] ?? V3_SKILLS.kiem).split(' ').filter((_, i) => p.realm > V3_OPEN[i][0] || (p.realm === V3_OPEN[i][0] && p.stage >= V3_OPEN[i][1])).map((id) => `s_${id}_2`);
+    p.books = {};
+    for (const id of [`t_${p.el}`, ...own]) { p.bag[id] = 1; p.books[id] = 1; }
+    // Nhập môn chỉ theo tới Trúc Cơ: kiếp đã cao hơn thì có thêm tâm pháp bậc giữa cùng hệ để nhịp tu không tụt.
+    const mid = p.realm >= 3 ? `t2_${p.el}_${p.realm <= 4 ? 1 : p.realm <= 6 ? 2 : 3}` : undefined;
+    if (mid) { p.bag[mid] = 1; p.books[mid] = 1; }
+    p.mach = { tam: mid ?? `t_${p.el}`, chieu: own.slice(0, V4_SLOTS[Math.min(p.realm, 9)]) };
+    p.origin = 'cu';
+    p.scar = 0;
+    delete p.fails;
+    for (const k of ['bought', 'bids', 'cong', 'jobs', 'lent']) d[k] ??= {};
   },
 };
 
@@ -64,6 +95,14 @@ export function save(store: Store, run: RunState): boolean {
   }
 }
 
+/** Bản lưu đời trước: cất nguyên bản trước khi nâng, chỉ một lần. */
+function keepOld(store: Store, text: string): void {
+  try {
+    const v = Number((JSON.parse((JSON.parse(text) as { body: string }).body) as { version?: number }).version);
+    if (v >= 1 && v < 4 && !store.getItem(OLD3)) store.setItem(OLD3, text);
+  } catch { /* bản hỏng hoặc hết chỗ: việc nạp phía dưới sẽ báo */ }
+}
+
 export interface Loaded {
   run?: RunState;
   warning?: string;
@@ -72,6 +111,7 @@ export interface Loaded {
 export function load(store: Store): Loaded {
   const main = store.getItem(KEY);
   if (!main) return {};
+  keepOld(store, main);
   try {
     return { run: unpack(main) };
   } catch (e) {

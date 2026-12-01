@@ -96,7 +96,7 @@ export const HANG = [
 
   E('doan_san', 'Đoàn săn yêu', { k: 'hang tran thanh', dg: [0, 5], r: [1, 6] },
     'Đoàn săn yêu đi ngang {noi} rủ ngươi nhập bọn. Phần chia: "Tới lúc ấy tính." Ai cũng cười, trừ một người mới băng bó.',
-    k('Nhập bọn', 'luc 12 thu x3', 'Ba con yêu thú ngã xuống. Ngươi chiếm công đầu, không ai dám tính lại. | nam+0.1 lt+42 vat.khoang+1', 'Ngươi được giao đi đầu. Giờ thì hiểu vì sao có người phải băng bó. | nam+0.1 th+22 lt+8', 'Chia phần hơi thiếu, nhưng lành lặn. | nam+0.1 lt+20 th+6'),
+    k('Nhập bọn', 'luc 12 thu x3', 'Ba con yêu thú ngã xuống. Ngươi chiếm công đầu, không ai dám tính lại. | nam+0.1 lt+42 vat.khoang+1', 'Ngươi được giao đi đầu. Giờ thì hiểu vì sao có người phải băng bó. | nam+0.1 th+22 lt+8', 'Thắng, nhưng ngươi phải nằm cáng về. Lúc chia phần không ai chờ ngươi tỉnh. | nam+0.1 lt+20 th+6'),
     c('Bắt viết giấy chia phần trước', 'Họ cười khẩy, rồi có người lén bảo ngươi: đừng đi. | tm-1 nghe+2'),
     c('Từ chối', 'Họ đi vào rừng sáu người. Ngươi không gặp lại họ nữa.')),
 
@@ -168,7 +168,7 @@ export const NUOC = [
   E('thanh_co_cat', 'Thành cổ sau bão cát', { k: 'samac', one: true },
     'Bão tan, một góc thành cổ lộ ra khỏi cát ở {noi}. Dân dẫn đường bảo ba ngày nữa gió đổi, thành sẽ chìm lại.',
     k('Vào tìm kho', 'khi 11', 'Kho lương mục nát, kho linh thạch thì không. | nam+0.01 lt+60', 'Cát sụp sau lưng, phải đào đường khác mà ra. | nam+0.01 th+16'),
-    k('Vào tìm thư khố', 'ngo 11', 'Thẻ đất nung chép nhật ký hành khí của một người vô danh, từng ngày một, suốt bốn mươi năm. | nam+0.01 tv+0.3', 'Chữ cổ khó đọc, ngươi mới giải được nửa trang thì gió đổi. | nam+0.01 tv+0.04'),
+    k('Vào tìm thư khố', 'ngo 11', 'Giữa đống thẻ đất nung có một bộ còn đủ, chép trọn một quyển công pháp. | nam+0.01 sach.noi:2', 'Chữ cổ khó đọc, ngươi mới giải được nửa trang thì gió đổi. | nam+0.01 tv+0.04'),
     c('Vẽ lại sơ đồ để lần sau', 'Ngươi vẽ từng ngõ từng giếng. | co.thanh_co sau.thanh_co_sau:6-12')),
   E('thanh_co_sau', 'Thành cổ lộ ra lần hai', { chain: true, k: 'samac', flag: 'thanh_co' },
     'Lại một trận bão ở {noi}. Dân dẫn đường chạy tới: góc thành cổ lại hiện ra. Trong tay ngươi là sơ đồ vẽ năm nào, không ai khác có.',

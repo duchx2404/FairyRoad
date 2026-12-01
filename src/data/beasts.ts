@@ -11,6 +11,11 @@ export interface BeastDef {
   skills: string[];
   speed?: number; // nhanh chậm so với thường
 }
+/** Nhóm hình bám rễ, không rời chỗ; và nhóm thú chạy thành đàn trên cạn. */
+export const ROOTED = ['cay'];
+export const RUNNERS = ['lang', 'tru', 'ho', 'te', 'su', 'hung', 'thu'];
+/** Bóng ma xếp nhóm thú để vẽ, nhưng không chạy thành đàn. */
+export const isRunner = (b: BeastDef): boolean => RUNNERS.includes(b.icon) && b.id !== 'ma_anh';
 
 const B = (id: string, name: string, el: El, lo: number, hi: number, icon: string, kinds: string, skills: string, speed = 1): BeastDef =>
   ({ id, name, el, realm: [lo, hi], icon, kinds: kinds.split(' '), skills: skills.split(' '), speed });

@@ -40,7 +40,11 @@ export const REALMS: readonly Realm[] = [
 /** Quãng đường đi được mỗi năm (dặm) theo cảnh giới; số của TienLo bản 1. */
 export const SPEED = [1000, 1800, 4000, 8000, 16000, 32000, 64000, 128000, 260000, 500000, 8e5, 1.1e6, 1.5e6, 2e6, 2.6e6, 3.4e6, 4.5e6, 6e6, 8e6, 1.2e7, 2e7, 4e7];
 
-export const STAGES = ['Sơ Kỳ', 'Trung Kỳ', 'Hậu Kỳ', 'Viên Mãn'] as const;
+/** Cỡ linh thạch của từng cảnh giới: thưởng của việc và của địch cỡ ấy, giá sách cần cảnh giới ấy. */
+export const UNIT = [1, 2, 4, 8, 15, 28, 50, 85, 130, 200];
+export const unitOf = (realm: number): number => UNIT[Math.max(0, Math.min(realm, UNIT.length - 1))];
+
+export const STAGES =['Sơ Kỳ', 'Trung Kỳ', 'Hậu Kỳ', 'Viên Mãn'] as const;
 export const LAST_STAGE = STAGES.length - 1;
 /** Tỉ lệ gốc đột phá LÊN cảnh giới theo chỉ số. */
 export const BREAK_BASE = [0, 0.75, 0.32, 0.24, 0.18, 0.14, 0.11, 0.08, 0.06, 0.05, 0.06, 0.06, 0.055, 0.05, 0.05, 0.045, 0.04, 0.04, 0.035, 0.03, 0.03, 0.025];

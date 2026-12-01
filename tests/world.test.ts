@@ -25,7 +25,7 @@ const DEF: WorldDef = {
   roads: [{ a: 'a', b: 'b', len: 300 }, { a: 'b', b: 'c', len: 300 }, { a: 'a', b: 'c', len: 100, minRealm: 2 }, { a: 'c', b: 'd', len: 50 }],
 };
 const W = new World(DEF);
-const base = { seed: 's', name: 'Thử', gender: 'nam' as const, path: 'kiem' as const };
+const base = { seed: 's', name: 'Thử', gender: 'nam' as const };
 const ctxOf = (run: RunState, world = W): Ctx => ({ run, rng: new Rng(run.rng), events: new Map(), world, news: new Map() });
 
 test('bản đồ: bắt lỗi dữ liệu', () => {

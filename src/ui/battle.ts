@@ -11,6 +11,7 @@ import { SKILLS } from '../data/skills.ts';
 import { paintBackdrop } from './backdrop.ts';
 import { beastSvg, EL, elSvg } from './beast-art.ts';
 import { drawFx, FX_MS } from './fx.ts';
+import { itemPath } from './vat.ts';
 
 type Pose = PoseId;
 interface Shown { hp: number; shield: number; states: UnitState[]; down: boolean; gone: boolean }
@@ -23,8 +24,8 @@ const HIT = ['mat', 'ne', 'khien', 'trang_thai', 'hoi', 'guc'];
 const MELEE = ['chem', 'kim', 'tho', 'no'];
 const esc = (s: unknown) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 const num = (v: number): string => (v >= 1e9 ? `${(v / 1e9).toFixed(1)} tỉ` : v >= 1e6 ? `${(v / 1e6).toFixed(1)} triệu` : Math.round(v).toLocaleString('vi-VN')).replace(/(\d)\.(\d (?:tỉ|triệu))/, '$1,$2');
-/** Số trên thẻ chiêu: chỗ hẹp nên rút gọn sớm hơn. */
-const short = (v: number): string => (v >= 1e6 && v < 1e9 ? `${(v / 1e6).toFixed(1).replace('.', ',')}tr` : v >= 1e5 && v < 1e6 ? `${Math.round(v / 1000)}k` : num(v));
+/** Số trên thẻ chiêu: chỗ hẹp nên rút gọn sớm hơn; màn hẹp thì từ năm chữ số. */
+const short = (v: number): string => (v >= 1e6 && v < 1e9 ? `${(v / 1e6).toFixed(1).replace('.', ',')}tr` : v < 1e6 && v >= (innerWidth <= 720 ? 1e4 : 1e5) ? `${Math.round(v / 1000)}k` : num(v));
 const SHIELD = '<svg class="ikh" viewBox="0 0 16 16" width="12" height="12" role="img" aria-label="khiên"><path d="M8 1l6 2v5c0 3.500-2.500 6-6 7-3.500-1-6-3.500-6-7V3z" fill="currentColor"/></svg>';
 const calm = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -44,12 +45,6 @@ const STATE_D: Record<StateId, string> = {
 };
 const GOOD: StateId[] = ['cuong', 'hoi', 'phan_than'];
 const chip = (s: UnitState): string => `<i class="chip ${GOOD.includes(s.id) ? 'tot' : ''}" title="${STATE_NAME[s.id]}, còn ${s.turns} lượt"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="${STATE_D[s.id]}" fill-rule="evenodd"/></svg>${s.turns}</i>`;
-const ITEM_D: Record<string, string> = {
-  hoi: 'M6 1h4v2l1.500 1.500V14a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1V4.500L6 3zm1.200 5.500v2H5.500v1.600h1.700v2h1.600v-2h1.700V8.500H8.800v-2z',
-  bua: 'M4 1h8v14l-4-2-4 2zm2 3v1.500h4V4zm1.200 2.800V8H6v1.400h1.200V11h1.600V9.400H10V8H8.800V6.800z',
-  tinh: 'M8 1a7 7 0 1 1 0 14A7 7 0 0 1 8 1zm0 2.500A4.500 4.500 0 1 0 8 12.500 4.500 4.500 0 0 0 8 3.500zM8 6a2 2 0 1 1 0 4 2 2 0 0 1 0-4z',
-  thao: 'M8.700 15H7.300V9C4 9 2 7 2 3.500 5 3.500 7 5 7.600 7 8 3.500 10 1.500 14 1.500c0 4-2 6.500-5.300 6.700z',
-};
 const kindName = (s: SkillDef): string => ({ danh: 'một đòn', lien: `${s.hits ?? 1} đòn liên tiếp`, doc: 'độc', hoi: 'hồi khí huyết', khien: 'dựng khiên', trang_thai: 'gây trạng thái' })[s.kind];
 
 /** Hình yêu thú nét mực; thiếu ảnh thì dùng ấn SVG. */
@@ -57,9 +52,9 @@ function beastHtml(id = ''): string {
   return BEAST_IMG[id] ? `<img class="muc" src="thu/${id}.webp" data-thu="${id}" alt="" draggable="false">` : beastSvg(id);
 }
 /** Mặt người hoặc yêu thú, cho cột nhịp trận. */
-export function faceHtml(u: Pick<Unit, 'kind' | 'beast' | 'path' | 'gender' | 'realm'>): string {
+export function faceHtml(u: Pick<Unit, 'kind' | 'beast' | 'path' | 'look' | 'gender' | 'realm'>): string {
   if (u.kind === 'thu') return beastHtml(u.beast);
-  return portraitHtml(u.path, u.gender, u.realm) || '<span class="mat"></span>';
+  return portraitHtml(u.path ?? u.look, u.gender, u.realm) || '<span class="mat"></span>';
 }
 export function portraitHtml(path?: string, gender = 'nam', realm = 0): string {
   const p = path && PORTRAITS[`${path}_${gender}` as LookId];
@@ -183,6 +178,7 @@ export class BattleView {
     this.watch ??= new ResizeObserver(() => this.layout());
     this.watch.observe(this.el('.bt-stage'));
     this.size = '';
+    this.flee = 0;
     this.tray(); // khay có chữ rồi thì sân mới đúng cỡ
     this.layout();
     for (const u of b.units) { this.paintUnit(u.key); this.pose(u.key, 'dung'); }
@@ -217,6 +213,7 @@ export class BattleView {
     const st = this.el('.bt-stage'), w = st.clientWidth, h = st.clientHeight, dpr = window.devicePixelRatio || 1, size = `${w}x${h}x${dpr}`;
     if (!w || !h || size === this.size) return;
     this.size = size;
+    this.root.style.setProperty('--san', `${h}px`);
     this.bgPlace = this.b.place;
     paintBackdrop(this.el<HTMLCanvasElement>('.bt-bg'), this.game.world, this.bgPlace, w, h, dpr);
     const fx = this.el<HTMLCanvasElement>('.bt-fx'), art = this.el<HTMLCanvasElement>('.bt-art');
@@ -252,7 +249,7 @@ export class BattleView {
     this.place();
   }
   private sheet(u: Unit) {
-    return u.kind === 'nguoi' ? SPRITES[`${u.path ?? 'kiem'}_${u.gender ?? 'nam'}` as LookId] : undefined;
+    return u.kind === 'nguoi' ? SPRITES[`${u.path ?? u.look ?? 'kiem'}_${u.gender ?? 'nam'}` as LookId] : undefined;
   }
   private unit(key: string): Unit | undefined { return this.b.units.find((u) => u.key === key); }
   private pose(key: string, p: Pose): void {
@@ -309,7 +306,7 @@ export class BattleView {
       const e = lock ? undefined : estimate(run, me, id, this.target || undefined);
       const what = !e || !e.v ? (s.state ? STATE_NAME[s.state.id] : '') : e.kind === 'hoi' ? `+${short(e.v)}` : short(e.v);
       const cls = ['the', s.ult ? 'tk' : '', used ? 'xong' : poor && !lock ? 'up' : why ? 'nghi' : ''].join(' ');
-      return `<button type="button" class="${cls}" data-id="s${id}" data-skill="${id}" aria-disabled="${!!why}" style="--a:${((i - mid) * 3.2).toFixed(1)}deg;--y:${((i - mid) ** 2 * 2).toFixed(1)}px;--he:${el ? EL[el].color : '#6a5a43'}">
+      return `<button type="button" class="${cls}" data-id="s${id}" data-skill="${id}" aria-disabled="${!!why}" style="--a:${((i - mid) * Math.min(3.2, 6 / Math.max(1, mid))).toFixed(1)}deg;--y:${((i - mid) ** 2 * Math.min(2, 9 / Math.max(1, mid * mid))).toFixed(1)}px;--he:${el ? EL[el].color : '#6a5a43'}">
         <span class="nan"><kbd>${i + 1}</kbd><b>${esc(s.name)}</b><span class="luc${e?.v ? '' : ' chu'}">${!e?.v || e.kind === 'hoi' ? '' : e.kind === 'khien' ? SHIELD : '<small>ước</small> '}${esc(what)}</span>
         <span class="nhan">${used ? '<i>đã ra</i>' : cd ? `<i class="bk">nghỉ ${cd}<span class="dai"> hiệp</span></i>` : `${e && e.em > 1 ? '<i class="kh">khắc</i>' : e && e.em < 1 ? '<i class="bk">bị khắc</i>' : ''}${s.aoe ? '<i>cả bọn</i>' : s.hits ? `<i>${s.hits} đòn</i>` : ''}`}</span>
         <span class="chan">${el ? elSvg(el, 17) : ''}<span class="gia"><u></u>${s.cost}</span></span></span></button>`;
@@ -319,9 +316,9 @@ export class BattleView {
     this.set(this.el('.bt-acts'), `<div class="bt-go">${go('het_luot', 'Hết lượt', 'hoặc phím cách', 'Enter', false, 'chinh')}
       ${go('dieu_tuc', 'Điều tức', b.used.length ? 'đã ra chiêu' : 'hồi 35% linh lực, đỡ đòn', 'T', b.used.length > 0)}
       ${go('dot_tho', 'Đốt thọ', burn && !b.end ? esc(burn) : `mất ${burnCost(run)} năm, công ×1,5`, 'D', !!burn, 'mau')}
-      ${go('thoat', 'Thoát thân', b.noFlee ? 'không có đường' : `${Math.round(this.flee * 100)}% thành`, 'R', !!b.noFlee, canUy(run) ? '' : 'rong')}
+      ${go('thoat', 'Thoát thân', b.noFlee ? 'không có đường' : b.end && !this.flee ? 'trận đã xong' : `${Math.round(this.flee * 100)}% thành`, 'R', !!b.noFlee, canUy(run) ? '' : 'rong')}
       ${canUy(run) ? go('uy_ap', 'Uy áp', 'địch bỏ chạy hết', 'U') : ''}</div>
-      <div class="bt-vat" aria-label="Vật phẩm">${items.length ? items.map((i) => `<button type="button" data-id="v${i.id}" data-vat="${i.id}" ${b.itemUsed || lock ? 'disabled' : ''}><svg viewBox="0 0 16 16" width="17" height="17" aria-hidden="true"><path d="${ITEM_D[i.id] ?? ITEM_D.hoi}" fill="currentColor" fill-rule="evenodd"/></svg>${esc(this.game.items.get(i.id)?.name ?? i.id)} ×${i.n}</button>`).join('') : '<span class="sub">Không có vật dùng trong trận</span>'}</div>
+      <div class="bt-vat" aria-label="Vật phẩm">${items.length ? items.map((i) => `<button type="button" data-id="v${i.id}" data-vat="${i.id}" ${b.itemUsed || lock ? 'disabled' : ''}><svg viewBox="0 0 16 16" width="17" height="17" aria-hidden="true"><path d="${itemPath(i.id)}" fill="currentColor" fill-rule="evenodd"/></svg>${esc(this.game.items.get(i.id)?.name ?? i.id)} ×${i.n}</button>`).join('') : '<span class="sub">Không có vật dùng trong trận</span>'}</div>
       <div class="bt-may"><button type="button" data-id="may" data-do="may" aria-pressed="${this.auto}" ${lock ? 'disabled' : ''}>Máy đánh <kbd>M</kbd></button><button type="button" data-id="nhanh" data-do="nhanh" ${lock ? 'disabled' : ''}>Đánh nhanh <kbd>N</kbd></button><span class="toc" role="group" aria-label="Tốc độ diễn">${[1, 2, 4].map((v) => `<button type="button" data-id="x${v}" data-toc="${v}" aria-pressed="${v === this.speed}">×${v}</button>`).join('')}</span></div>`);
     this.hint();
   }
@@ -338,13 +335,34 @@ export class BattleView {
     }
     this.place();
   }
-  /** Không để bảng tên và bong bóng tràn mép sân, chui dưới lụa hay nút Nhật ký. */
+  /** Bảng tên và bong bóng không tràn mép sân, không chui dưới lụa, nút Nhật ký, cột nhịp trận, không đè nhau. Tính theo chỗ đứng, không theo hình đang chuyển động. */
   private place(): void {
-    const box = (sel: string) => this.el(sel).getBoundingClientRect(), st = box('.bt-stage'), silk = box('.bt-silk'), log = box('.bt-log summary'), slim = st.width < 620;
-    for (const top of this.root.querySelectorAll<HTMLElement>('.bu.dich .bu-top')) {
-      const r = top.getBoundingClientRect(), at = parseFloat(top.style.translate) || 0;
-      const hi = !slim && r.top < log.bottom + 4 ? log.left - 8 : st.right - 14, lo = !slim && r.top < silk.bottom + 4 ? silk.right + 8 : st.left + 14;
-      top.style.translate = `${Math.round(Math.min(0, hi - (r.right - at)) + Math.max(0, lo - (r.left - at)))}px`;
+    if (!this.spots.size) return;
+    type Box = [number, number, number, number];
+    const st = this.el('.bt-stage'), w = st.clientWidth, edge = w < 620 ? 12 : 24, silk = this.el('.bt-silk'), log = this.el('.bt-log summary'), lr = log.getBoundingClientRect(), sr = st.getBoundingClientRect(), ord = this.el('.bt-order');
+    const fixed: Box[] = [
+      [silk.offsetLeft - silk.offsetWidth / 2 - 6, 0, silk.offsetLeft + silk.offsetWidth / 2 + 6, silk.offsetHeight],
+      [lr.left - sr.left - 6, 0, w, lr.bottom - sr.top + 2],
+      [0, ord.offsetTop, ord.offsetLeft + ([...ord.querySelectorAll('span')][0]?.offsetWidth ?? 0) + 4, ord.offsetTop + ord.offsetHeight + 2],
+    ];
+    const list = this.b.units.filter((u) => { const s = this.shown.get(u.key); return s && !s.down && !s.gone; }).sort((a, b) => Number(!!b.player) - Number(!!a.player) || this.spots.get(a.key)!.y - this.spots.get(b.key)!.y);
+    this.root.classList.toggle('dong', list.length > 3 && (w < 620 || st.clientHeight < 420)); // chật thì thu gọn bảng tên
+    // Hai lượt: lượt sau ai cũng né theo chỗ người khác vừa chọn.
+    const own = new Map<string, Box>();
+    for (const u of [...list, ...list]) {
+      const taken = [...fixed, ...[...own].filter(([k]) => k !== u.key).map(([, b]) => b)];
+      const top = this.unitEl(u.key)!.querySelector<HTMLElement>('.bu-top')!, s = this.spots.get(u.key)!, tw = top.offsetWidth, th = top.offsetHeight, x0 = s.x - tw / 2, y0 = s.y - s.h - 5 - th;
+      let best: [number, number] | undefined, low = Infinity;
+      for (const dy of [0, 8, -8, 16, -16, 24, -24, 32, -32, 42, 54, 66]) for (let i = 0; i <= 20; i++) for (const dx of i ? [i * 5, -i * 5] : [0]) {
+        const b: Box = [x0 + dx, y0 + dy, x0 + dx + tw, y0 + dy + th];
+        let cost = Math.abs(dx) + Math.abs(dy) * 1.4;
+        if (cost >= low || b[0] < edge || b[2] > w - edge || b[1] < 2) continue;
+        for (const q of taken) if (b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]) cost += 400 + (Math.min(b[2], q[2]) - Math.max(b[0], q[0])) * (Math.min(b[3], q[3]) - Math.max(b[1], q[1]));
+        if (cost < low) { best = [dx, dy]; low = cost; }
+      }
+      const [dx, dy] = best ?? [Math.max(edge - x0, Math.min(0, w - edge - x0 - tw)), Math.max(0, 2 - y0)];
+      top.style.translate = `${Math.round(dx)}px ${Math.round(dy)}px`;
+      own.set(u.key, [x0 + dx, y0 + dy, x0 + dx + tw, y0 + dy + th]);
     }
   }
   private hint(): void {
@@ -356,7 +374,7 @@ export class BattleView {
     if (!this.on) return;
     const id = el?.closest<HTMLElement>('[data-skill]')?.dataset.skill, vat = el?.closest<HTMLElement>('[data-vat]')?.dataset.vat;
     const s = id ? SKILLS[id] : undefined, why = id && !(this.b.end && this.playing) ? canUse(this.run, id) : undefined;
-    const tip = s ? `<b>${esc(s.name)}</b>: ${esc(s.about)} <span class="sub">${kindName(s)}${s.aoe ? ', mọi kẻ địch' : ''}${s.cooldown ? `, nghỉ ${s.cooldown} hiệp` : ''}${s.cost ? `, ${s.cost} linh lực` : ''}.</span>${why ? ` <span class="loi">${esc(why)}</span>` : ''}` : vat ? `<b>${esc(this.game.items.get(vat)?.name ?? '')}</b>: mỗi hiệp dùng một vật. ${esc(this.game.items.get(vat)?.about ?? '')}` : '';
+    const tip = s ? `<b>${esc(s.name)}</b>: ${esc(s.about)} <span class="sub">${kindName(s)}${s.aoe ? ', mọi kẻ địch' : ''}${s.cooldown ? `, nghỉ ${s.cooldown} hiệp` : ''}${s.cost ? `, ${s.cost} linh lực` : ''}${(this.me.power?.[s.id] ?? 1) !== 1 ? `, uy ×${String(Math.round(this.me.power![s.id] * 100) / 100).replace('.', ',')}` : ''}.</span>${why ? ` <span class="loi">${esc(why)}</span>` : ''}` : vat ? `<b>${esc(this.game.items.get(vat)?.name ?? '')}</b>: mỗi hiệp dùng một vật. ${esc(this.game.items.get(vat)?.about ?? '')}` : '';
     if (tip !== this.tip) { this.tip = tip; this.hint(); }
     const cost = s && !why ? s.cost : 0, beads = this.root.querySelectorAll<HTMLElement>('.bt-mp > i'), each = this.me.maxMp / (beads.length || 1), lo = this.me.mp - cost;
     beads.forEach((x, i) => x.classList.toggle('mat', cost > 0 && (i + 0.5) * each > lo && (i + 0.1) * each < this.me.mp));
@@ -389,8 +407,8 @@ export class BattleView {
     if (!foes.some((u) => u.key === this.target)) this.target = foes[0]?.key ?? '';
     for (const u of b.units) this.paintUnit(u.key);
     this.tray();
-    this.bubbles();
     this.orderList(this.me.key);
+    this.bubbles(); // sau cột nhịp trận: bảng tên phải tránh cột ấy
     this.ending();
     clearTimeout(this.timer);
     if (this.auto && !b.end) this.timer = window.setTimeout(() => this.auto && this.on && this.act({ do: 'may' }), 420 / this.speed);
@@ -401,7 +419,7 @@ export class BattleView {
     if (!box.hidden) return;
     const s = b.spoils, u = this.me, lost = Math.round((1 - u.hp / u.maxHp) * 100);
     const spar = b.cause.by === 'luan', name = { thang: spar ? 'Thắng nửa chiêu' : 'Thắng trận', thua: spar ? 'Nhận thua' : 'Ngã xuống', thoat: 'Thoát thân', hoa: 'Bất phân thắng bại' }[b.end];
-    const gain = s ? [...(s.stones ? [`Linh thạch +${num(s.stones)}`] : []), ...(s.exp ? [`Tu vi +${(s.exp * 100).toFixed(1).replace('.0', '').replace('.', ',')}%`] : []), ...s.items.map(([id, n]) => `${this.game.items.get(id)?.name ?? id} +${n}`)] : [];
+    const gain = s ? [...(s.stones ? [`Linh thạch +${num(s.stones)}`] : []), ...(s.exp ? [`Tu vi +${String(Math.round(s.exp * 1000) / 10).replace('.', ',')}%`] : []), ...(b.end === 'thang' && b.cause.by === 'tong' ? [`Công đóng góp +${num(b.cause.cong)}`] : []), ...s.items.map(([id, n]) => `${this.game.items.get(id)?.name ?? id} +${n}`)] : [];
     box.innerHTML = `<div class="cuon ${b.end}" role="dialog" aria-label="${name}"><h2>${name}</h2><p>${{ thang: `Sau ${b.round} hiệp, sân đấu lặng đi.`, thua: b.lethal ? 'Sống chết giờ nhờ khí vận.' : spar ? 'Đối phương dừng tay đúng lúc.' : 'Ngươi không đứng dậy nổi, nhưng giữ được mạng.', thoat: 'Tiếng gió rít bên tai, phía sau không còn ai đuổi.', hoa: 'Hai bên kiệt sức, không ai hạ được ai.' }[b.end]}</p>
       ${gain.length ? `<ul>${gain.map((g) => `<li>${esc(g)}</li>`).join('')}</ul>` : ''}
       <p class="sub">${lost > 0 ? `Mất ${lost}% khí huyết.` : 'Không hề hấn gì.'}${b.burnYears ? ` Đã đốt ${b.burnYears} năm thọ nguyên.` : ''}</p><button type="button" class="chinh" data-id="dong" data-do="dong"><b>Tiếp tục</b><kbd>Enter</kbd></button></div>`;

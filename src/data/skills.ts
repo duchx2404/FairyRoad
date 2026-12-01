@@ -5,6 +5,8 @@ import type { SkillDef } from '../core/battle-types.ts';
 const list: SkillDef[] = [
   { id: 'thuong', name: 'Đòn thường', about: 'Không tốn linh lực, mỗi hiệp một lần.', kind: 'danh', mult: 1, cost: 0, fx: 'chem' },
 
+  { id: 'chuong_phong', name: 'Chưởng Phong', about: 'Gom linh khí vào lòng bàn tay mà đánh. Nhập Luyện Khí là biết, không cần sách.', kind: 'danh', mult: 1.2, cost: 5, fx: 'phong' },
+
   // Kiếm Tu: sát thương thẳng, phá thủ
   { id: 'luu_thuy', name: 'Lưu Thủy Kiếm', about: 'Ba kiếm liên tiếp như nước chảy.', kind: 'lien', el: 'thuy', mult: 0.6, hits: 3, cost: 6, fx: 'thuy' },
   { id: 'ngu_kiem', name: 'Ngự Kiếm Thuật', about: 'Điều khiển phi kiếm, đâm từ xa.', kind: 'danh', mult: 1.5, cost: 6, fx: 'chem' },
@@ -56,9 +58,9 @@ const list: SkillDef[] = [
 
   // Ảnh Tu: né, đánh nhanh
   { id: 'u_anh', name: 'U Ảnh Thích', about: 'Đâm ra từ trong bóng của đối thủ, bỏ qua một phần thủ.', kind: 'danh', mult: 1.3, pierce: 0.35, cost: 6, fx: 'chem' },
-  { id: 'phu_van', name: 'Phù Vân Thân Pháp', about: 'Thân hóa mây, né một đòn kế tiếp.', kind: 'trang_thai', mult: 0, cost: 6, cooldown: 3, state: { id: 'phan_than', turns: 1, v: 0, chance: 1, self: true }, fx: 'phong' },
+  { id: 'phu_van', name: 'Phù Vân Thân Pháp', about: 'Thân hóa mây, né một đòn kế tiếp.', kind: 'trang_thai', mult: 0, cost: 6, cooldown: 4, state: { id: 'phan_than', turns: 1, v: 0, chance: 1, self: true }, fx: 'phong' },
   { id: 'phong_nhan', name: 'Phong Nhận', about: 'Lưỡi gió vô hình chém liên tiếp.', kind: 'lien', el: 'phong', mult: 0.6, hits: 3, cost: 6, cooldown: 1, fx: 'phong' },
-  { id: 'kinh_hoa', name: 'Kính Hoa Thủy Nguyệt', about: 'Hoa trong gương, trăng đáy nước: mê hoặc một lượt, hai bóng phân thân đỡ đòn.', kind: 'danh', mult: 1.55, cost: 11, cooldown: 5, state: { id: 'me', turns: 1, v: 0, chance: 0.8 }, state2: { id: 'phan_than', turns: 2, v: 0, chance: 1, self: true }, ult: true, fx: 'tk_anh' },
+  { id: 'kinh_hoa', name: 'Kính Hoa Thủy Nguyệt', about: 'Hoa trong gương, trăng đáy nước: mê hoặc một lượt, hai bóng phân thân đỡ đòn.', kind: 'danh', mult: 1.2, cost: 12, cooldown: 6, state: { id: 'me', turns: 1, v: 0, chance: 0.5 }, state2: { id: 'phan_than', turns: 2, v: 0, chance: 1, self: true }, ult: true, fx: 'tk_anh' },
   { id: 'phong_loi', name: 'Phong Lôi Song Kích', about: 'Gió dẫn đường cho sét, hai đòn nối nhau.', kind: 'lien', el: 'loi', mult: 0.95, hits: 2, cost: 8, cooldown: 2, fx: 'loi' },
 
   // Yêu thú

@@ -12,6 +12,7 @@ import { EVENTS } from '../src/data/events/index.ts';
 import { ITEMS } from '../src/data/items.ts';
 import { PATH_IDS } from '../src/data/paths.ts';
 import { travelPlan } from '../src/core/travel.ts';
+import { teach } from './bot.ts';
 
 const W = new World(JSON.parse(readFileSync(new URL('../src/data/world.json', import.meta.url), 'utf8')) as WorldDef);
 class Mem implements Store {
@@ -22,7 +23,7 @@ class Mem implements Store {
 }
 const newGame = (seed: string) => {
   const g = new Game({ store: new Mem(), world: W, events: EVENTS, items: ITEMS });
-  g.newRun({ seed, name: 'Thử', gender: 'nam', path: keyed(seed, 'lối').pick(PATH_IDS)! });
+  g.newRun({ seed, name: 'Thử', gender: 'nam' }, (r) => void teach(r, keyed(seed, 'lối').pick(PATH_IDS)!));
   return g;
 };
 const ITEM_IDS = new Set(ITEMS.map((i) => i.id));
@@ -111,7 +112,7 @@ test('vật phẩm: dùng, bán, bùa đỡ đòn, đan phá cảnh chỉ tính 
   g.run!.place = W.def.places.find((x) => x.kind === 'tran')!.id;
   const before = p().stones;
   assert.ok(g.sell('khoang'));
-  assert.equal(p().stones, before + 10 * g.unit());
+  assert.equal(p().stones, before + 10, 'giá tuyệt đối');
   g.run!.place = W.def.places.find((x) => !MARKETS.includes(x.kind))!.id;
   assert.equal(g.sell('hoi'), false);
 });
@@ -128,6 +129,7 @@ test(`chơi thử ${KIEP} kiếp: gặp đủ chuyện, chuỗi có nổ, không
     const p = g.run!.player;
     // Nửa số kiếp thả vào cảnh giới cao hơn và nơi bất kỳ, để chạm mọi loại nơi.
     p.realm = k % 6;
+    teach(g.run!, PATH_IDS[k % 8], 0.9);
     p.stones = 400;
     for (const n of Object.values(g.run!.npcs)) if (pick.chance(0.02)) { n.known = { year: 1000, realm: n.realm, stage: n.stage, place: n.place, dead: false, via: 'gap' }; n.affinity = pick.int(-40, 80); }
     if (k % 3) g.run!.place = pick.pick(W.def.places)!.id;

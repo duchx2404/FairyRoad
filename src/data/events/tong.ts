@@ -6,9 +6,9 @@ const GT = 'thanh tran kinh';
 export const TONG = [
   E('khao_hach', 'Khảo hạch nhập môn', { k: 'tong', r: [0, 2], age: [0, 60], notFlag: 'ky_danh', w: 25, cd: 5 },
     'Đúng kỳ {noi} mở sơn môn. Ba cửa: leo nghìn bậc đá không nghỉ, ngồi yên một ngày trong trận gọi ảo, cuối cùng là một câu hỏi của trưởng lão. Trước ngươi đã có người ngồi khóc ở bậc thứ ba trăm.',
-    k('Dồn sức cho cửa leo', 'can 11', 'Ngươi bò qua bậc cuối bằng đầu gối. Trưởng lão gạch một nét vào sổ: đệ tử ký danh. | co.ky_danh={noi} lt+15 tv+0.1', 'Bậc thứ tám trăm, mắt ngươi tối sầm. | th+6', '', ''),
-    k('Dồn tâm cho cửa ảo', 'than 11', 'Trong ảo cảnh có người gọi tên ngươi bằng giọng thân quen. Ngươi không ngoảnh lại. Trưởng lão gật đầu: đệ tử ký danh. | co.ky_danh={noi} lt+15 tv+0.1', 'Ngươi ngoảnh lại. | tm+5'),
-    k('Đợi câu hỏi', 'ngo 11', '"Ngươi tu để làm gì?" Ngươi đáp: chưa biết, nên mới tu. Trưởng lão bật cười, ghi tên: đệ tử ký danh. | co.ky_danh={noi} lt+15 tv+0.1', 'Ngươi nói rất dài. Trưởng lão đã gọi người kế tiếp từ lâu. | tm+2'),
+    k('Dồn sức cho cửa leo', 'can 11', 'Ngươi bò qua bậc cuối bằng đầu gối. Trưởng lão gạch một nét vào sổ: đệ tử ký danh. | co.ky_danh={o} lt+15 tv+0.1', 'Bậc thứ tám trăm, mắt ngươi tối sầm. | th+6', '', ''),
+    k('Dồn tâm cho cửa ảo', 'than 11', 'Trong ảo cảnh có người gọi tên ngươi bằng giọng thân quen. Ngươi không ngoảnh lại. Trưởng lão gật đầu: đệ tử ký danh. | co.ky_danh={o} lt+15 tv+0.1', 'Ngươi ngoảnh lại. | tm+5'),
+    k('Đợi câu hỏi', 'ngo 11', '"Ngươi tu để làm gì?" Ngươi đáp: chưa biết, nên mới tu. Trưởng lão bật cười, ghi tên: đệ tử ký danh. | co.ky_danh={o} lt+15 tv+0.1', 'Ngươi nói rất dài. Trưởng lão đã gọi người kế tiếp từ lâu. | tm+2'),
     c('Chỉ đứng xem', 'Ngươi học được cách thở của những người leo tới nơi. | tv+0.03')),
 
   E('tranh_mo', 'Hai gia tộc tranh mỏ', { k: 'khoang tran thanh', r: [1, 7], one: true },
@@ -36,7 +36,7 @@ export const TONG = [
   E('tang_kinh_chay', 'Lửa ở Tàng Kinh Các', { k: 'tong', w: 6 },
     'Tàng Kinh Các của {noi} bốc cháy. Người chạy ra, sách thì không biết chạy. Ngươi đứng gần nhất. Tầng hai có tiếng gọi, tầng ba có cả giá ngọc giản.',
     k('Cứu người ở tầng hai', 'can 11', 'Ngươi cõng ra một tiểu đồng coi đèn. Trưởng lão chạy tới, nhìn đứa trẻ rồi mới nhìn đám cháy. Ngươi được tạ lễ theo bậc khách quý. | lt+35 tm-5', 'Xà nhà sập. Người khác kéo được cả hai ra. | th+20 tm-3'),
-    k('Cứu ngọc giản ở tầng ba', 'luc 12', 'Ngươi ôm được một chồng ngọc giản. Tông môn cho phép ngươi đọc trước khi trả. Người ở tầng hai may được kẻ khác cứu. | tv+0.2 lt+20 tm+3', 'Khói đặc quánh. Ngươi ngã từ tầng ba xuống hồ. | th+18'),
+    k('Cứu ngọc giản ở tầng ba', 'luc 12', 'Ngươi ôm được một chồng ngọc giản. Trưởng lão cho ngươi giữ một quyển làm tạ lễ. Người ở tầng hai may được kẻ khác cứu. | sach.noi:2 lt+10 tm+3', 'Khói đặc quánh. Ngươi ngã từ tầng ba xuống hồ. | th+18'),
     c('Múc nước cùng mọi người', 'Suốt đêm chuyền tay những thùng nước. Sáng ra ai cũng đen như nhau. | tm-2 lt+6')),
 
   E('nhan_toi_thay', 'Kẻ nhận tội thay', { k: 'tong', r: [0, 5] },
@@ -65,7 +65,7 @@ export const TONG = [
   E('gia_pha_sau', 'Nấm mộ không họ', { chain: true },
     'Hỏi mãi, ngươi tìm ra một nấm mộ không họ, bia chỉ khắc năm sinh trùng với cái tên bị gạch ở {cu}. Người giữ mộ kể: năm ấy kẻ thù đòi diệt cả tộc, có một người bước ra nói rằng mọi chuyện do một mình mình.',
     c('Về kể lại cho người nhà', 'Ít lâu sau, gia phả được chép lại. Đời thứ chín có một cái tên viết to hơn mọi cái tên khác. Ngươi được mời ngồi mâm trên. | lt+50 tm-6'),
-    c('Thắp nén hương rồi thôi', 'Người giữ mộ đưa ngươi một thẻ tre người dưới mộ để lại: "Ai tới thăm, xin tặng." Trong thẻ là một đoạn tâm pháp. | tv+0.2 tm-3')),
+    c('Thắp nén hương rồi thôi', 'Người giữ mộ đưa ngươi một thẻ tre người dưới mộ để lại: "Ai tới thăm, xin tặng." Trong thẻ chép trọn một quyển tâm pháp. | sach.hop.tam tm-3')),
 
   E('linh_dien', 'Linh điền bị sâu', { k: 'tong', r: [0, 5] },
     'Linh điền của {noi} bị sâu tím ăn trụi mất ba luống. Tông nhỏ, không đủ tiền thuê người, đệ tử thay nhau bắt bằng tay.',
@@ -91,7 +91,7 @@ export const TONG = [
 
   E('tu_duong', 'Từ đường sa sút', { k: GT, fac: 'toc' },
     '{toc} có một chi sa sút phải bán từ đường cũ. Ngươi đi xem, gõ lên vách, có một chỗ tiếng kêu rỗng.',
-    c('Nói cho người bán biết', 'Trong vách là hòm sách và ít linh thạch của đời trước. Họ khóc, giữ lại từ đường, chia cho ngươi một phần. | lt+24 tm-4'),
+    c('Nói cho người bán biết', 'Trong vách là hòm sách và ít linh thạch của đời trước. Họ khóc, giữ lại từ đường, mời ngươi chọn một quyển trong hòm. | sach.noi lt+10 tm-4'),
     k('Mua nhà rồi mới mở', 'khi 11', 'Trong vách là hòm linh thạch đã xỉn màu. | lt+70 tm+4', 'Trong vách là một tổ ong đất. | th+8 tm+2', '', 'lt-30'),
     c('Không hỏi, không gõ nữa', 'Nhà ai cũng có chỗ rỗng.')),
 
@@ -103,7 +103,7 @@ export const TONG = [
   E('dao_mon_sau', 'Quán mì ven đường', { chain: true, k: 'tran thon thanh cho quan' },
     'Ngươi ăn mì ở một quán ven đường. Chủ quán bưng ra bát thứ hai không tính tiền, nhìn kỹ thì là đệ tử áo xám năm nào, giờ mặt tròn ra, tay dính bột.',
     c('Ăn thêm bát thứ ba', 'Người ấy ngồi xuống cạnh ngươi, kể chuyện bột nào dai, nước nào ngọt. Không một chữ về tu hành. Ngươi thấy lòng nhẹ lạ thường. | tm-8'),
-    c('Hỏi có tiếc không', '"Ngày nào trở trời, kinh mạch vẫn nhức." Rồi người ấy chép cho ngươi bài công đã bỏ, từng chữ không sai. | tv+0.15')),
+    c('Hỏi có tiếc không', '"Ngày nào trở trời, kinh mạch vẫn nhức." Rồi người ấy chép cho ngươi bài công đã bỏ, từng chữ không sai. | sach.hop.chieu')),
 
   E('dai_ti', 'Đại bỉ các tông', { k: 'tong kinh', r: [0, 99] },
     'Các tông trong {nuoc} tụ về {noi} đại bỉ. Khán đài dựng tới lưng núi, nhà cái bày bàn dài cả dặm.',
@@ -133,7 +133,7 @@ export const QUAN = [
 
   E('thu_trieu', 'Thú triều', { k: 'quan thanh', dg: [0, 3], r: [1, 8], one: true },
     'Chân trời đen kịt. Thú triều đang tới {noi}. Tướng giữ ải trống giục ba hồi: ai ở lại giữ thành sẽ được ghi công, ai muốn đi thì đi ngay bây giờ.',
-    k('Ở lại giữ', 'luc 12 thu x3', 'Ba ngày ba đêm. Khi trống im, ngươi vẫn đứng trên mặt thành, kiếm mẻ như lưỡi cưa. | nam+0.03 lt+60 tv+0.1 vat.khoang+2 sau.thu_trieu_sau:3-6', 'Tới ngày thứ hai, ngươi bị khiêng xuống. Thành vẫn giữ được, nhờ nhiều người không ai nhớ tên. | nam+0.03 th+28 lt+20 sau.thu_trieu_sau:3-6', 'Ngươi giữ được đoạn tường của mình, trả giá bằng một cánh tay gãy. | nam+0.03 th+18 lt+40 sau.thu_trieu_sau:3-6'),
+    k('Ở lại giữ', 'luc 12 thu x3 chay', 'Ba ngày ba đêm. Khi trống im, ngươi vẫn đứng trên mặt thành, kiếm mẻ như lưỡi cưa. | nam+0.03 lt+60 tv+0.1 vat.khoang+2 sau.thu_trieu_sau:3-6', 'Tới ngày thứ hai, ngươi bị khiêng xuống. Thành vẫn giữ được, nhờ nhiều người không ai nhớ tên. | nam+0.03 th+28 lt+20 sau.thu_trieu_sau:3-6', 'Ngươi giữ được đoạn tường của mình, trả giá bằng một cánh tay gãy. | nam+0.03 th+18 lt+40 sau.thu_trieu_sau:3-6'),
     c('Giúp dân rút đi', 'Ngươi đi sau cùng, dắt theo hai con bò và một bà cụ nhất định không bỏ bàn thờ. | tm-4 lt+6'),
     c('Đi ngay', 'Ngươi đi rất nhanh. Tiếng trống đuổi theo suốt nửa ngày. | tm+6')),
   E('thu_trieu_sau', 'Bia công trên ải', { chain: true, back: true },

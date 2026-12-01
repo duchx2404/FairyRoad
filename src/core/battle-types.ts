@@ -68,7 +68,8 @@ export interface Unit {
   kind: 'nguoi' | 'thu'; // người hoặc yêu thú
   name: string;
   gender?: 'nam' | 'nu';
-  path?: PathId;
+  path?: PathId; // lối đang theo; người chơi chưa thành lối thì không có
+  look?: PathId; // dáng vẽ khi chưa có lối
   beast?: string; // id loài yêu thú
   npc?: string; // id NPC thật (luận bàn)
   player?: boolean;
@@ -86,6 +87,10 @@ export interface Unit {
   crit: number; // 0..1
   shield: number;
   skills: string[];
+  /** Uy từng chiêu (độ thuần, hợp hệ, trần ấn bản); thiếu thì coi là 1. */
+  power?: Record<string, number>;
+  /** Chiêu vừa dùng gần nhất, không kể đòn thường: tu sĩ bại trận rơi đúng sách này. */
+  last?: string;
   states: UnitState[];
   cd: Record<string, number>; // hồi chiêu còn lại
   /** Đòn địch sắp ra, tính sẵn từ đầu hiệp để người chơi thấy trước. */
@@ -113,6 +118,7 @@ export type BattleCause =
   | { by: 'san' } // dò sào huyệt, săn yêu
   | { by: 'duong' } // bị chặn giữa đường
   | { by: 'luan'; npc: string } // luận bàn, không chết
+  | { by: 'tong'; job: 'san' | 'gac'; place: string; cong: number } // việc tông, thắng mới có công
   | { by: 'su_kien'; event: string; choice: number; npc?: string; npc2?: string; from?: string };
 
 export interface BattleState {

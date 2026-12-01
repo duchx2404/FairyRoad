@@ -23,7 +23,7 @@ const W = new World({
   places: [{ id: 'x', name: 'X', kind: 'thon', region: 'r', x: 0, y: 0, danger: 0, qi: 1 }],
 });
 const ctxOf = (run: RunState, world = W): Ctx => ({ run, rng: new Rng(run.rng), events: new Map(), world, news: new Map() });
-const base = { seed: 's', name: 'Thử', gender: 'nam' as const, path: 'kiem' as const };
+const base = { seed: 's', name: 'Thử', gender: 'nam' as const };
 const createRun = (o: NewRun) => create(o, W);
 const people = (run: RunState, k = 40) => {
   for (let i = 0; i < k; i++) addNpc(run, { id: `n${i}`, name: `Người ${i}`, gender: i % 2 ? 'nam' : 'nu', age: 12 + (i % 30), talent: 0.4 + (i % 16) / 10, place: 'x', affinity: 50 });

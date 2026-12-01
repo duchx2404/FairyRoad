@@ -1,49 +1,54 @@
 // Giao diện: bản đồ bên trái, bảng nhân vật và nơi chốn bên phải.
 import { EL_NAME, fightPreview, huntHint } from './core/battle.ts';
-import { atPeak, breakPlan, speed, speedSources } from './core/cultivation.ts';
+import { atPeak, breakPlan, scarYears, speed, speedSources } from './core/cultivation.ts';
 import { chanceLabel, checkChance, choiceBlock, fill, worstInjury } from './core/events.ts';
 import { Game, huntYears, MARKETS, sparYears } from './core/game.ts';
+import { askYears } from './core/home.ts';
 import { peopleAt } from './core/people.ts';
 import { KEY } from './core/save.ts';
+import type { SectJobId } from './core/sect.ts';
 import { age, lifespan, type NpcState, type RunState } from './core/state.ts';
+import { inUse, wayOf } from './core/study.ts';
 import { travelPlan } from './core/travel.ts';
 import { World, type WorldDef } from './core/world.ts';
+import { BOOKS } from './data/books.ts';
 import { EVENTS } from './data/events/index.ts';
 import { ITEMS } from './data/items.ts';
+import { originName, rootName } from './data/origins.ts';
 import { npcPath, PATHS } from './data/paths.ts';
 import { REALMS, realmName } from './data/realms.ts';
-import { SKILLS } from './data/skills.ts';
 import worldJson from './data/world.json';
 import { badgeSvg, KIND, RING } from './ui/badges.ts';
 import { BattleView, portraitHtml } from './ui/battle.ts';
 import { elSvg } from './ui/beast-art.ts';
 import { CreateBox } from './ui/create.ts';
+import { btn, coin, esc, num, pct, season, years } from './ui/html.ts';
 import { MapView } from './ui/map.ts';
+import { auctionHtml, auctionSection, farNote, homeSection, openGroups, sectSection, shelfSection } from './ui/nguon_sach.ts';
+import { soHocTab } from './ui/so_hoc.ts';
+import { itemSvg, waySvg } from './ui/vat.ts';
 
 const world = new World(worldJson as unknown as WorldDef);
 const game = new Game({ store: localStorage, world, events: EVENTS, items: ITEMS });
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const panel = $('panel');
-let tab: 'noi' | 'tu' | 'tui' | 'nhatky' = 'noi';
+type Tab = 'noi' | 'phap' | 'tu' | 'tui' | 'nhatky';
+const TAB_NAME: Record<Tab, string> = { noi: 'Nơi chốn', phap: 'Công pháp', tu: 'Tu luyện', tui: 'Hành trang', nhatky: 'Nhật ký' };
+let tab: Tab = 'noi';
 let asking = false; // đang hỏi lại vì yêu thú quá sức
 
-const esc = (s: unknown) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
-const num = (x: number, d = 1) => x.toFixed(d).replace(/\.0+$/, '').replace('.', ',');
-const pct = (x: number) => `${num(x * 100)}%`;
-const btn = (act: string, text: string, off = false, main = false, arg = '', why = '') =>
-  `<button data-act="${act}" data-arg="${esc(arg)}" ${off ? 'disabled' : ''} ${why ? `title="${esc(why)}"` : ''} class="${main ? 'main' : ''}">${esc(text)}</button>`;
-const years = (y: number) => (y < 1 / 12 ? `${Math.max(1, Math.round(y * 365))} ngày` : y < 1 ? `${Math.round(y * 12)} tháng` : `${num(y)} năm`);
 const SIDE = { chinh: 'chính đạo', trung: 'trung lập', ma: 'ma đạo' };
 const elName = (e: string): string => EL_NAME[e as keyof typeof EL_NAME] ?? e;
 const DANGER = ['Yên ổn', 'Hơi hiểm', 'Hiểm', 'Rất hiểm', 'Tử địa', 'Tuyệt địa'];
 const regionName = (id: string) => world.def.regions?.find((r) => r.id === id)?.name ?? 'Ngoài biên';
 
 const battle = new BattleView($('battle'), game);
-// Seed là chỗ duy nhất dùng ngẫu nhiên thật: chọn kiếp, không phải luật chơi.
+// Seed (hộp tạo nhân vật gieo) là chỗ duy nhất dùng ngẫu nhiên thật: chọn kiếp, không phải luật chơi.
 const create = new CreateBox($<HTMLDialogElement>('create'), world, (o) => {
   map.selected = undefined;
   tab = 'noi';
-  game.newRun({ ...o, seed: crypto.randomUUID() });
+  game.newRun(o);
+  panel.scrollTop = 0;
   map.centre(game.run!.place);
 });
 const map = new MapView($<HTMLCanvasElement>('map'), world, (id) => {
@@ -55,25 +60,25 @@ const map = new MapView($<HTMLCanvasElement>('map'), world, (id) => {
 function head(run: RunState): string {
   const p = run.player;
   return `<section><h1 class="nguoi"><i>${portraitHtml(p.path, p.gender, p.realm)}</i><span>${esc(p.name)} <span class="sub">${realmName(p.realm, p.stage)}</span></span></h1>
-    <p>Năm ${Math.floor(run.year)}. Tuổi ${Math.floor(age(run))} / ${Math.floor(lifespan(p))}. Linh thạch ${p.stones}</p>
+    <p>${season(run.year).replace('mùa', 'Mùa')}. Tuổi ${Math.floor(age(run))} / ${Math.floor(lifespan(p))}. Linh thạch ${coin(p.stones)}</p>
     <div class="bar" role="img" aria-label="Tu vi ${pct(p.progress)}"><i style="width:${p.progress * 100}%"></i></div>
-    <p class="sub">Tu vi ${pct(p.progress)}. Thương thế ${Math.round(p.injury)}. Tâm ma ${Math.round(p.demon)}</p>
+    <p class="sub">Tu vi ${pct(p.progress)}. Thương thế ${Math.round(p.injury)}. Tâm ma ${Math.round(p.demon)}${p.scar >= 0.5 ? `. Vết tổn ${Math.round(p.scar)}` : ''}</p>
     ${run.dead ? `<p class="mark">Kiếp này đã hết: ${esc(run.dead.cause)}.</p>` : ''}
     ${game.message ? `<p class="msg" role="status">${esc(game.message)}</p>` : ''}
-    <nav>${(['noi', 'tu', 'tui', 'nhatky'] as const).map((t) => `<button data-act="tab" data-arg="${t}" aria-pressed="${t === tab}">${{ noi: 'Nơi chốn', tu: 'Tu luyện', tui: 'Hành trang', nhatky: 'Nhật ký' }[t]}</button>`).join('')}</nav></section>`;
+    <nav>${(Object.keys(TAB_NAME) as Tab[]).map((t) => `<button data-act="tab" data-arg="${t}" aria-pressed="${t === tab}">${TAB_NAME[t]}</button>`).join('')}</nav></section>`;
 }
 
 /** Một người trong danh sách: mặt nhỏ, tên, dòng phụ. */
-const person = (run: RunState, n: NpcState, sub: string): string => {
+const person = (run: RunState, n: NpcState, sub: string, why = ''): string => {
   const path = npcPath(run.seed, n, world);
-  return `<span class="nguoi"><i>${portraitHtml(path, n.gender, n.realm)}</i><span><b>${esc(n.name)}</b> <span class="sub">${esc(sub)}, ${PATHS[path].name}</span></span></span>`;
+  return `<span class="nguoi"><i>${portraitHtml(path, n.gender, n.realm)}</i><span><b>${esc(n.name)}</b> <span class="sub">${esc(sub)}, ${PATHS[path].name}</span>${why ? `<span class="ly">Xin truyền: ${esc(why)}</span>` : ''}</span></span>`;
 };
 
 function placeTab(run: RunState): string {
   const id = map.selected && run.map[map.selected] ? map.selected : run.place;
   const p = world.place(id), here = id === run.place, known = run.map[id] === 'den';
   const facs = (world.def.factions ?? []).filter((f) => f.seat === id);
-  let s = `<section><h2>${badgeSvg(p.kind)} ${esc(p.name)} <span class="sub">${KIND[p.kind]?.name ?? p.kind}, nước ${esc(regionName(p.region))}</span></h2>`;
+  let s = `${run.dead ? `<section><p>Chuyện của ${esc(run.player.name)} dừng ở đây.</p>${btn('new', 'Bắt đầu kiếp mới', false, true)}</section>` : ''}<section><h2>${badgeSvg(p.kind)} ${esc(p.name)} <span class="sub">${KIND[p.kind]?.name ?? p.kind}, nước ${esc(regionName(p.region))}</span></h2>`;
   if (known) {
     s += `<p>Linh khí ×${num(p.qi, 2)}. ${DANGER[p.danger]}.</p>`;
     if (p.els) s += `<p class="sub">Hệ đậm: ${Object.entries(p.els).map(([e, v]) => `${elName(e)} ×${num(v)}`).join(', ')}</p>`;
@@ -81,21 +86,24 @@ function placeTab(run: RunState): string {
   } else s += '<p class="sub">Mới nghe nói, chưa từng tới.</p>';
   map.route = [];
   if (!here) {
-    const plan = travelPlan(run, world, id);
+    const note = farNote(game, id), plan = travelPlan(run, world, id);
+    if (note) s += `<p>${esc(note)}</p>`;
     map.route = plan.route?.path ?? [];
     s += plan.block ? `<p class="msg">${esc(plan.block)}</p>` : `<p>${num(plan.route!.len, 0)} dặm, ${plan.route!.path.length - 1} chặng, mất ${years(plan.years)}.</p>`;
     s += btn('go', 'Lên đường', !!plan.block || !!run.dead, true, id) + btn('me', 'Về chỗ đang đứng');
-    return `${s}</section>`;
+    return `${s}</section>${known ? auctionSection(game, run, id) : ''}`;
   }
   const hunt = game.huntBlock(), hint = hunt ? '' : huntHint(run, world);
   s += `<p class="sub">Ngươi đang ở đây.</p>${btn('explore', 'Dò xét quanh đây (1 mùa)', !!run.dead, true)}${btn('hunt', `Săn yêu (${years(huntYears(run.player.realm))})`, !!hunt || asking, false, '', hunt)}`;
   if (hunt) s += run.dead ? '' : `<p class="sub">${esc(hunt)}</p>`;
   else if (asking) s += `<p class="msg" role="status">Nơi đây toàn ${esc(hint)}. Thua là dễ mất mạng. Ngươi vẫn muốn săn?</p>${btn('hunt', 'Vẫn săn', false, true, 'chac')}${btn('nohunt', 'Thôi')}`;
   else s += `<p class="${hint.includes('quá sức') ? 'msg mark' : 'sub'}">Săn ở đây: ${esc(hint)}; thua có thể mất mạng.</p>`;
-  s += '</section>';
+  s += `</section>${run.dead ? '' : homeSection(game)}${shelfSection(game, run)}${auctionSection(game, run, id)}${sectSection(game, run)}`;
   const ppl = peopleAt(run, id);
-  s += `<section><h2>Người ở đây (${ppl.length})</h2>${ppl.length ? '' : '<p class="sub">Không thấy ai.</p>'}${ppl.some((n) => n.known) ? `<p class="sub">Một lần luận bàn mất ${years(sparYears(run.player.realm))}.</p>` : ''}<ul>${ppl.slice(0, 30).map((n) =>
-    `<li>${person(run, n, `${realmName(n.realm, n.stage)}, ${Math.floor(run.year - n.born)} tuổi${n.faction ? `, ${world.factions.get(n.faction)?.name ?? ''}` : ''}`)}${n.known ? btn('spar', 'Luận bàn', !!game.sparBlock(n.id), false, n.id, game.sparBlock(n.id)) : btn('meet', 'Làm quen', !!run.dead, false, n.id)}</li>`).join('')}</ul></section>`;
+  s += `<section><h2>Người ở đây (${ppl.length})</h2>${ppl.length ? '' : '<p class="sub">Không thấy ai.</p>'}${ppl.some((n) => n.known) ? `<p class="sub">Một lần luận bàn mất ${years(sparYears(run.player.realm))}, xin truyền sách mất ${years(askYears(run.player.realm))}.</p>` : ''}<ul>${ppl.slice(0, 30).map((n) => {
+    const ask = n.known ? game.askBookBlock(n.id) : undefined;
+    return `<li>${person(run, n, `${realmName(n.realm, n.stage)}, ${Math.floor(run.year - n.born)} tuổi${n.faction ? `, ${world.factions.get(n.faction)?.name ?? ''}` : ''}${n.known ? `, hảo cảm ${Math.round(n.affinity)}` : ''}`, ask)}<span class="acts doc">${n.known ? btn('spar', 'Luận bàn', !!game.sparBlock(n.id), false, n.id, game.sparBlock(n.id)) + btn('ask', 'Xin truyền', !!ask, !ask, n.id, ask) : btn('meet', 'Làm quen', !!run.dead, false, n.id)}</span></li>`;
+  }).join('')}</ul></section>`;
   const near = world.next(id).sort((a, b) => a.road.len - b.road.len);
   s += `<section><h2>Đường đi</h2><ul>${near.map(({ id: to, road }) =>
     `<li><span class="place">${badgeSvg(world.place(to).kind, 22)}<span>${esc(world.place(to).name)} <span class="sub">${road.len} dặm${road.boat ? ', đi thuyền' : ''}${road.minRealm ? `, cần ${REALMS[road.minRealm].n}` : ''}</span></span></span>${btn('pick', 'Xem', false, false, to)}</li>`).join('')}</ul></section>`;
@@ -106,27 +114,32 @@ function placeTab(run: RunState): string {
 }
 
 function cultTab(run: RunState): string {
-  const p = run.player, plan = breakPlan(run), dead = !!run.dead, peak = atPeak(run);
+  const p = run.player, plan = breakPlan(run), dead = !!run.dead, peak = atPeak(run), way = wayOf(p);
   return `<section><h2>Tốc độ tu luyện ×${num(speed(run, world), 2)}</h2>
     <p class="sub">${speedSources(run, world).map((s) => `${esc(s.label)} ×${num(s.mult, 2)}`).join(', ')}</p>
     <p class="sub">Căn cốt ${p.stats.can}, ngộ tính ${p.stats.ngo}, thần thức ${p.stats.than}, khí vận ${p.stats.khi}</p>
     ${btn('cult', 'Bế quan 1 năm', peak || dead, !peak, '1')}${btn('cult', 'Bế quan 10 năm', peak || dead, false, '10')}${btn('rest', 'Tĩnh dưỡng 1 năm', dead, false, '1')}${btn('rest', 'Tĩnh dưỡng 10 năm', dead, false, '10')}</section>
   <section><h2>Đột phá</h2><table>${plan.sources.map((s) => `<tr><td>${esc(s.label)}</td><td>${s.add >= 0 ? '+' : ''}${pct(s.add)}</td></tr>`).join('')}
     <tr class="mark"><td>Tỉ lệ</td><td>${plan.sources.length ? pct(plan.chance) : '-'}</td></tr></table>
-    <p class="sub">${esc(plan.block ?? `Thất bại: thương thế +${plan.failInjury}, tâm ma +6.`)}</p>${btn('break', 'Xung kích', dead || !!plan.block, true)}</section>
-  <section><h2>${PATHS[p.path].name}, hệ ${EL_NAME[p.el]} ${elSvg(p.el, 18)}</h2><p>${esc(PATHS[p.path].about)}</p><ul class="chieu">${PATHS[p.path].skills.map((k) => {
-    const c = SKILLS[k.id], open = p.realm > k.realm || (p.realm === k.realm && p.stage >= k.stage);
-    return `<li class="${open ? '' : 'kin'}"><span><b>${esc(c.name)}</b>${c.ult ? ' <span class="mark">Tuyệt kỹ</span>' : ''} ${elSvg(c.el ?? p.el, 15)}<br><span class="sub">${esc(c.about)}</span></span><span class="sub">${open ? `${c.cost} linh lực${c.cooldown ? `,<br>nghỉ ${c.cooldown} hiệp` : ''}` : `mở ở<br>${realmName(k.realm, k.stage)}`}</span></li>`;
-  }).join('')}</ul></section>
+    <p class="sub">${esc(plan.block ?? `Thất bại: thương thế +${plan.failInjury}, tâm ma +6${plan.failScar > 0 ? `, vết tổn +${Math.round(plan.failScar)}` : ''}.`)}</p>
+    ${p.scar >= 0.5 ? `<p class="sub">Vết tổn ${Math.round(p.scar)} trừ vào tỉ lệ. Tĩnh dưỡng ${years(scarYears(run))} thì lành.</p>` : ''}${btn('break', 'Xung kích', dead || !!plan.block, true)}</section>
+  <section><h2>Thân thế</h2><p>${esc(originName(p.origin))}. Linh căn ${EL_NAME[p.el]} ${rootName(p.root)} ${elSvg(p.el, 18)}</p><p>${way ? `${waySvg(way)} <b>${PATHS[way].name}</b>. <span class="sub">${esc(PATHS[way].about)}</span>` : '<span class="sub">Chưa thành lối tu nào.</span>'}</p>${btn('tab', 'Xem công pháp', false, false, 'phap')}</section>
   <section>${btn('new', 'Bắt đầu kiếp mới')}</section>`;
 }
 
 function bagTab(run: RunState): string {
-  const bag = Object.entries(run.player.bag), market = MARKETS.includes(world.place(run.place).kind);
-  return `<section><h2>Hành trang</h2>${bag.length ? '' : '<p class="sub">Chưa có gì.</p>'}<ul>${bag.map(([id, n]) => {
-    const i = game.items.get(id);
-    return i ? `<li><span><b>${esc(i.name)}</b> ×${n}<br><span class="sub">${esc(i.about)}</span></span><span class="acts">${i.use || i.flag ? btn('use', 'Dùng', !!run.dead, true, id) : ''}${market ? btn('sell', `Bán ${game.price(id)}`, !!run.dead, false, id) : ''}</span></li>` : '';
-  }).join('')}</ul>${market || !bag.length ? '' : '<p class="sub">Tới trấn, thành, kinh đô hoặc phường thị thì bán được.</p>'}</section>`;
+  const p = run.player, bag = Object.entries(p.bag).filter(([, n]) => n > 0), market = MARKETS.includes(world.place(run.place).kind);
+  const row = ([id, n]: [string, number]): string => {
+    const i = game.items.get(id), b = BOOKS[id];
+    if (!i) return '';
+    const sell = game.sellBlock(id), off = run.dead ? 'Kiếp này đã hết.' : sell, state = b ? (inUse(p, id) ? 'đang vận hành' : p.books[id] !== undefined ? 'đã học' : 'chưa học') : '';
+    return `<li class="vat">${itemSvg(id, 42)}<span><b>${esc(i.name)}</b>${n > 1 ? ` ×${n}` : ''}${state ? ` <span class="an">${state}</span>` : ''}<br><span class="sub">${esc(i.about)}</span>${market && sell && sell !== 'Sách đang vận hành.' ? `<span class="ly">${esc(sell)}</span>` : ''}</span><span class="acts doc">${i.use || i.flag ? btn('use', 'Dùng', !!run.dead, true, id) : ''}${b ? btn('book', 'Xem', false, false, id) : ''}${market ? btn('sell', `Bán ${coin(game.price(id))}`, !!off, false, id, off) : ''}</span></li>`;
+  };
+  const group = (kind: string, name: string): string => {
+    const list = bag.filter(([id]) => (game.items.get(id)?.kind ?? 'lieu') === kind);
+    return list.length ? `<section><h2>${name} (${list.reduce((a, [, n]) => a + n, 0)})</h2><ul>${list.map(row).join('')}</ul></section>` : '';
+  };
+  return `${bag.length ? '' : '<section><h2>Hành trang</h2><p class="sub">Chưa có gì.</p></section>'}${group('sach', 'Sách')}${group('duoc', 'Đan dược, bùa')}${group('lieu', 'Nguyên liệu')}${market || !bag.length ? '' : '<section><p class="sub">Tới trấn, thành, kinh đô hoặc phường thị thì bán được; sách chỉ bán ở thành, kinh đô, phường thị.</p></section>'}`;
 }
 
 const STAT_LABEL = { can: 'căn cốt', ngo: 'ngộ tính', than: 'thần thức', khi: 'khí vận', luc: 'thực lực' };
@@ -138,7 +151,7 @@ function eventBox(run: RunState): string {
     return `<h2 id="evt">${esc(fill(ctx, def.title, act))}</h2><p>${esc(fill(ctx, def.text, act))}</p>${game.message ? `<p class="msg" role="status">${esc(game.message)}</p>` : ''}<div class="choices">${def.choices.map((c, i) => {
       const why = choiceBlock(run, c, world), worst = worstInjury(run, c);
       const tags = [
-        ...(c.effects ?? []).flatMap((e) => (e.do === 'pay' && e.add < 0 ? [`tốn ${-e.add * game.unit()} linh thạch`] : e.do === 'item' && e.add < 0 ? [`tốn ${-e.add} ${game.items.get(e.id)?.name.toLowerCase()}`] : [])),
+        ...(c.effects ?? []).flatMap((e) => (e.do === 'pay' && e.add < 0 ? [`tốn ${-e.add * game.unit()} linh thạch`] : e.do === 'item' && e.add < 0 ? [`tốn ${-e.add} ${game.eventItemName(e.id).toLowerCase()}`] : [])),
         ...(c.fight ? [fightPreview(run, c, world)] : c.check ? [`${STAT_LABEL[c.check.stat]}: ${chanceLabel(run, checkChance(run, c.check, world))}`] : []),
         ...(c.fight ? (c.foe?.spare ? [] : ['thua có thể mất mạng']) : run.player.injury + worst >= 100 ? ['có thể mất mạng'] : worst >= 15 ? ['dễ bị thương nặng'] : []),
       ];
@@ -147,9 +160,9 @@ function eventBox(run: RunState): string {
   }
   const o = game.outcome;
   if (!o) return '';
-  const items = o.items.filter(([, n]) => n).map(([id, n]) => `${game.items.get(id)?.name ?? id} ${n > 0 ? `+${n}` : n}`);
+  const items = o.items.filter(([, n]) => n < 0).map(([id, n]) => `${game.items.get(id)?.name ?? id} ${n}`), got = o.items.filter(([, n]) => n > 0);
   return `<h2 id="evt">${esc(o.title)}</h2>${o.result ? `<p class="${o.result === 'success' ? 'good' : 'bad'}">${{ success: 'Thành', partial: 'Được, nhưng phải trả giá', failure: 'Không thành' }[o.result]}</p>` : ''}
-    ${o.text.map((t) => `<p>${esc(t)}</p>`).join('')}${o.changes.length || items.length ? `<p class="sub">${esc([...o.changes, ...items].join(', '))}</p>` : ''}${run.dead ? `<p class="mark">Kiếp này đã hết: ${esc(run.dead.cause)}.</p>` : ''}<div class="choices">${btn('ok', 'Tiếp tục', false, true)}</div>`;
+    ${o.text.map((t) => `<p>${esc(t)}</p>`).join('')}${o.changes.length || items.length ? `<p class="sub">${esc([...o.changes, ...items].join(', '))}</p>` : ''}${got.length ? `<ul class="duoc">${got.map(([id, n]) => `<li>${itemSvg(id, 40)}<span>${esc(game.items.get(id)?.name ?? id)} +${n}</span></li>`).join('')}</ul>` : ''}${run.dead ? `<p class="mark">Kiếp này đã hết: ${esc(run.dead.cause)}.</p>` : ''}<div class="choices">${btn('ok', 'Tiếp tục', false, true)}</div>`;
 }
 
 const logTab = (run: RunState) => `<section><h2>Nhật ký</h2><div class="log">${[...run.log].reverse().slice(0, 120)
@@ -164,17 +177,31 @@ function render(): void {
   }
   const top = panel.scrollTop;
   if (tab !== 'noi') map.route = [];
-  panel.innerHTML = head(run) + { noi: placeTab, tu: cultTab, tui: bagTab, nhatky: logTab }[tab](run);
+  panel.innerHTML = head(run) + { noi: placeTab, phap: (r: RunState) => soHocTab(game, r), tu: cultTab, tui: bagTab, nhatky: logTab }[tab](run);
   panel.scrollTop = top;
   map.show(run);
   battle.render();
   // Đang giao chiến thì màn trận che hết; chuyện kể sau khi trận đóng.
-  const box = $<HTMLDialogElement>('event'), html = run.battle ? '' : eventBox(run);
+  const bidding = !!run.auction && !run.battle;
+  show($('event'), run.battle || bidding ? '' : eventBox(run));
+  show($('auction'), bidding ? auctionHtml(game, run) : '');
+  if (bidding) { const l = document.querySelector('.dg-loi'); if (l) l.scrollTop = l.scrollHeight; }
+}
+function show(box: HTMLDialogElement, html: string): void {
   if (html) {
+    const keep = box.open && box.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset : undefined;
     box.innerHTML = html;
     if (!box.open) box.showModal();
     box.scrollTop = 0;
+    if (keep?.act) box.querySelector<HTMLElement>(`[data-act="${keep.act}"][data-arg="${keep.arg ?? ''}"]`)?.focus({ preventScroll: true });
   } else if (box.open) box.close();
+}
+/** Mở thẻ Công pháp và đưa một quyển vào tầm mắt. */
+function showBook(id: string): void {
+  if (tab !== 'phap') { tab = 'phap'; render(); }
+  const li = panel.querySelector<HTMLElement>(`li[data-book="${id}"]`);
+  li?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  li?.classList.add('roi');
 }
 
 $('legend').innerHTML = `<summary>Chú giải</summary><ul>${Object.keys(KIND).map((k) => `<li>${badgeSvg(k, 24)}${KIND[k].name}</li>`).join('')}</ul><p>Viền ấn: độ hiểm</p><ul>${RING.map((c, i) => `<li><i style="background:${c}"></i>${DANGER[i]}</li>`).join('')}</ul><p>Ấn nền kem: mới nghe nói, chưa tới.</p>`;
@@ -183,7 +210,20 @@ const acts: Record<string, (arg: string) => void> = {
   new: () => {
     create.open(!!game.run && !game.run.dead);
   },
-  tab: (t) => { tab = t as typeof tab; render(); },
+  tab: (t) => { tab = t as Tab; render(); },
+  book: showBook,
+  learn: (id) => { if (game.learn(id)) showBook(id); },
+  equip: (id) => void game.equip(id),
+  unequip: (id) => void game.unequip(id),
+  homejob: (id) => void game.homeJob(id),
+  buybook: (id) => void game.buyBook(id),
+  takebook: (id) => void game.takeBook(id),
+  sectjob: (id) => void game.sectJob(id as SectJobId),
+  ask: (id) => void game.askBook(id),
+  bidenter: () => void game.auctionEnter(),
+  bid: (n) => void game.auction({ do: 'tra', steps: Number(n) }),
+  bidpass: () => void game.auction({ do: 'bo' }),
+  bidleave: () => void game.auction({ do: 've' }),
   cult: (y) => void game.cultivate(Number(y)),
   rest: (y) => void game.rest(Number(y)),
   break: () => void game.breakthrough(),
@@ -199,7 +239,7 @@ const acts: Record<string, (arg: string) => void> = {
   },
   nohunt: () => render(),
   spar: (id) => void game.spar(id),
-  pick: (id) => { map.selected = id; map.centre(id); render(); },
+  pick: (id) => { map.selected = id; tab = 'noi'; panel.scrollTop = 0; map.centre(id); render(); },
   me: () => { map.selected = undefined; map.centre(game.run!.place); render(); },
   go: (id) => { if (game.travel(id)) { map.selected = undefined; map.centre(game.run!.place); render(); } },
   zoomin: () => map.zoomBy(1.5),
@@ -214,6 +254,14 @@ document.addEventListener('click', (e) => {
 // Phải chọn mới đi tiếp; xong rồi thì Esc là Tiếp tục. Trình duyệt vẫn cho Esc lần hai đóng hộp, nên đóng mà còn chuyện thì mở lại.
 $('event').addEventListener('cancel', (e) => { e.preventDefault(); if (!game.run?.active) acts.ok(''); });
 $('event').addEventListener('close', () => { if (game.run?.active) render(); else if (game.outcome) acts.ok(''); });
+// Phiên đấu giá chỉ rời bằng nút Ra về.
+$('auction').addEventListener('cancel', (e) => e.preventDefault());
+$('auction').addEventListener('close', () => { if (game.run?.auction) render(); });
+// Nhóm sách đang mở trong Tàng Kinh Các: nhớ qua các lần vẽ lại.
+panel.addEventListener('toggle', (e) => {
+  const d = e.target as HTMLDetailsElement, k = d.dataset?.nhom;
+  if (k) openGroups[d.open ? 'add' : 'delete'](k);
+}, true);
 window.addEventListener('storage', (e) => { if (e.key === KEY) game.lock(); });
 game.subscribe(render);
 render();

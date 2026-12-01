@@ -96,7 +96,7 @@ test('chơi trên bản đồ thật: 20 kiếp khám phá, đo tốc độ và 
   let slow = 0, size = 0, reach = 0;
   for (let k = 0; k < 20; k++) {
     const g = new Game({ store: new Mem(), world: W });
-    g.newRun({ seed: `m${k}`, name: 'Thử', gender: 'nam', path: 'kiem' });
+    g.newRun({ seed: `m${k}`, name: 'Thử', gender: 'nam' });
     for (let i = 0; i < 60 && !g.run!.dead; i++) {
       const unseen = Object.keys(g.run!.map).filter((id) => g.run!.map[id] === 'nghe').map((id) => ({ id, p: travelPlan(g.run!, W, id) })).filter((x) => !x.p.block).sort((a, b) => a.p.years - b.p.years);
       if (!unseen.length) break;

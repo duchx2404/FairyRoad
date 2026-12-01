@@ -1,77 +1,103 @@
-// Hộp tạo nhân vật: tên, nam nữ, lối tu.
-import type { PathId } from '../core/battle-types.ts';
-import type { NewRun } from '../core/state.ts';
+// Hộp tạo nhân vật: chọn tên, nam nữ; còn lại trời gieo và chỉ xem, không gieo lại.
+import { createRun, type NewRun, type RunState, type Stat } from '../core/state.ts';
 import type { World } from '../core/world.ts';
-import { PATH_IDS, PATHS } from '../data/paths.ts';
-import { realmName } from '../data/realms.ts';
-import { SKILLS } from '../data/skills.ts';
+import { BOOKS, bookLine } from '../data/books.ts';
+import { EL_NAME } from '../data/els.ts';
+import { ITEM } from '../data/items.ts';
+import { ORIGINS, rootName } from '../data/origins.ts';
+import { REALMS } from '../data/realms.ts';
+import { elSvg } from './beast-art.ts';
 import { spriteHtml } from './battle.ts';
+import { esc, num } from './html.ts';
+import { bookSvg } from './vat.ts';
 
-const KEY = 'tienlo2.tao';
-type Pick = Pick1 & { path: PathId };
-interface Pick1 { name: string; gender: 'nam' | 'nu' }
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+const KEY = 'tienlo2.tao', SEED = 'tienlo2.gieo';
+const STATS: [Stat, string, string][] = [['can', 'Căn cốt', 'đột phá'], ['ngo', 'Ngộ tính', 'tu luyện, luyện sách'], ['than', 'Thần thức', 'dò xét'], ['khi', 'Khí vận', 'gặp may']];
 
 export class CreateBox {
   private readonly box: HTMLDialogElement;
   private readonly world: World;
-  private readonly done: (o: Omit<NewRun, 'seed'>) => void;
-  private at: Pick = { name: '', gender: 'nam', path: 'kiem' };
+  private readonly done: (o: NewRun) => void;
+  private name = '';
+  private gender: 'nam' | 'nu' = 'nam';
+  private seed = '';
 
-  constructor(box: HTMLDialogElement, world: World, done: (o: Omit<NewRun, 'seed'>) => void) {
+  constructor(box: HTMLDialogElement, world: World, done: (o: NewRun) => void) {
     this.box = box;
     this.world = world;
     this.done = done;
     try {
-      const s = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Pick>;
-      if (s.gender === 'nu') this.at.gender = 'nu';
-      if (s.path && PATHS[s.path]) this.at.path = s.path;
+      const s = JSON.parse(localStorage.getItem(KEY) ?? '{}') as { gender?: string };
+      if (s.gender === 'nu') this.gender = 'nu';
+      this.seed = localStorage.getItem(SEED) ?? '';
     } catch { /* lựa chọn cũ chỉ để tiện */ }
-    box.addEventListener('change', (e) => this.change(e.target as HTMLInputElement));
+    box.addEventListener('change', (e) => {
+      const i = e.target as HTMLInputElement;
+      if (i.name === 'gioi') { this.gender = i.value as 'nam' | 'nu'; this.look(); }
+    });
     box.addEventListener('click', (e) => {
       const id = (e.target as HTMLElement).closest<HTMLElement>('[data-cr]')?.dataset.cr;
       if (id === 'thoi') box.close();
-      else if (id === 'rut') { const i = this.box.querySelector<HTMLInputElement>('[name=ten]')!; i.value = this.anyName(); i.focus(); }
+      else if (id === 'rut') { const i = this.input(); i.value = this.anyName(); i.focus(); }
     });
     box.addEventListener('submit', (e) => {
       e.preventDefault();
-      const name = this.box.querySelector<HTMLInputElement>('[name=ten]')!.value.trim().replace(/\s+/g, ' ').slice(0, 24) || this.anyName();
-      this.at.name = name;
-      try { localStorage.setItem(KEY, JSON.stringify(this.at)); } catch { /* không lưu được thì thôi */ }
+      this.name = this.input().value.trim().replace(/\s+/g, ' ').slice(0, 24) || this.anyName();
+      const seed = this.seed;
+      this.seed = '';
+      try {
+        localStorage.setItem(KEY, JSON.stringify({ gender: this.gender }));
+        localStorage.removeItem(SEED);
+      } catch { /* không lưu được thì thôi */ }
       box.close();
-      this.done({ ...this.at });
+      this.done({ seed, name: this.name, gender: this.gender });
     });
   }
 
+  private input(): HTMLInputElement { return this.box.querySelector<HTMLInputElement>('[name=ten]')!; }
   private anyName(): string {
     const n = this.world.def.names, any = (l: string[]) => l[Math.floor(Math.random() * l.length)] ?? '';
-    return `${any(n.family)} ${any(this.at.gender === 'nam' ? n.nam : n.nu)}`.trim() || 'Vô Danh';
+    return `${any(n.family)} ${any(this.gender === 'nam' ? n.nam : n.nu)}`.trim() || 'Vô Danh';
   }
-  private change(i: HTMLInputElement): void {
-    if (i.name === 'gioi') { this.at.gender = i.value as 'nam' | 'nu'; this.paths(); }
-    if (i.name === 'loi') this.at.path = i.value as PathId;
-    if (i.name !== 'ten') this.info();
+  private look(): void {
+    const run = this.preview();
+    this.box.querySelector('.cr-hinh')!.innerHTML = spriteHtml(run.player.path, this.gender, 'dung', 2);
   }
-  private paths(): void {
-    for (const el of this.box.querySelectorAll<HTMLElement>('[data-hinh]')) el.innerHTML = spriteHtml(el.dataset.hinh!, this.at.gender, 'dung', 1);
+  private preview(): RunState {
+    return createRun({ seed: this.seed, name: '', gender: this.gender }, this.world);
   }
-  private info(): void {
-    const p = PATHS[this.at.path];
-    this.box.querySelector('.cr-info')!.innerHTML = `<span class="big">${spriteHtml(this.at.path, this.at.gender, 'danh', 2)}</span><div><b>${p.name}</b>. ${esc(p.about)}<ol>${p.skills.map((s) => `<li><b>${esc(SKILLS[s.id].name)}</b> <span class="sub">${realmName(s.realm, s.stage)}${SKILLS[s.id].ult ? ', tuyệt kỹ' : ''}</span></li>`).join('')}</ol></div>`;
+
+  private fate(): string {
+    const run = this.preview(), p = run.player, from = ORIGINS[p.origin], book = Object.keys(p.bag).map((id) => BOOKS[id]).find((b) => b !== undefined);
+    const bag = Object.entries(p.bag).filter(([id]) => !BOOKS[id]).map(([id, n]) => `${n} ${(ITEM.get(id)?.name ?? id).toLowerCase()}`);
+    const shop = from.gift === 'duong' ? Object.keys(run.map).find((id) => run.map[id] === 'nghe') : undefined, home = this.world.place(run.place);
+    const gift = book
+      ? `<div class="cr-sach">${bookSvg(book, 54)}<span><b>${esc(book.name)}</b><br><span class="sub">${esc(bookLine(book))}. ${esc(book.about)}</span><br><span class="sub mark">${book.need ? `Học được từ ${REALMS[book.need].n}.` : 'Học được ngay.'}</span></span></div>`
+      : `<p class="cr-sach">Không mang sách${shop ? `, nhưng biết đường tới ${esc(this.world.place(shop).name)}, nơi có bán sách` : ''}.</p>`;
+    return `<div class="cr-hinh"></div><div class="cr-menh">
+      <p><b class="cr-ten">${esc(from.name)}</b><br>${esc(from.about)}</p>
+      <p>Sinh ở <b>${esc(home.name)}</b>. Trong túi có ${[`${p.stones} linh thạch`, ...bag].map(esc).join(', ')}.</p>
+      <p class="cr-can">${elSvg(p.el, 26)}<span>Linh căn <b>${EL_NAME[p.el]} ${rootName(p.root)}</b> <span class="sub">tốc độ tu ×${num(p.root, 2)}</span></span></p>
+      <dl class="cr-so">${STATS.map(([id, name, use]) => `<div><dt>${name} <span class="sub">${use}</span></dt><dd><i style="width:${Math.min(100, ((p.stats[id] - 6) / 10) * 100)}%"></i><b>${p.stats[id]}</b></dd></div>`).join('')}</dl>
+      ${gift}</div>`;
   }
 
   /** drop: đang có kiếp sống, bắt đầu là bỏ. */
   open(drop: boolean): void {
-    const { at } = this;
+    // Kiếp chờ sẵn một lần gieo: đóng hộp mở lại vẫn vận mệnh ấy.
+    if (!this.seed) {
+      this.seed = crypto.randomUUID();
+      try { localStorage.setItem(SEED, this.seed); } catch { /* chỉ nhớ trong phiên này */ }
+    }
     this.box.innerHTML = `<form><h2 id="crt">Bắt đầu một kiếp</h2>${drop ? '<p class="msg">Kiếp đang chơi sẽ bị bỏ hẳn.</p>' : ''}
-      <div class="cr-top"><label>Tên<input type="text" name="ten" maxlength="24" autocomplete="off" placeholder="Để trống thì trời đặt" value="${esc(at.name)}"></label>
+      <div class="cr-top"><label>Tên<input type="text" name="ten" maxlength="24" autocomplete="off" placeholder="Để trống thì trời đặt" value="${esc(this.name)}"></label>
         <button type="button" data-cr="rut">Rút tên</button>
-        <div class="cr-sex" role="radiogroup" aria-label="Nam nữ">${([['nam', 'Nam'], ['nu', 'Nữ']] as const).map(([v, t]) => `<label><input type="radio" name="gioi" value="${v}" ${v === at.gender ? 'checked' : ''}>${t}</label>`).join('')}</div></div>
-      <fieldset><legend>Lối tu</legend><div class="cr-path">${PATH_IDS.map((id) => `<label><input type="radio" name="loi" value="${id}" ${id === at.path ? 'checked' : ''}><span data-hinh="${id}"></span><b>${PATHS[id].name}</b></label>`).join('')}</div></fieldset>
-      <div class="cr-info" aria-live="polite"></div>
+        <div class="cr-sex" role="radiogroup" aria-label="Nam nữ">${([['nam', 'Nam'], ['nu', 'Nữ']] as const).map(([v, t]) => `<label><input type="radio" name="gioi" value="${v}" ${v === this.gender ? 'checked' : ''}>${t}</label>`).join('')}</div></div>
+      <h3 class="cr-h">Trời gieo <span class="sub">mỗi kiếp một lần, không gieo lại</span></h3>
+      <div class="cr-info">${this.fate()}</div>
+      <p class="sub">Lối tu không chọn trước: luyện sách gì thì thành lối ấy.</p>
       <div class="cr-go"><button type="button" data-cr="thoi">Thôi</button><button class="main">${drop ? 'Bỏ kiếp cũ, bắt đầu' : 'Bắt đầu'}</button></div></form>`;
-    this.paths();
-    this.info();
+    this.look();
     this.box.showModal();
   }
 }

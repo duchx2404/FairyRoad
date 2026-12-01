@@ -79,7 +79,7 @@ export const THANH = [
 
   E('thu_lau', 'Một đêm trong thư lâu', { k: TP },
     'Thư lâu {noi} cho khách trả tiền đọc một đêm, chỉ một quyển, trời sáng phải trả. Ba giá sách: đan dược, địa chí, và hành khí của tiền nhân.',
-    c('Chọn sách hành khí', 'Chữ nhỏ như kiến, nến cháy hết ba cây. Sáng ra, một chỗ tắc nhiều năm tự nhiên thông. | tv+0.12', 'lt-8'),
+    c('Chọn sách hành khí, chép lại', 'Chữ nhỏ như kiến, nến cháy hết ba cây, tay chép mỏi rã. Trời sáng ngươi trả sách, trong ngực áo đã có bản chép của mình. | sach.noi.tam', 'lt-20'),
     c('Chọn địa chí', 'Người viết đã đi bộ khắp vùng này, vẽ lại từng ngọn đồi. | nghe+8', 'lt-8'),
     c('Chọn sách đan dược', 'Ngươi học được cách nhận ra linh thảo già trong đống củi khô ở chợ, sáng ra thử ngay, quả nhiên. | vat.thao+2', 'lt-8'),
     c('Ngủ ngoài hiên cho mát', 'Mùi giấy cũ theo gió đưa ra. Ngươi ngủ rất ngon. | tm-1')),
