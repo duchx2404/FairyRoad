@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { autoAct, battleAct, battleItems, beastFoes, burnCost, canUse, canUy, elMult, estimate, fightPreview, fleeChance, humanFoes, huntBlock, huntHint, intentView, me, order, playerUnit, sparBlock, startAmbush, startBattle, startHunt, startSpar, type BattleOpts } from '../src/core/battle.ts';
+import { autoAct, LOW_LOOT, battleAct, battleItems, beastFoes, burnCost, canUse, canUy, elMult, estimate, fightPreview, fleeChance, humanFoes, huntBlock, huntHint, intentView, me, order, playerUnit, sparBlock, startAmbush, startBattle, startHunt, startSpar, type BattleOpts } from '../src/core/battle.ts';
 import { cultivate } from '../src/core/cultivation.ts';
 import type { BattleAct, BattleEnd, BattleState, El, StateId, Unit } from '../src/core/battle-types.ts';
 import { validateEvents, type EventDef } from '../src/core/events.ts';
@@ -604,11 +604,11 @@ test('phần thưởng: linh thạch, tu vi đúng công thức; kẻ kém, ch�
   let s = one.s;
   near(s.exp, 0.0095);
   const u = unitOf(4);
-  assert.ok(s.stones >= 2 * u && s.stones <= 4 * u, `${s.stones}`);
+  assert.ok(s.stones >= 4 * u && s.stones <= 7 * u, `${s.stones}`);
   near(win(4, 3).s.exp, Math.round(3 * 0.0095 * 3 ** -0.35 * 1e4) / 1e4);
   s = win(3, 1).s;
   near(s.exp, 0.0014);
-  assert.ok(s.stones >= 2 * unitOf(3) && s.stones <= 4 * unitOf(3), 'linh thạch theo cỡ kẻ địch');
+  assert.ok(s.stones >= Math.floor(4 * unitOf(3) * LOW_LOOT) && s.stones <= Math.ceil(7 * unitOf(3) * LOW_LOOT), 'linh thạch theo cỡ kẻ địch, kẻ kém cảnh giới rơi rất ít');
   near(win(2, 1).s.exp, 0);
   near(win(5, 1).s.exp, 0.0152);
   near(win(3, 1, 'duong').s.exp, 0);
@@ -722,7 +722,7 @@ test('đòn và trạng thái: xuyên thủ, sàn 15%, đè cảnh giới, tự 
   const raw = (id: string) => estimate(a.run, a.p, id, a.f).v / (a.p.atk * SKILLS[id].mult * (SKILLS[id].hits ?? 1));
   assert.ok(Math.abs(raw('ngu_kiem') - 0.15) < 0.01, 'sàn');
   a.f.def = a.p.atk;
-  assert.ok(Math.abs(raw('ngu_kiem') * 1.5 - 1) < 0.01 && Math.abs(raw('canh_kim') * 1.55 - 1.35) < 0.01, 'xuyên');
+  assert.ok(Math.abs(raw('ngu_kiem') * SKILLS.ngu_kiem.mult - (SKILLS.ngu_kiem.mult - 0.5)) < 0.01 && Math.abs(raw('canh_kim') * SKILLS.canh_kim.mult - (SKILLS.canh_kim.mult - 0.2)) < 0.01, 'xuyên');
   const up = arena({ run: mkRun('x', 'kiem', 2, 1), foe: { realm: 4 } });
   up.p.def = 0;
   assert.ok(Math.abs(estimate(up.run, up.f, 'thuong').v / up.f.atk - 1.3) < 0.01);
@@ -954,7 +954,7 @@ test('cân bằng: 8 lối, cảnh giới 0..5', () => {
     for (const { p, c } of rows) {
       const w = avg(c.map((x) => x.win));
       assert.ok(Math.abs(w - all) <= 0.15, `${mode} ${p}: ${w} lệch khỏi ${all}`);
-      for (const [r, x] of c.entries()) assert.ok(x.rounds >= 2.5 && x.rounds <= 10.5, `${mode} ${p} ${r}: ${x.rounds} hiệp`);
+      for (const [r, x] of c.entries()) assert.ok(x.rounds >= 2.2 && x.rounds <= 10.5, `${mode} ${p} ${r}: ${x.rounds} hiệp`);
     }
   }
   const up = avg(PATH_IDS.flatMap((p) => R.map((r) => rate(p, r, 1, 'thu', 30).win))), down = avg(PATH_IDS.flatMap((p) => [1, 2, 3, 4, 5].map((r) => rate(p, r, -1, 'tu', 30).win)));

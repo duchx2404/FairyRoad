@@ -2,9 +2,9 @@
 import type { ItemDef } from '../core/game.ts';
 import { BOOK_LIST, bookLine } from './books.ts';
 
-/** Phẩm 1..4: giá nhân và cảnh giới cao nhất còn đủ dược lực. */
+/** Phẩm 1..4: giá nhân (cỡ linh thạch của cảnh giới đầu phẩm) và cảnh giới cao nhất còn đủ dược lực. */
 export const GRADE_NAME = ['', 'hạ phẩm', 'trung phẩm', 'thượng phẩm', 'cực phẩm'];
-export const GRADE_PRICE = [0, 1, 5, 20, 100];
+export const GRADE_PRICE = [0, 1, 4, 15, 50];
 const GRADE_TOP = [0, 1, 3, 5, 99];
 export const gradeOf = (realm: number): number => GRADE_TOP.findIndex((top, g) => g > 0 && realm <= top);
 

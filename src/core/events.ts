@@ -40,7 +40,7 @@ export type Effect =
   | { do: 'stat'; id: Stat; add: number }
   | { do: 'injury'; add: number }
   | { do: 'scar'; add: number } // vết tổn do xung kích hỏng
-  /** Một quyển sách: hop hợp linh căn, noi hệ đậm của nơi, nguoi lối của người trong chuyện, hoặc mã sách. learn = học sẵn nếu đủ cảnh giới. */
+  /** Một quyển sách: hop hợp linh căn, noi hệ đậm của nơi, nguoi lối của người trong chuyện, hoặc mã sách. learn = lĩnh ngộ trọn ngay. */
   | { do: 'book'; by: string; kind?: BookKind; edition?: Edition; learn?: boolean }
   | { do: 'demon'; add: number }
   | { do: 'exp'; add: number } // phần của một tiểu cảnh giới
@@ -97,6 +97,8 @@ export interface EventDef {
   life?: LifeKind[];
   /** Hậu quả của chuyện trước, không tự rút ngẫu nhiên. */
   chain?: boolean;
+  /** Mở bằng một việc chủ động (khảo hạch), không tự rút. */
+  direct?: boolean;
   back?: boolean; // chuỗi: chỉ nổ khi trở lại nơi cũ
   alive?: boolean; // chuỗi: người liên quan phải còn sống
   max?: number; // số lần mỗi kiếp
@@ -176,7 +178,7 @@ function whoNpcs(run: RunState, w: Who): NpcState[] {
 const castOf = (run: RunState, def: EventDef): NpcState[] => (def.life ? lifeNpcs(run, def) : def.who ? whoNpcs(run, def.who) : []);
 
 export function eventWeight(run: RunState, def: EventDef, world: World): number {
-  if (def.chain) return 0;
+  if (def.chain || def.direct) return 0;
   const [count, last] = run.seen[def.id] ?? [0, -Infinity];
   if (def.max !== undefined && count >= def.max) return 0;
   const gap = run.year - last;
@@ -208,6 +210,10 @@ export function openDue(ctx: Ctx): boolean {
   return true;
 }
 
+/** Mở một sự kiện chủ động. */
+export function openEvent(ctx: Ctx, id: string): void {
+  start(ctx.run, ctx.events.get(id)!);
+}
 function start(run: RunState, def: EventDef, npc?: string, npc2?: string, from?: string): void {
   run.seen[def.id] = [(run.seen[def.id]?.[0] ?? 0) + 1, run.year];
   run.active = { id: def.id };
@@ -321,9 +327,9 @@ export function applyEffects(ctx: Ctx, effects: readonly Effect[] | undefined, a
         break;
       case 'book': {
         const npc = act.npc ? run.npcs[act.npc] : undefined;
-        const b = pickBook(run, ctx.world, ctx.rng, { by: e.by, kind: e.kind, edition: e.edition, src: 'su_kien', ...(e.by === 'nguoi' && npc && { school: npcPath(run.seed, npc, ctx.world) }) });
+        const b = pickBook(run, ctx.world, ctx.rng, { by: e.by, kind: e.kind, edition: e.edition, learn: e.learn, src: 'su_kien', ...(e.by === 'nguoi' && npc && { school: npcPath(run.seed, npc, ctx.world) }) });
         giveItem(ctx, b.id, 1);
-        if (e.learn && !learnBlock(run, b.id)) { learn(ctx, b.id); note(`Học ${b.name}`); }
+        if (e.learn && !learnBlock(run, b.id)) { learn(ctx, b.id, true); note(`Lĩnh ngộ trọn ${b.name}`); }
         break;
       }
       case 'scar': p.scar = Math.max(0, p.scar + e.add); break;
@@ -443,6 +449,7 @@ export function validateEvents(list: readonly EventDef[], items: ReadonlySet<str
     const slot = body.match(/\{(?!npc2?\}|noi\}|o\}|cu\}|nuoc\}|tong\}|toc\}|ta\})[^"{}:]*\}/);
     if (slot) bad(`chỗ điền lạ ${slot[0]}`);
     if ((d.back || d.alive) && !d.chain) bad('back/alive chỉ dùng cho chuỗi');
+    if (d.direct && (d.chain || d.who || d.life)) bad('chuyện chủ động không có người, không phải chuỗi');
     const costs = (c: Choice) => (c.effects ?? []).some((e) => (e.do === 'pay' || e.do === 'item') && e.add < 0);
     if (d.choices.length && d.choices.every((c) => c.need || costs(c))) bad('mọi lựa chọn đều có điều kiện: có thể kẹt');
     const conds = [d.when, ...d.choices.map((c) => c.need)];

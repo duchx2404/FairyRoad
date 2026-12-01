@@ -67,6 +67,22 @@ const steps: Record<number, (data: Record<string, unknown>) => void> = {
     p.scar = 0;
     delete p.fails;
     for (const k of ['bought', 'bids', 'cong', 'jobs', 'lent']) d[k] ??= {};
+    (d.log as { year: number; text: string; tone?: string }[] | undefined)?.push({ year: Number(d.year), text: 'Chiêu cũ nay nằm trong sách, xem thẻ Công pháp.', tone: 'mark' });
+  },
+  // 4 → 5: khảo hạch theo kỳ. Toàn bản theo kịp ít hơn một cảnh giới: kiếp cũ chuyển sang được đổi bản đã quá trần lấy chân bản để sức không tụt.
+  4: (d) => {
+    const p = d.player as { realm: number; origin?: string; bag: Record<string, number>; books: Record<string, number>; mach: { chieu: string[] } };
+    d.exams ??= {};
+    if (p.origin !== 'cu') return;
+    for (const ids of Object.values(V3_SKILLS)) for (const [i, s] of ids.split(' ').entries()) {
+      const old = `s_${s}_2`, now = `s_${s}_3`;
+      if (p.books[old] !== 1 || p.realm <= V3_OPEN[i][0] + 2) continue;
+      p.bag[now] = (p.bag[now] ?? 0) + (p.bag[old] ?? 0);
+      p.books[now] = 1;
+      delete p.bag[old]; delete p.books[old];
+      if (!p.bag[now]) delete p.bag[now];
+      p.mach.chieu = [...new Set(p.mach.chieu.map((x) => (x === old ? now : x)))];
+    }
   },
 };
 
@@ -95,10 +111,11 @@ export function save(store: Store, run: RunState): boolean {
   }
 }
 
+const version = (text: string): number => Number((JSON.parse((JSON.parse(text) as { body: string }).body) as { version?: number }).version);
 /** Bản lưu đời trước: cất nguyên bản trước khi nâng, chỉ một lần. */
 function keepOld(store: Store, text: string): void {
   try {
-    const v = Number((JSON.parse((JSON.parse(text) as { body: string }).body) as { version?: number }).version);
+    const v = version(text);
     if (v >= 1 && v < 4 && !store.getItem(OLD3)) store.setItem(OLD3, text);
   } catch { /* bản hỏng hoặc hết chỗ: việc nạp phía dưới sẽ báo */ }
 }
@@ -107,13 +124,19 @@ export interface Loaded {
   run?: RunState;
   warning?: string;
 }
+const MOVED = 'Chiêu cũ nay nằm trong sách, xem thẻ Công pháp.';
+/** Đọc một bản lưu; bản đời 3 trở về trước thì kèm lời báo. */
+export function openSave(text: string): Loaded {
+  const run = unpack(text);
+  return run.player.origin === 'cu' && version(text) < 4 ? { run, warning: MOVED } : { run };
+}
 
 export function load(store: Store): Loaded {
   const main = store.getItem(KEY);
   if (!main) return {};
   keepOld(store, main);
   try {
-    return { run: unpack(main) };
+    return openSave(main);
   } catch (e) {
     // Chỉ cất lần hỏng đầu: đó là bản quý nhất.
     try {
@@ -122,7 +145,10 @@ export function load(store: Store): Loaded {
     const why = e instanceof Error ? e.message : String(e);
     try {
       const b = store.getItem(BACKUP);
-      if (b) return { run: unpack(b), warning: `${why} Đã dùng bản dự phòng.` };
+      if (b) {
+        keepOld(store, b);
+        return { run: unpack(b), warning: `${why} Đã dùng bản dự phòng.` };
+      }
     } catch { /* dự phòng cũng hỏng */ }
     return { warning: `${why} Bản gốc được giữ ở ${LOST}.` };
   }

@@ -7,7 +7,7 @@ import { addLog, PlayerError, type AuctionState, type Ctx, type RunState } from 
 import type { PlaceDef, World } from './world.ts';
 import { BOOK_LIST, BOOKS, type BookDef } from '../data/books.ts';
 import { gradeId, ITEM } from '../data/items.ts';
-import { REALMS } from '../data/realms.ts';
+import { REALMS, unitOf } from '../data/realms.ts';
 
 // ---------- Phường thị ----------
 
@@ -63,7 +63,7 @@ export function buyBook(ctx: Ctx, id: string): void {
   giveItem(ctx, id, 1);
   const old = run.bought[run.place];
   run.bought[run.place] = [s.term, [...(old?.[0] === s.term ? old[1] : []), id]];
-  addLog(ctx, `Mua ${BOOKS[id].name}, ${b.price} linh thạch.`);
+  addLog(ctx, `Mua ${BOOKS[id].name}, ${dot(b.price)} linh thạch.`);
 }
 
 // ---------- Đấu giá ----------
@@ -99,17 +99,21 @@ export function auctionLots(run: RunState, world: World, place: string, term: nu
       const b = rng.weighted(pool.filter((x) => x.edition === edition && !got.has(x.id)), (x) => elWeight(x, here) * (x.kind === 'tam' ? 2 : 1))!;
       id = b.id; value = b.price;
     } else {
-      const grade = rng.weighted([1, 2, 3, 4], (g) => (big ? [0, 30, 34, 24, 12] : [0, 60, 40, 0, 0])[g])!;
-      id = gradeId(rng.weighted(PILLS, (x) => x[1])![0], grade);
+      const all = PILLS.flatMap(([base, w]) => [1, 2, 3, 4].map((g) => [gradeId(base, g), w * (big ? [0, 30, 34, 24, 12] : [0, 60, 40, 0, 0])[g]] as const));
+      id = rng.weighted(all.filter((x) => !got.has(x[0])), (x) => x[1])![0];
       value = Math.round(ITEM.get(id)!.price * 1.5);
     }
     got.add(id);
     return { id, value, start: Math.max(1, Math.ceil(value * 0.7)), step: Math.max(1, Math.round(value * 0.08)) };
   });
 }
+/** Số linh thạch người thật ở cảnh giới này bỏ ra nổi cho một món. */
+const purseOf = (realm: number): number => unitOf(realm) * 200;
 /** Hạn mức kín của một khách cho một món: khoá theo món nên tải lại không đổi. */
 export const rivalLimit = (run: RunState, a: Pick<AuctionState, 'place' | 'term'>, at: number, rival: number, lot: Lot): number =>
-  Math.round(lot.value * keyed(run.seed, 'han_muc', a.place, a.term, at, rival).range(0.5, 1.4));
+  Math.min(Math.round(lot.value * keyed(run.seed, 'han_muc', a.place, a.term, at, rival).range(0.5, 1.4)), run.auction?.rivals[rival]?.purse ?? Infinity);
+/** Ngắt hàng nghìn trong lời kể. */
+const dot = (x: number): string => String(x).replace(/\B(?=(\d{3})+$)/g, '.');
 const STRANGERS = ['Khách áo xám', 'Khách đội nón', 'Khách che mặt', 'Khách sau màn trúc'];
 
 export type AuctionAct =
@@ -125,10 +129,11 @@ export function auctionEnter(ctx: Ctx): void {
   passTime(ctx, AUCTION_TIME);
   if (run.dead) return;
   const rng = keyed(run.seed, 'khach', run.place, info.term), n = rng.int(2, 4);
-  const real = peopleAt(run, run.place).filter((x) => x.realm >= 1).slice(0, 6), rivals: AuctionState['rivals'] = [];
+  const real = peopleAt(run, run.place).filter((x) => x.realm >= 1).sort((x, y) => y.realm - x.realm || (x.id < y.id ? -1 : 1)).slice(0, 6), rivals: AuctionState['rivals'] = [];
   for (let i = 0; i < n; i++) {
-    const x = real.length && rng.chance(0.6) ? real.splice(rng.int(0, real.length - 1), 1)[0] : undefined;
-    rivals.push(x ? { name: x.name, npc: x.id } : { name: STRANGERS[i] });
+    // Luôn có ít nhất một khách vô danh, túi tiền không lường được.
+    const x = i && real.length && rng.chance(0.6) ? real.splice(rng.int(0, real.length - 1), 1)[0] : undefined;
+    rivals.push(x ? { name: x.name, npc: x.id, purse: purseOf(x.realm) } : { name: STRANGERS[i] });
   }
   run.auction = { place: run.place, term: info.term, at: 0, rivals, lines: [], won: [], paid: 0 };
   say(run.auction, `Phiên đấu giá mở, ngoài ngươi còn ${n} khách.`);
@@ -144,14 +149,14 @@ function present(ctx: Ctx, a: AuctionState): void {
   delete a.price;
   delete a.lead;
   for (const r of a.rivals) delete r.out;
-  say(a, `Món thứ ${a.at + 1}: ${ITEM.get(lot.id)!.name}, giá khởi ${lot.start} linh thạch.`);
+  say(a, `Món thứ ${a.at + 1}: ${ITEM.get(lot.id)!.name}, giá khởi ${dot(lot.start)} linh thạch.`);
 }
 function close(ctx: Ctx, a: AuctionState): void {
   const { run } = ctx, names = a.won.map((id) => ITEM.get(id)!.name);
   delete run.auction;
-  const text = names.length ? `Ngươi mang về ${names.join(', ')}, tốn ${a.paid} linh thạch.` : 'Ngươi ra về tay không.';
+  const text = names.length ? `Ngươi mang về ${names.join(', ')}, tốn ${dot(a.paid)} linh thạch.` : 'Ngươi ra về tay không.';
   addLog(ctx, `Dự đấu giá. ${text}`, names.length ? 'good' : undefined);
-  ctx.outcome = { title: 'Đấu giá', choice: '', text: [text], changes: a.paid ? [`Linh thạch -${a.paid}`] : [], items: a.won.map((id) => [id, 1] as [string, number]) };
+  ctx.outcome = { title: 'Đấu giá', choice: '', text: [text], changes: a.paid ? [`Linh thạch -${dot(a.paid)}`] : [], items: a.won.map((id) => [id, 1] as [string, number]) };
 }
 export interface AuctionView { lot: Lot; left: number; price?: number; lead?: string; ask: number; block?: string }
 /** Món đang đấu, cho giao diện: ask là giá phải trả nếu hơn một bước; left là số món còn sau món này. */
@@ -176,7 +181,7 @@ export function auctionAct(ctx: Ctx, act: AuctionAct): void {
     if (!left.length) say(a, 'Không ai ra giá, món được cất đi.');
     else {
       const price = left.length > 1 ? Math.max(v.price ?? lot.start, Math.min(limit(left[0]), limit(left[1]) + lot.step)) : v.price ?? lot.start;
-      say(a, `Ngươi bỏ. ${a.rivals[left[0]].name} mua được, giá ${price}.`);
+      say(a, `Ngươi bỏ. ${a.rivals[left[0]].name} mua được, giá ${dot(price)}.`);
     }
     a.at++;
     present(ctx, a);
@@ -188,20 +193,20 @@ export function auctionAct(ctx: Ctx, act: AuctionAct): void {
   if (run.player.stones < bid) throw new PlayerError(`Cần ${bid} linh thạch.`);
   a.price = bid;
   delete a.lead;
-  say(a, `Ngươi trả ${bid}.`);
+  say(a, `Ngươi trả ${dot(bid)}.`);
   for (const [i, r] of a.rivals.entries()) if (!r.out && limit(i) < bid + lot.step) { r.out = true; say(a, `${r.name} lắc đầu.`); }
   const still = a.rivals.map((_, i) => i).filter((i) => !a.rivals[i].out);
   if (still.length) {
     a.lead = keyed(run.seed, 'tra_gia', a.place, a.term, a.at, bid).pick(still)!;
     a.price = bid + lot.step;
-    say(a, `${a.rivals[a.lead].name} trả ${a.price}.`);
+    say(a, `${a.rivals[a.lead].name} trả ${dot(a.price)}.`);
     return;
   }
   run.player.stones -= bid;
   a.paid += bid;
   giveItem(ctx, lot.id, 1);
   a.won.push(lot.id);
-  say(a, `Không ai trả hơn. Món về tay ngươi, giá ${bid}.`);
+  say(a, `Không ai trả hơn. Món về tay ngươi, giá ${dot(bid)}.`);
   a.at++;
   present(ctx, a);
 }

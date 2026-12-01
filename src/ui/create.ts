@@ -9,6 +9,7 @@ import { REALMS } from '../data/realms.ts';
 import { elSvg } from './beast-art.ts';
 import { spriteHtml } from './battle.ts';
 import { esc, num } from './html.ts';
+import { fitTag } from './so_hoc.ts';
 import { bookSvg } from './vat.ts';
 
 const KEY = 'tienlo2.tao', SEED = 'tienlo2.gieo';
@@ -72,7 +73,7 @@ export class CreateBox {
     const bag = Object.entries(p.bag).filter(([id]) => !BOOKS[id]).map(([id, n]) => `${n} ${(ITEM.get(id)?.name ?? id).toLowerCase()}`);
     const shop = from.gift === 'duong' ? Object.keys(run.map).find((id) => run.map[id] === 'nghe') : undefined, home = this.world.place(run.place);
     const gift = book
-      ? `<div class="cr-sach">${bookSvg(book, 54)}<span><b>${esc(book.name)}</b><br><span class="sub">${esc(bookLine(book))}. ${esc(book.about)}</span><br><span class="sub mark">${book.need ? `Học được từ ${REALMS[book.need].n}.` : 'Học được ngay.'}</span></span></div>`
+      ? `<div class="cr-sach">${bookSvg(book, 54)}<span><b>${esc(book.name)}</b>${fitTag(p, book)}<br><span class="sub">${esc(bookLine(book))}. ${esc(book.about)}</span><br><span class="sub mark">${book.need ? `Học được từ ${REALMS[book.need].n}.` : 'Học được ngay.'}</span></span></div>`
       : `<p class="cr-sach">Không mang sách${shop ? `, nhưng biết đường tới ${esc(this.world.place(shop).name)}, nơi có bán sách` : ''}.</p>`;
     return `<div class="cr-hinh"></div><div class="cr-menh">
       <p><b class="cr-ten">${esc(from.name)}</b><br>${esc(from.about)}</p>
@@ -95,7 +96,7 @@ export class CreateBox {
         <div class="cr-sex" role="radiogroup" aria-label="Nam nữ">${([['nam', 'Nam'], ['nu', 'Nữ']] as const).map(([v, t]) => `<label><input type="radio" name="gioi" value="${v}" ${v === this.gender ? 'checked' : ''}>${t}</label>`).join('')}</div></div>
       <h3 class="cr-h">Trời gieo <span class="sub">mỗi kiếp một lần, không gieo lại</span></h3>
       <div class="cr-info">${this.fate()}</div>
-      <p class="sub">Lối tu không chọn trước: luyện sách gì thì thành lối ấy.</p>
+      <p class="sub">Lối tu không chọn trước: luyện sách gì thì thành lối ấy. Chiêu chỉ có từ sách.</p>
       <div class="cr-go"><button type="button" data-cr="thoi">Thôi</button><button class="main">${drop ? 'Bỏ kiếp cũ, bắt đầu' : 'Bắt đầu'}</button></div></form>`;
     this.look();
     this.box.showModal();

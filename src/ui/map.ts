@@ -277,13 +277,15 @@ export class MapView {
       }
     }
 
-    const here = items.find((e) => e.p.id === run.place);
+    const here = items.find((e) => e.p.id === run.place), cw = this.canvas.clientWidth;
     /** Ghi chữ ở vị trí đầu tiên còn trống trong danh sách (tâm chữ); always: không còn chỗ thì vẫn ghi ở vị trí đầu. */
     const text = (t: string, spots: ((half: number) => [number, number])[], font: string, color: string, always = false) => {
       c.font = font;
       const half = c.measureText(t).width / 2;
       const boxOf = ([x, y]: [number, number]): Box => [x - half - 2, y - 8, x + half + 2, y + 8];
-      const all = spots.map((f) => f(half)), over = (b: Box) => taken.reduce((a, q) => a + Math.max(0, Math.min(b[2], q[2]) - Math.max(b[0], q[0])) * Math.max(0, Math.min(b[3], q[3]) - Math.max(b[1], q[1])), 0);
+      // Tên phải hiện trọn (người chơi, nơi đang chọn): né mép như né ấn.
+      const fit = ([x, y]: [number, number]): [number, number] => (always ? [Math.max(half + 5, Math.min(cw - half - 5, x)), y] : [x, y]);
+      const all = spots.map((f) => fit(f(half))), over = (b: Box) => taken.reduce((a, q) => a + Math.max(0, Math.min(b[2], q[2]) - Math.max(b[0], q[0])) * Math.max(0, Math.min(b[3], q[3]) - Math.max(b[1], q[1])), 0);
       let at = all.find((q) => !clash(boxOf(q)));
       if (!at) { if (!always) return; at = all.map((q) => [q, over(boxOf(q))] as const).sort((a, b) => a[1] - b[1])[0][0]; } // hết chỗ trống: chỗ đè ít nhất
       taken.push(boxOf(at));

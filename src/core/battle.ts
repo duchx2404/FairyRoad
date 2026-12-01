@@ -78,8 +78,11 @@ const GROUP = [0, 1, 0.64, 0.5, 0.43];
 /** Phàm nhân mỗi hiệp một đòn, không chiêu diện rộng, nên nhóm phải yếu hơn nữa. */
 const GROUP_0 = [0, 1, 0.6, 0.44, 0.36];
 /** Bù cho việc địch mỗi hiệp chỉ ra một chiêu; đo theo bộ sách bot sống từ 12 tuổi thật sự có được ở từng cảnh giới. */
-const BEAST_K = [0.77, 1.11, 1.23, 1.26, 1.32, 1.35, 1.36, 1.39, 1.45];
-const HUMAN_K = [1.01, 1.31, 1.43, 1.32, 1.35, 1.41, 1.37];
+const BEAST_K = [0.77, 1.15, 1.26, 1.28, 1.28, 1.29, 1.29, 1.36, 1.42];
+const HUMAN_K = [1.01, 1.4, 1.46, 1.37, 1.33, 1.36, 1.34];
+/** Chiêu người khác chỉ ở mức thường, để trận với tu sĩ không thành một đòn định đoạt. */
+const NPC_POWER = 0.75;
+const npcPower = (skills: readonly string[]): Record<string, number> => Object.fromEntries(skills.map((s) => [s, NPC_POWER]));
 const tune = (table: number[], realm: number): number => table[Math.min(realm, table.length - 1)];
 const group = (n: number, realm: number): number => (realm ? GROUP : GROUP_0)[n];
 
@@ -119,14 +122,15 @@ export function humanFoes({ rng, world }: Ctx, o: FoeOpts): Unit[] {
     for (let j = 0; j < 8 && taken.has(name); j++) name = any();
     if (taken.has(name)) name += ` ${i + 1}`;
     taken.add(name);
-    return build({ key: `d${i + 1}`, side: 'dich', kind: 'nguoi', name, gender, path, el: rng.pick(ELS)!, realm: o.realm, stage, skills: npcSkills(path, o.realm, stage) },
+    const skills = npcSkills(path, o.realm, stage);
+    return build({ key: `d${i + 1}`, side: 'dich', kind: 'nguoi', name, gender, path, el: rng.pick(ELS)!, realm: o.realm, stage, skills, power: npcPower(skills) },
       o.k * group(o.n, o.realm) * tune(HUMAN_K, o.realm), { can: 10, ngo: 10, speed: (PATH_SPEED[path] ?? 1) * rng.range(0.95, 1.05), crit: 0.07 + critOf(path) });
   });
 }
 /** Người thật, đánh bằng đúng thực lực. */
 function npcFoe(run: RunState, n: NpcState, world: World): Unit {
-  const path = npcPath(run.seed, n, world), gift = 8 + Math.round(n.talent * 4);
-  return build({ key: 'd1', side: 'dich', kind: 'nguoi', name: n.name, gender: n.gender, path, npc: n.id, el: npcEl(run.seed, n, world), realm: n.realm, stage: n.stage, skills: npcSkills(path, n.realm, n.stage) },
+  const path = npcPath(run.seed, n, world), gift = 8 + Math.round(n.talent * 4), skills = npcSkills(path, n.realm, n.stage);
+  return build({ key: 'd1', side: 'dich', kind: 'nguoi', name: n.name, gender: n.gender, path, npc: n.id, el: npcEl(run.seed, n, world), realm: n.realm, stage: n.stage, skills, power: npcPower(skills) },
     tune(HUMAN_K, n.realm), { can: gift, ngo: gift, speed: PATH_SPEED[path] ?? 1, crit: 0.07 + critOf(path) });
 }
 
@@ -160,11 +164,11 @@ export function startHunt(ctx: Ctx): void {
   const n = ctx.rng.weighted([1, 2, 3, 4], (x) => (lair ? [0, 50, 35, 15] : [50, 27, 15, 8])[x - 1])!;
   startBattle(ctx, { cause: { by: 'san' }, foes: beastFoes(ctx, wildOpts(ctx, n, HUNT_TOP)) });
 }
-/** Việc tông: săn quanh sơn môn, hoặc có kẻ lẻn vào lúc trực gác. Địch ngang cảnh giới. */
-export function startSectFight(ctx: Ctx, job: 'san' | 'gac', cong: number): void {
-  const { run } = ctx, realm = Math.min(run.player.realm, WORLD_CAP), place = ctx.world.place(run.place);
-  const o: FoeOpts = { realm, stage: stageNear(ctx, realm), k: 0.9, n: ctx.rng.weighted([1, 2, 3], (x) => [60, 27, 13][x - 1])!, place };
-  const foes = job === 'san' ? beastFoes(ctx, o) : humanFoes(ctx, { ...o, n: Math.min(2, o.n), name: 'Kẻ lẻn vào' });
+/** Việc tông: săn quanh sơn môn, hoặc có kẻ lẻn vào lúc trực gác. Một kẻ, ngang cảnh giới nhưng non tay hơn; top = trần cỡ địch ở đây. */
+export function startSectFight(ctx: Ctx, job: 'san' | 'gac', cong: number, top = WORLD_CAP): void {
+  const { run } = ctx, realm = Math.min(run.player.realm, WORLD_CAP, top), place = ctx.world.place(run.place);
+  const o: FoeOpts = { realm, stage: stageNear(ctx, realm), k: 0.7, n: 1, place };
+  const foes = job === 'san' ? beastFoes(ctx, o) : humanFoes(ctx, { ...o, name: 'Kẻ lẻn vào' });
   startBattle(ctx, { cause: { by: 'tong', job, place: run.place, cong }, foes });
 }
 /** Xác suất bị chặn mỗi chặng cho một bậc nguy hiểm. */
@@ -257,10 +261,10 @@ const ATTACK: SkillKind[] = ['danh', 'lien', 'doc'];
 const isAttack = (s: SkillDef): boolean => ATTACK.includes(s.kind);
 
 const powerOf = (u: Unit, s: SkillDef): number => u.power?.[s.id] ?? 1;
-/** Sát thương một đòn trước dao động, bạo kích và thủ. */
+/** Sát thương một đòn trước dao động, bạo kích, thủ và uy chiêu. Uy nhân sau khi trừ thủ: một nửa uy là đúng một nửa hiệu quả. */
 function rawHit(b: BattleState, u: Unit, t: Unit, s: SkillDef): { d: number; em: number } {
   const em = elMult(s.el ?? u.el, t.el);
-  let d = u.atk * s.mult * powerOf(u, s) * em * (1 + (stateOf(u, 'cuong')?.v ?? 0) / 100) * (1 - (stateOf(u, 'so')?.v ?? 0) / 100);
+  let d = u.atk * s.mult * em * (1 + (stateOf(u, 'cuong')?.v ?? 0) / 100) * (1 - (stateOf(u, 'so')?.v ?? 0) / 100);
   if (u.player) d *= 0.8 ** Math.max(0, t.realm - u.realm) * 1.5 ** b.burns;
   else if (t.player) d *= (1 + 0.15 * Math.max(0, u.realm - t.realm)) * (b.guard ? 0.6 : 1);
   return { d, em };
@@ -373,7 +377,7 @@ function cast(ctx: Ctx, b: BattleState, u: Unit, id: string, target?: Unit): voi
         }
         landed = true;
         const { d, em } = rawHit(b, u, t, s), crit = rng.chance(u.crit);
-        const dmg = Math.max(1, Math.round(pastDef(d * rng.range(0.85, 1.15) * (crit ? 1.6 : 1), defOf(t, s))));
+        const dmg = Math.max(1, Math.round(pastDef(d * rng.range(0.85, 1.15) * (crit ? 1.6 : 1), defOf(t, s)) * pw));
         dealt += hurt(b, u, t, dmg, { skill: id, em, ...(crit && { crit }) });
       }
       if (landed && u.hp > 0) for (const st of states) if (!st.self) addState(ctx, b, u, t, st, pw);
@@ -543,7 +547,7 @@ export function estimate(run: RunState, u: Unit, id: string, target?: Unit | str
   if (s.kind === 'khien') return { v: shieldOf(u, s), em: 1, kind: s.kind };
   if (!t || !isAttack(s)) return { v: 0, em: 1, kind: s.kind };
   const { d, em } = rawHit(b, u, t, s);
-  return { v: Math.max(1, Math.round(pastDef(d, defOf(t, s)))) * (s.hits ?? 1), em, kind: s.kind };
+  return { v: Math.max(1, Math.round(pastDef(d, defOf(t, s)) * powerOf(u, s))) * (s.hits ?? 1), em, kind: s.kind };
 }
 /** Thần thức thấy được gì của đòn sắp tới. Hơn hai cảnh giới thì mịt mờ; hơn một thì cần thần thức mới lường được sức. */
 export function intentView(run: RunState, u: Unit, _world?: World): { known: boolean; name?: string; dmg?: number; kind?: string; target?: string } | undefined {
@@ -737,6 +741,8 @@ function sparExp(run: RunState, d: number): number {
 }
 const round4 = (x: number): number => Math.round(x * 1e4) / 1e4;
 
+/** Địch kém người chơi một cảnh giới thì của rơi chỉ còn chừng này, kém nữa thì bớt tiếp. */
+export const LOW_LOOT = 0.2;
 /** Tu sĩ bại trận rơi bản chép tay của đúng chiêu vừa dùng. */
 export const BOOK_DROP = 0.12;
 function spoilsOf(ctx: Ctx, b: BattleState): NonNullable<BattleState['spoils']> {
@@ -752,13 +758,13 @@ function spoilsOf(ctx: Ctx, b: BattleState): NonNullable<BattleState['spoils']> 
   let stones = 0, exp = 0;
   for (const f of foes) {
     if (f.fled) continue;
-    const d = f.realm - run.player.realm, gap = clamp(1 + d * 0.6, 0.2, 2), grade = gradeOf(f.realm);
+    const d = f.realm - run.player.realm, gap = clamp(1 + d * 0.6, 0.2, 2), grade = gradeOf(f.realm), low = LOW_LOOT ** Math.max(0, -d);
     // Linh thạch theo cỡ kẻ địch, không theo cảnh giới người chơi.
-    stones += (f.kind === 'thu' ? rng.range(2, 4) : rng.range(6, 11)) * unitOf(f.realm) * share;
+    stones += (f.kind === 'thu' ? rng.range(4, 7) : rng.range(6, 11)) * unitOf(f.realm) * share * low;
     // Kẻ kém thì học được rất ít; bị kẻ kém chặn đường thì không được gì.
     if (d >= 0 || hunt) exp += WILD_EXP * (d >= 0 ? gap : d === -1 ? 0.15 : 0) * share;
-    if (f.kind === 'thu') { drop(gradeId('thao', grade), 0.4); drop(gradeId('khoang', grade), 0.35); }
-    else if (rng.chance(0.15)) drop(gradeId(rng.pick(['hoi', 'bua', 'tinh'])!, grade), 1);
+    if (f.kind === 'thu') { drop(gradeId('thao', grade), 0.4 * low); drop(gradeId('khoang', grade), 0.35 * low); }
+    else if (rng.chance(0.15 * low)) drop(gradeId(rng.pick(['hoi', 'bua', 'tinh'])!, grade), 1);
   }
   books();
   return { stones: Math.round(stones), exp: round4(exp), items: Object.entries(items) };

@@ -196,7 +196,7 @@ export function live(seed: string, o: LiveOptions): Life {
     const need = (p().realm > 0 && p().mach.chieu.length < slotsOf(p().realm)) || tamNow < 0.75 || (p().realm >= 3 && activeBooks(p()).some((x) => x.cap < p().realm));
     if (need && run().year > hush && out < OUTING) {
       out++;
-      const goal = tamNow < 0.75 && p().realm < 2 ? 45 : [45, 70, 140, 280, 525, 525, 600, 600, 600][p().realm];
+      const goal = tamNow < 0.75 && p().realm < 2 ? 45 : [45, 70, 140, 280, 900, 1500, 2800, 4000, 4000][p().realm];
       if (p().stones >= goal) {
         const term = Math.floor(run().year / 5), here = o.world.place(run().place);
         const next = shops.filter((x) => seenShelf.get(x.id) !== term && x.id !== here.id).sort((a, c) => Math.hypot(a.x - here.x, a.y - here.y) - Math.hypot(c.x - here.x, c.y - here.y))[0];
