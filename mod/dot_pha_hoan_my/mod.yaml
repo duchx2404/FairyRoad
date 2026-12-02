@@ -1,0 +1,13 @@
+# Đột phá luôn Hoàn Mỹ: mọi lần đột phá thành công ở Trúc Cơ, Kết Đan, Nguyên Anh, Hóa Thần đều ra phẩm cao nhất.
+# Không dùng balance được: phẩm quay bằng ngưỡng viết cứng trong game, breakthrough.GRADE_ROLL không ảnh hưởng (xem main.js).
+id: dot_pha_hoan_my
+name: Đột Phá Hoàn Mỹ
+version: 1.1.0
+api_version: 1
+author: duchx
+description: |
+  Đột phá thành công luôn ra phẩm Hoàn Mỹ: Hoàn Mỹ đạo cơ, Kim đan nhất phẩm,
+  Dị anh, Hóa thần Hoàn Mỹ. Chỉ đổi phẩm, không đổi tỉ lệ thành công.
+  Phẩm được nâng ngay khi đóng khung thông báo đột phá; kể cả khi đã chọn Cầu phẩm.
+
+script: main.js
