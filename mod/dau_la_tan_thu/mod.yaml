@@ -1,0 +1,25 @@
+# Quà tân thủ cho mod Đấu La: xóa sương mù, hồn hoàn thần tứ mười vạn năm (ô thứ nhất), hồn cốt mười vạn năm.
+# Cần bật kèm mod Đấu La (dau_la) bản 0.9.2 trở lên; quà trao sau lễ thức tỉnh võ hồn, mỗi kiếp một lần.
+id: dau_la_tan_thu
+name: Quà Tân Thủ Đấu La
+version: 1.1.1
+api_version: 1
+author: duchx
+description: |
+  Mỗi kiếp Đấu La: một hồn hoàn thần tứ 100.000 năm và một hồn cốt 100.000 năm. Người chơi chọn loại hồn thú cho
+  từng món (loài quyết định hướng hai hồn kỹ), hồn cốt chọn thêm vị trí. Hồn hoàn gắn ngay ô thứ nhất (không qua giới
+  hạn niên hạn, không thể hỏng; tới cấp 10 tự lên bậc). Xóa sương mù cả bản đồ.
+
+options:
+  - key: tang_qua
+    label: Tặng hồn hoàn, hồn cốt thần tứ
+    hint: Trao sau lễ thức tỉnh, mỗi kiếp một lần, thành vật phẩm trong túi; dùng vật để chọn hồn thú. Cần mod Đấu La.
+    type: bool
+    default: true
+  - key: xoa_suong
+    label: Xóa sương mù
+    hint: Mở sương cả bản đồ. Tắt thì vùng đã mở trong kiếp này vẫn mở.
+    type: bool
+    default: true
+
+script: main.js

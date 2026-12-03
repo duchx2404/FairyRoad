@@ -1,0 +1,23 @@
+# Đấu La: thế giới hồn sư. Thay linh căn bằng võ hồn, cảnh giới theo cấp hồn lực, lên bậc bằng hồn hoàn.
+# Nên chạy riêng: không bật cùng Xuất Thân (chọn linh căn), Đột Phá Hoàn Mỹ, Thiên Mệnh Nghịch Thiên.
+id: dau_la
+name: Đấu La
+version: 1.2.5
+api_version: 1
+author: duchx
+description: |
+  Mọi kiếp bắt đầu lúc 6 tuổi, thức tỉnh võ hồn và tiên thiên hồn lực (0–10). Hồn lực 0 là phàm nhân, chỉ cơ duyên mới cải mệnh.
+  Cảnh giới: Phàm Nhân, Hồn Sĩ, Hồn Sư, Đại Hồn Sư, Hồn Tôn, Hồn Tông, Hồn Vương, Hồn Đế, Hồn Thánh, Hồn Đấu La, Phong Hào Đấu La, Thần, Thần Vương.
+  Cấp 10, 20, … 90 là bình cảnh: phải hấp thu hồn hoàn mới lên. Hồn thú tính theo niên hạn, chết là rơi hồn hoàn: hấp thu ngay sau trận, không thì tan; không cất, không mua bán. Hồn cốt rơi theo tỉ lệ (thú nghìn năm trở lên), dung hợp vào 7 vị trí (ngoại phụ hiếm). Hồn cốt ban hồn kỹ; hồn hoàn, hồn cốt từ 10 vạn năm ban hai hồn kỹ.
+  Võ hồn: khí, thú, bản thể, thực vật (cây cỏ hoặc thức ăn), không phân ngũ hành. Hồn kỹ theo hướng của hồn hoàn (cường công, mẫn công, khống chế, độc, phòng ngự, tự cường, phụ trợ, trị liệu): phối hồn hoàn để định đường phát triển; mỗi võ hồn có hướng hợp riêng (+15%).
+  Phát hồn kỹ bằng nút Hồn kỹ ở đáy màn trận (tốn hồn lực, có hồi chiêu, mỗi hiệp một kỹ, không mất lượt). Vòng 7 là Võ Hồn Chân Thân.
+  Bản đồ: chọn ngôn ngữ "Tiếng Việt · Đấu La" ở Cấu hình → Chung → Ngôn ngữ để đổi tên đế quốc, thành, tông môn, học viện, gia tộc, sâm lâm, hải ngoại.
+  Truyền thừa: Hậu bối Hạo Thiên Tông (Đường gia), Thất Bảo Lưu Ly Tông (Ninh gia), Lam Điện Bá Vương Long Tông (Ngọc gia), thế gia Độc Cô, hoàng tộc Tinh La (Đới gia, Chu gia), Võ Hồn (Thiên gia): 80% kế thừa võ hồn tộc, 10% biến dị, 10% võ hồn bên ngoài.
+  Hồn sư không có kinh mạch: không dùng công pháp, pháp khí; chiến đấu bằng võ hồn + hồn kỹ. Tab Kinh mạch hiện hồn hoàn đồng tâm dưới chân (vòng 1 nhỏ nhất, vòng 9 to nhất, nửa sau bị thân che), màu theo niên hạn.
+  Đồ hồn sư: trữ vật, phương tiện, dị hỏa, đan lô (luyện đan), đỉnh (luyện khí chỉ chế hồn đạo khí: pháp khí, túi trữ vật), Hồn đạo khí bản mệnh, dị hỏa. Bỏ công pháp, phù bút, trận bút.
+  Luân hồi: linh căn game rút quyết định phẩm võ hồn; khung Đấu La → Võ hồn kiếp sau: định sẵn đích danh võ hồn (và song sinh) bằng điểm luân hồi.
+  Song sinh võ hồn: hai dãy 9 vòng, hấp thu chọn vào võ hồn nào; dãy thiếu vòng hấp thu bù được.
+  Bến Vong Xuyên: Linh căn → Võ hồn (nấc theo phẩm), Chọn phẩm võ hồn; bỏ Định hệ, Phù tâm, Trận tâm, Đạo tâm; Xấp bùa → Hồn lực tiên thiên (+1), Thông Mạch Đan → Túi trữ vật; mô tả, điều kiện đổi sang tên cảnh giới hồn sư.
+  Chưa có: săn hồn thú bậc cao, Thần khảo.
+
+script: main.js
