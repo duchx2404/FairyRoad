@@ -1,19 +1,22 @@
 # Bất diệt = phẩm 8 + theo_kiep. Hệ vô sắc để linh căn nào cũng hợp, hình nhỏ để vừa kinh mạch phàm nhân.
 # canh_gioi phải là 2 với phẩm 8 (game kiểm); giới hạn dùng nằm ở bảng phẩm, main.js gỡ riêng cho ba món này.
-# Sức thêm khi đeo (sát thương ×100, giảm sát thương nhận, đầy linh lực, thọ nguyên): hằng ở đầu main.js.
+# Sức thêm khi đeo (sát thương ×10, giảm sát thương nhận, đầy linh lực, thọ nguyên): hằng ở đầu main.js.
 
-# Pháp khí
+# Pháp khí: Thiên phẩm (5) để tế luyện làm bản mệnh được (game nhận phẩm gốc Hoàng–Tiên) và Dưỡng giai lên Thần.
+# Game chỉ cho theo_kiep / tag di_bao ở phẩm 8 nên kiếm không còn hai thứ đó; giá trong khung Thiên phẩm (800–4000).
+# Kiếm là bảo vật bị động (không chiêu): sức nằm cả ở main.js — mọi đòn của ngươi ×10 sát thương, phá giáp,
+# hấp huyết (dư thành Huyết giáp) và đánh lan ra mọi kẻ địch (kể cả đánh thường). Game không có khóa bị động cho phá giáp / hấp huyết.
+# Bảo vật không chiêu bắt buộc có khối bi_dong: để rỗng (game chỉ ghi cảnh báo "dưới ngân sách" vào nhật ký mod).
 - id: item.qua_tan_thu_kiem
   ten: Khởi Nguyên Kiếm
   loai: phap_khi
-  pham_cap: 8
-  canh_gioi: 2
+  pham_cap: 5
+  canh_gioi: 3
   he: [vo_sac]
   hinh: ["X"]
-  chieu: { ten: Khởi Nguyên Nhất Kiếm, phi: 1, hoi: 0, uy: 10, dang: cong }
-  tag: [di_bao, chi_khai_bao, kiem]
-  theo_kiep: true
-  gia: 9000
+  bi_dong: {}
+  tag: [chi_khai_bao, kiem]
+  gia: 4000
   mo_ta: Kiếm không rõ ai rèn, nhẹ như gỗ mà không gãy. Người chưa vào đạo cầm lên cũng thấy vừa tay.
   goi_y: Có người vừa đặt chân lên đường đã nhận được một thanh kiếm không đòi tu vi.
 

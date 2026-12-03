@@ -2,7 +2,7 @@
 # Chọn ở ô "Xuất thân" trong nút nổi Mod; áp vào kiếp tạo sau đó. Mọi ô để Ngẫu nhiên thì game bốc như thường.
 id: xuat_than
 name: Xuất Thân
-version: 1.0.0
+version: 1.0.1
 api_version: 1
 author: duchx
 description: |

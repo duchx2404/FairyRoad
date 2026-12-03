@@ -6,23 +6,46 @@
   const QUA = [KIEM, QUYET, TAM_KINH];
 
   // ---- Sức thêm khi món nằm trên kinh mạch ----
-  const SAT_THUONG = 100; // kiếm: nhân sát thương mọi chiêu của ngươi
+  const SAT_THUONG = 10; // kiếm: nhân sát thương mọi đòn của ngươi
+  const PHA_GIAP = 0.5; // kiếm: bỏ qua 50% hộ thể của địch
+  const HAP_HUYET = 1; // kiếm: hồi 100% sát thương gây ra (cả phần đánh lan)
   const CON_NHAN = 0.4; // kiếm quyết: chỉ nhận 40% sát thương
   const THO_NGUYEN = 1000000; // mỗi kiếp một lần
   const BAN_QUA = 2; // tăng khi quà có thêm phần phải cấp cho kiếp đang chơi
 
   let trangThai; // tt.state, chỉ có từ pha ready
-  const dangDeo = (id) => !!trangThai?.().run?.nhanVat.kinhMach.manh.some((m) => m.item === id);
+  // Nằm trên kinh mạch, hoặc đã tế luyện làm bản mệnh (rời kinh mạch vào đan điền) vẫn tính là đang dùng
+  const dangDeo = (id) => {
+    const nv = trangThai?.().run?.nhanVat;
+    return !!nv && (nv.natal?.item === id || nv.kinhMach.manh.some((m) => m.item === id));
+  };
 
   const MO_TA = {
-    [KIEM]: [`Sát thương mọi chiêu của ngươi ×${SAT_THUONG}`],
+    [KIEM]: [
+      `Bị động: sát thương mọi đòn của ngươi ×${SAT_THUONG}`,
+      `Phá giáp: bỏ qua ${Math.round(PHA_GIAP * 100)}% hộ thể của địch`,
+      `Hấp huyết toàn đội: ngươi và mọi đồng minh còn đứng đều hồi ${Math.round(HAP_HUYET * 100)}% sát thương gây ra; phần vượt khí huyết tối đa thành Huyết giáp`,
+      'Huyết giáp: giáp ảo trừ trước khí huyết khi bị đánh, giữ tới hết trận, tối đa bằng trần hộ thuẫn của game',
+      'Đánh lan: mọi đòn trúng địch, kể cả đánh thường, lan ra mọi kẻ địch còn lại với cùng lượng sát thương',
+    ],
     [QUYET]: [`Sát thương nhận vào giảm ${Math.round((1 - CON_NHAN) * 100)}%`],
     [TAM_KINH]: ['Linh lực hồi đầy mỗi lượt', `Thọ nguyên +${THO_NGUYEN.toLocaleString('vi-VN')} năm (nhận một lần mỗi kiếp)`],
   };
 
+  // Phá giáp: game nhân sát thương với (1 − hộ thể hiệu dụng); bỏ qua PHA_GIAP phần hộ thể thì nhân thêm
+  // (1 − g × (1 − PHA_GIAP)) / (1 − g). Hộ thể đọc từ trận đang hiện (móc damage không kèm đơn vị).
+  let lopTran; // tt.core['combat/combat_status'], gán ở ready
+  function phaGiap(ma) {
+    const don = trangThai?.().run?.tran?.dich?.find((d) => d.ma === ma);
+    if (!don || !lopTran) return 1;
+    const g = lopTran.effectiveGuard(don);
+    if (!(g > 0) || g >= 0.999) return 1;
+    return (1 - g * (1 - PHA_GIAP)) / (1 - g);
+  }
+
   function sucManh(mod) {
     mod.modify('damage', ({ attacker, target, value }) => {
-      if (attacker.ma === 'ta' && target.ma !== 'ta' && dangDeo(KIEM)) return value * SAT_THUONG;
+      if (attacker.ma === 'ta' && target.ma !== 'ta' && dangDeo(KIEM)) return value * SAT_THUONG * phaGiap(target.ma);
       if (target.ma === 'ta' && attacker.ma !== 'ta' && dangDeo(QUYET)) return value * CON_NHAN;
       return value;
     });
@@ -30,13 +53,14 @@
     mod.modify('itemTooltip', ({ item, value }) => (MO_TA[item] ? [...value, ...MO_TA[item]] : value));
   }
 
-  // Game chặn đặt món khi cảnh giới < PHAM[phẩm].canhGioi, phẩm Nghịch Thiên đòi Trúc Cơ và không có móc mod cho chỗ này.
-  // Game luôn đọc vat.pham_cap rồi mới đọc PHAM[..].canhGioi, nên ghi nhớ vật vừa đọc là quà hay không:
-  // quà thì mọi cảnh giới dùng được, món Nghịch Thiên khác vẫn giữ luật gốc.
+  // Game chặn đặt món (và tế luyện bản mệnh) khi cảnh giới < PHAM[phẩm].canhGioi: Nghịch Thiên đòi Trúc Cơ, Thiên phẩm
+  // đòi Kết Đan; không có móc mod cho chỗ này. Game luôn đọc vat.pham_cap rồi mới đọc PHAM[..].canhGioi, nên ghi nhớ vật
+  // vừa đọc là quà hay không: quà thì mọi cảnh giới dùng được, món khác cùng phẩm vẫn giữ luật gốc.
   function boGioiHan(tt, mod) {
-    const pham = tt.core['character/pham']?.PHAM?.[7];
-    const goc = pham?.canhGioi;
-    if (typeof goc !== 'number') {
+    const bang = tt.core['character/pham']?.PHAM;
+    // Các phẩm đang có quà (kiếm Thiên phẩm 5, hai món Nghịch Thiên 8)
+    const phamQua = new Set(QUA.map((id) => tt.content.items.get(id)?.pham_cap).filter((p) => Number.isInteger(p)));
+    if (!Array.isArray(bang) || [...phamQua].some((p) => typeof bang[p - 1]?.canhGioi !== 'number')) {
       mod.log('Bản game đổi bảng phẩm, quà chỉ dùng được theo luật gốc');
       return;
     }
@@ -48,15 +72,19 @@
       return r;
     };
     for (const vat of tt.content.items.values()) {
-      if (vat.pham_cap !== 8) continue;
+      const p = vat.pham_cap;
+      if (!phamQua.has(p)) continue;
       const qua = QUA.includes(vat.id);
-      Object.defineProperty(vat, 'pham_cap', { configurable: true, enumerable: true, get: () => ((laQua = qua), 8) });
+      Object.defineProperty(vat, 'pham_cap', { configurable: true, enumerable: true, get: () => ((laQua = qua), p) });
     }
-    Object.defineProperty(pham, 'canhGioi', {
-      configurable: true,
-      enumerable: true,
-      get: () => (docCo() ? 0 : goc),
-    });
+    for (const p of phamQua) {
+      const goc = bang[p - 1].canhGioi;
+      Object.defineProperty(bang[p - 1], 'canhGioi', {
+        configurable: true,
+        enumerable: true,
+        get: () => (docCo() ? 0 : goc),
+      });
+    }
 
     // Phẩm 8 còn bị nhân 0,6 khi cảnh giới thấp (HEAVEN_DEFYING_MULT): quà không bị phạt, vẫn được thưởng từ Nguyên Anh
     const heSo = tt.core['balance/cultivation']?.HEAVEN_DEFYING_MULT;
@@ -72,6 +100,88 @@
     });
     // Giao diện có thể đã tính và nhớ kinh mạch trước khi mod sẵn sàng, còn dính hệ số 0,6
     tt.core['character/kinh_mach'].meridianCache?.delete?.(tt.content);
+  }
+
+  // ---- Đánh lan + hấp huyết của Khởi Nguyên Kiếm ----
+  // Game không có móc đổi phạm vi đòn, và đánh thường (Quyền cước) dựng mới mỗi lần nên không gắn scope được.
+  // Thay vào đó: nghe afterSkill (mỗi đòn của ta trong trận đánh tay), rồi chạy hành động trừ cùng lượng khí huyết
+  // lên mọi địch còn đứng mà đòn chưa trúng; kiemTraKetThuc của game xử lý địch gục (rơi đồ, ghi nhận) và thắng trận.
+  // Tốc chiến không phát afterSkill nên không lan.
+  function danhLanBoot(tt, mod) {
+    mod.addAction('danh_lan', (ctx, args) => {
+      const tran = ctx.run.tran;
+      const nv = ctx.run.nhanVat;
+      const deo = nv.natal?.item === KIEM || nv.kinhMach.manh.some((m) => m.item === KIEM);
+      if (!tran || tran.ketThuc || tran.pvp || !deo) return 'khong_tick';
+      const T = tt.core['combat/tran'];
+      for (const don of Array.isArray(args?.ds) ? args.ds : []) {
+        if (tran.ketThuc) break;
+        const dmg = Math.round(Number(don.dmg));
+        if (!(dmg > 0)) continue;
+        let tong = Math.max(0, Math.round(Number(don.tong) || 0)); // sát thương đòn gốc đã gây
+        // Đánh lan: địch còn đứng mà đòn chưa trúng
+        const bi = tran.dich.filter((d) => d.khiHuyet > 0 && !d.nga && !don.trung.includes(d.ma));
+        for (const d of bi) {
+          const mat = Math.min(d.khiHuyet, dmg);
+          d.khiHuyet -= mat;
+          tong += mat;
+        }
+        if (bi.length) T.ghi(tran, `Kiếm khí Khởi Nguyên lan ra: ${bi.map((d) => d.ten).join(', ')} mất ${dmg} khí huyết.`);
+        // Hấp huyết toàn đội: mỗi thành viên phe ta còn đứng (người chơi + đồng minh, linh thú) hồi bằng
+        // HAP_HUYET × tổng sát thương của đòn (gốc + lan). Phần vượt khí huyết tối đa của từng người thành Huyết giáp
+        // của người đó, tức hộ thuẫn của game: đòn đánh trừ hộ thuẫn trước rồi mới trừ khí huyết. Giữ tới hết trận
+        // (shieldTurns lớn; hộ thuẫn từ nguồn khác trong trận cũng được giữ theo). Trần theo SHIELD_CAP_RATIO của game
+        // (người chơi trừ thêm phù thuẫn) để chiêu dựng thuẫn khác không cắt mất giáp.
+        const hut = Math.round(tong * HAP_HUYET);
+        const doi = [tran.ta, ...(tran.dongMinh ?? [])].filter((u) => u && u.khiHuyet > 0 && !u.nga);
+        const ghiDoi = [];
+        if (hut > 0) {
+          for (const u of doi) {
+            const toiDa = u.khiHuyetToiDa ?? u.khiHuyet;
+            const hoi = Math.min(hut, Math.max(0, toiDa - u.khiHuyet));
+            u.khiHuyet += hoi;
+            const phu = u === tran.ta ? (u.thuanPhu ?? 0) : 0;
+            const tranThuan = Math.max(0, Math.round(toiDa * tt.core['balance/combat'].SHIELD_CAP_RATIO) - phu);
+            const giap = Math.min(hut - hoi, Math.max(0, tranThuan - (u.hoThuan ?? 0)));
+            if (giap > 0) {
+              u.hoThuan = (u.hoThuan ?? 0) + giap;
+              u.shieldTurns = Math.max(u.shieldTurns ?? 0, 9999);
+            }
+            if (hoi > 0 || giap > 0) {
+              const ten = u === tran.ta ? 'ngươi' : u.ten;
+              ghiDoi.push(`${ten} ${[hoi > 0 && `hồi ${hoi}`, giap > 0 && `Huyết giáp +${giap}`].filter(Boolean).join(', ')}`);
+            }
+          }
+        }
+        if (ghiDoi.length) T.ghi(tran, `Khởi Nguyên Kiếm hấp huyết toàn đội: ${ghiDoi.join('; ')}.`);
+        if (bi.length) T.kiemTraKetThuc(tran);
+      }
+      return 'khong_tick';
+    });
+  }
+
+  function danhLanReady(tt, mod) {
+    lopTran = tt.core['combat/combat_status'];
+    const hang = [];
+    let hen = false;
+    tt.on('afterSkill', (e) => {
+      if (e.attacker?.ma !== 'ta' || !dangDeo(KIEM)) return;
+      const trung = (e.targets ?? []).filter((t) => t.ma !== 'ta' && Math.abs(t.damage ?? 0) > 0);
+      if (!trung.length) return;
+      const ds = trung.map((t) => Math.abs(t.damage));
+      hang.push({ dmg: Math.max(...ds), tong: ds.reduce((a, b) => a + b, 0), trung: e.targets.map((t) => t.ma) });
+      if (hen) return;
+      hen = true;
+      setTimeout(() => {
+        hen = false;
+        const ds = hang.splice(0);
+        try {
+          tt.game.modAction(MOD, 'danh_lan', { ds });
+        } catch (err) {
+          mod.log('đánh lan lỗi', err);
+        }
+      }, 0);
+    });
   }
 
   // ---- Thiên Lý Nhãn ----
@@ -149,8 +259,11 @@
   (window.tuTienMods ??= []).push({
     id: MOD,
     boot(tt, mod) {
+      // Hình kiếm: dùng lại icon gốc của Thanh Vân Tổ Kiếm trong game, không chép file vào gói
+      tt.assets.set('item', KIEM, '/img/vat/phap_khi/thanh_van_to_kiem.webp');
       if (mod.options.thien_ly_nhan) thienLyNhanBoot(tt, mod);
       sucManh(mod);
+      danhLanBoot(tt, mod);
       mod.addAction('nhan', (ctx, _args, h) => {
         const cu = h.data() ?? {};
         if ((cu.ban ?? 0) >= BAN_QUA) throw new tt.core['kernel/context'].LoiNguoiChoi('Kiếp này đã nhận quà tân thủ');
@@ -176,13 +289,14 @@
     ready(tt, mod) {
       trangThai = tt.state;
       boGioiHan(tt, mod);
+      danhLanReady(tt, mod);
       if (mod.options.thien_ly_nhan) thienLyNhanReady(tt, mod);
 
       const daNhan = () => (tt.state().run?.modData?.[MOD]?.ban ?? 0) >= BAN_QUA;
       const nhan = () => {
         if (!tt.state().run || tt.state().run.ketThuc || daNhan()) return;
         tt.game.modAction(MOD, 'nhan');
-        if (daNhan()) tt.ui.toast('Đã nhận quà tân thủ: ba món bất diệt trong túi');
+        if (daNhan()) tt.ui.toast('Đã nhận quà tân thủ: ba món quà trong túi');
       };
 
       mod.ui.addDock({

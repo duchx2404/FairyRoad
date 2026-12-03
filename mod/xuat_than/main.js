@@ -167,13 +167,72 @@ const ghiChon = (c) => {
       };
       const NN = { value: '', label: 'Ngẫu nhiên' };
 
+      // Ô chọn thả xuống vẽ ngay trong khung (kit.select bật danh sách ra lớp nổi ngoài khung mod và không mở được).
+      // Dùng class ui-select / ui-option của game cho cùng kiểu; mỗi lúc chỉ mở một danh sách.
+      let dangMo = null;
+      const chonGon = ({ options, value, onChange }) => {
+        const vo = document.createElement('div');
+        vo.style.cssText = 'display:flex;flex-direction:column;align-items:flex-start;max-width:100%';
+        const nut = document.createElement('button');
+        nut.type = 'button';
+        nut.className = 'ui-select';
+        nut.setAttribute('aria-haspopup', 'listbox');
+        nut.setAttribute('aria-expanded', 'false');
+        const nhan = document.createElement('span');
+        nhan.className = 'ui-select-label';
+        nhan.textContent = (options.find((o) => o.value === value) ?? options[0]).label;
+        const mui = document.createElement('span');
+        mui.className = 'ui-select-arrow';
+        mui.setAttribute('aria-hidden', 'true');
+        mui.append(kit.icon('chevron-down'));
+        nut.append(nhan, mui);
+
+        const ds = document.createElement('div');
+        ds.className = 'ui-option-list has-selection';
+        ds.setAttribute('role', 'listbox');
+        ds.hidden = true;
+        ds.style.cssText =
+          'align-self:stretch;margin-top:2px;max-height:240px;overflow-y:auto;scrollbar-width:thin;padding:2px;' +
+          'background:var(--giay);border:1px solid var(--vien-muc);box-shadow:0 4px 14px #2b2b2b33;' +
+          'font-size:calc(12px * var(--co-chu, 1));line-height:1.45';
+        for (const o of options) {
+          const dong = document.createElement('div');
+          dong.setAttribute('role', 'option');
+          dong.setAttribute('aria-selected', String(o.value === value));
+          dong.className = `ui-option${o.value === value ? ' selected' : ''}`;
+          dong.textContent = o.label;
+          dong.addEventListener('mouseenter', () => dong.classList.add('active'));
+          dong.addEventListener('mouseleave', () => dong.classList.remove('active'));
+          dong.addEventListener('click', () => {
+            dongLai();
+            if (o.value !== value) onChange(o.value);
+          });
+          ds.append(dong);
+        }
+        const dongLai = () => {
+          ds.hidden = true;
+          nut.setAttribute('aria-expanded', 'false');
+          if (dangMo === dongLai) dangMo = null;
+        };
+        nut.addEventListener('click', () => {
+          if (!ds.hidden) return dongLai();
+          if (dangMo) dangMo();
+          ds.hidden = false;
+          nut.setAttribute('aria-expanded', 'true');
+          dangMo = dongLai;
+          ds.querySelector('.selected')?.scrollIntoView({ block: 'nearest' });
+        });
+        vo.append(nut, ds);
+        return vo;
+      };
+
       // Linh căn
       const dsLinhCan = [...content.linhCan.values()];
       const lc = c.linhCan && content.linhCan.get(`linh_can.${c.linhCan}`);
       el.append(
         dong(
           'Linh căn',
-          kit.select({ options: [NN, ...dsLinhCan.map((d) => ({ value: d.id.slice(9), label: d.ten }))], value: c.linhCan ?? '', onChange: (v) => luu('linhCan', v) }),
+          chonGon({ options: [NN, ...dsLinhCan.map((d) => ({ value: d.id.slice(9), label: d.ten }))], value: c.linhCan ?? '', onChange: (v) => luu('linhCan', v) }),
           lc?.mo_ta,
         ),
       );
@@ -185,7 +244,7 @@ const ghiChon = (c) => {
         el.append(
           dong(
             'Hệ chính',
-            kit.select({ options: [NN, ...dsHe.map((h) => ({ value: h, label: tenHe[h] ?? h }))], value: c.he ?? '', onChange: (v) => luu('he', v) }),
+            chonGon({ options: [NN, ...dsHe.map((h) => ({ value: h, label: tenHe[h] ?? h }))], value: c.he ?? '', onChange: (v) => luu('he', v) }),
             'Hệ đứng đầu linh căn; các hệ còn lại vẫn bốc theo phẩm.',
           ),
         );
@@ -197,7 +256,7 @@ const ghiChon = (c) => {
       el.append(
         dong(
           'Thể chất',
-          kit.select({ options: [NN, ...dsTheChat.map((d) => ({ value: d.id, label: d.ten }))], value: c.theChat ?? '', onChange: (v) => luu('theChat', v) }),
+          chonGon({ options: [NN, ...dsTheChat.map((d) => ({ value: d.id, label: d.ten }))], value: c.theChat ?? '', onChange: (v) => luu('theChat', v) }),
           tc?.mo_ta,
         ),
       );
@@ -207,7 +266,7 @@ const ghiChon = (c) => {
       el.append(
         dong(
           'Quê quán (quốc gia)',
-          kit.select({ options: [NN, ...dsNuoc.map((q) => ({ value: q.id, label: q.ten }))], value: c.nuoc ?? '', onChange: (v) => luu('nuoc', v) }),
+          chonGon({ options: [NN, ...dsNuoc.map((q) => ({ value: q.id, label: q.ten }))], value: c.nuoc ?? '', onChange: (v) => luu('nuoc', v) }),
           'Quê là một điểm xuất phát ngẫu nhiên trong nước đã chọn, hợp với xuất thân.',
         ),
       );
