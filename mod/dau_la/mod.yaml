@@ -2,22 +2,37 @@
 # Nên chạy riêng: không bật cùng Xuất Thân (chọn linh căn), Đột Phá Hoàn Mỹ, Thiên Mệnh Nghịch Thiên.
 id: dau_la
 name: Đấu La
-version: 1.2.5
+version: 1.8.1
 api_version: 1
 author: duchx
 description: |
-  Mọi kiếp bắt đầu lúc 6 tuổi, thức tỉnh võ hồn và tiên thiên hồn lực (0–10). Hồn lực 0 là phàm nhân, chỉ cơ duyên mới cải mệnh.
+  Mọi kiếp bắt đầu lúc 6 tuổi, thức tỉnh võ hồn và tiên thiên hồn lực theo phẩm võ hồn: Phế 0–2, Phổ thông 2–4, Ưu tú 4–6, Cực phẩm 6–8, Đỉnh cấp 8–10, Cấp thần 20. Hồn lực 0 là phàm nhân, chỉ cơ duyên mới cải mệnh.
   Cảnh giới: Phàm Nhân, Hồn Sĩ, Hồn Sư, Đại Hồn Sư, Hồn Tôn, Hồn Tông, Hồn Vương, Hồn Đế, Hồn Thánh, Hồn Đấu La, Phong Hào Đấu La, Thần, Thần Vương.
-  Cấp 10, 20, … 90 là bình cảnh: phải hấp thu hồn hoàn mới lên. Hồn thú tính theo niên hạn, chết là rơi hồn hoàn: hấp thu ngay sau trận, không thì tan; không cất, không mua bán. Hồn cốt rơi theo tỉ lệ (thú nghìn năm trở lên), dung hợp vào 7 vị trí (ngoại phụ hiếm). Hồn cốt ban hồn kỹ; hồn hoàn, hồn cốt từ 10 vạn năm ban hai hồn kỹ.
+  Cấp 10, 20, … 90 là bình cảnh: phải hấp thu hồn hoàn mới lên. Hồn thú tính theo niên hạn, chết là rơi hồn hoàn: hấp thu ngay sau trận, không thì tan; không cất, không mua bán. Hồn cốt rơi theo tỉ lệ (thú nghìn năm trở lên; từ mười vạn năm chắc chắn rơi), dung hợp vào 7 vị trí (ngoại phụ hiếm). Hồn cốt ban hồn kỹ; hồn hoàn, hồn cốt từ 10 vạn năm ban hai hồn kỹ.
+  Mọi hồn thú và cây cối đều làm được hồn hoàn, hồn cốt, võ hồn: thêm mọi yêu thú và linh dược của game làm võ hồn (thú / cây cỏ), có Quang Minh Thánh Long, Hắc Ám Thánh Long, Băng / Hỏa / Ngân / Kim Long Vương, bản thể Thập Đại Hung Thú, Băng Bích Hạt (khác Băng Bích Đế Hoàng Hạt là Băng Đế).
+  Hồn thú lớn của truyện gặp được ở đúng chỗ, mỗi kiếp một lần mỗi con: Cực Bắc Chi Địa có Tuyết Đế (70 vạn năm), Băng Đế (39 vạn), Thái Thản Tuyết Ma Vương (20 vạn), Thiên Mộng Băng Tàm (100 vạn); Tinh Đấu Đại Sâm Lâm có Đế Thiên (89 vạn), Bích Cơ (59 vạn), Vạn Yêu Vương (53 vạn), Hùng Quân (47 vạn), Xích Vương (31 vạn), Tử Cơ (30 vạn), Ngân Long Vương (100 vạn), Đại Minh, Nhị Minh, Nhu Cốt Thố, Lam Ngân Hoàng (10 vạn); biển quanh Hải Thần Đảo có Thâm Hải Ma Kình Vương (gần 100 vạn), Tiểu Bạch, Tà Hổ (10 vạn). Băng Bích Hạt, Thái Thản Tuyết Ma săn được nhiều lần.
   Võ hồn: khí, thú, bản thể, thực vật (cây cỏ hoặc thức ăn), không phân ngũ hành. Hồn kỹ theo hướng của hồn hoàn (cường công, mẫn công, khống chế, độc, phòng ngự, tự cường, phụ trợ, trị liệu): phối hồn hoàn để định đường phát triển; mỗi võ hồn có hướng hợp riêng (+15%).
   Phát hồn kỹ bằng nút Hồn kỹ ở đáy màn trận (tốn hồn lực, có hồi chiêu, mỗi hiệp một kỹ, không mất lượt). Vòng 7 là Võ Hồn Chân Thân.
-  Bản đồ: chọn ngôn ngữ "Tiếng Việt · Đấu La" ở Cấu hình → Chung → Ngôn ngữ để đổi tên đế quốc, thành, tông môn, học viện, gia tộc, sâm lâm, hải ngoại.
-  Truyền thừa: Hậu bối Hạo Thiên Tông (Đường gia), Thất Bảo Lưu Ly Tông (Ninh gia), Lam Điện Bá Vương Long Tông (Ngọc gia), thế gia Độc Cô, hoàng tộc Tinh La (Đới gia, Chu gia), Võ Hồn (Thiên gia): 80% kế thừa võ hồn tộc, 10% biến dị, 10% võ hồn bên ngoài.
+  Bản đồ theo Đấu La 1 (tùy chọn Bản đồ Đấu La, không cần đổi ngôn ngữ): lục địa tây là Đấu La Đại Lục (Thiên Đấu Đế Quốc ở bắc, Tinh La Đế Quốc ở nam, Tinh Đấu Đại Sâm Lâm giáp ranh, Võ Hồn Điện, Hạo Thiên, Lam Điện, Thất Bảo, Sử Lai Khắc, Thánh Hồn Thôn, tứ nguyên tố học viện Thần Phong / Sí Hỏa / Thiên Thủy / Lôi Đình), lục địa đông có Nhật Nguyệt Đế Quốc. Thế lực chính luôn hiện tên.
+  Truyền thừa: Hậu bối Hạo Thiên Tông (Đường gia), Thất Bảo Lưu Ly Tông (Ninh gia), Lam Điện Bá Vương Long Tông (Ngọc gia), thế gia Độc Cô, hoàng tộc Tinh La (Đới gia, Chu gia), hậu bối Võ Hồn Điện (Thiên gia): 80% kế thừa võ hồn tộc, 10% biến dị, 10% võ hồn bên ngoài.
   Hồn sư không có kinh mạch: không dùng công pháp, pháp khí; chiến đấu bằng võ hồn + hồn kỹ. Tab Kinh mạch hiện hồn hoàn đồng tâm dưới chân (vòng 1 nhỏ nhất, vòng 9 to nhất, nửa sau bị thân che), màu theo niên hạn.
   Đồ hồn sư: trữ vật, phương tiện, dị hỏa, đan lô (luyện đan), đỉnh (luyện khí chỉ chế hồn đạo khí: pháp khí, túi trữ vật), Hồn đạo khí bản mệnh, dị hỏa. Bỏ công pháp, phù bút, trận bút.
-  Luân hồi: linh căn game rút quyết định phẩm võ hồn; khung Đấu La → Võ hồn kiếp sau: định sẵn đích danh võ hồn (và song sinh) bằng điểm luân hồi.
+  Luân hồi: linh căn game rút quyết định phẩm võ hồn; Bến Vong Xuyên → tab Kiếp tới → khối Đấu La: chọn nơi sinh (thôn / thành, cần khắc Thiên mệnh: Chọn nước) và định sẵn đích danh võ hồn (và song sinh) bằng điểm luân hồi.
   Song sinh võ hồn: hai dãy 9 vòng, hấp thu chọn vào võ hồn nào; dãy thiếu vòng hấp thu bù được.
+  Tốc độ tu luyện theo phẩm võ hồn, tiên thiên hồn lực (mỗi cấp trên 5 +5%, 10 cấp +25%) và song sinh (+10%). Võ hồn cấp thần (Lục Dực Thiên Sứ, Kim / Ngân Long Vương, Quang Minh / Hắc Ám Thánh Long, Kim Nhãn Hắc Long Vương) tiên thiên 20 cấp: lên thẳng Hồn Sư cấp 20, tu nhanh +50%, hấp thu bù vòng 1 rồi vòng 2 mới lên bậc.
   Bến Vong Xuyên: Linh căn → Võ hồn (nấc theo phẩm), Chọn phẩm võ hồn; bỏ Định hệ, Phù tâm, Trận tâm, Đạo tâm; Xấp bùa → Hồn lực tiên thiên (+1), Thông Mạch Đan → Túi trữ vật; mô tả, điều kiện đổi sang tên cảnh giới hồn sư.
   Chưa có: săn hồn thú bậc cao, Thần khảo.
+
+options:
+  - key: ban_do
+    label: Bản đồ Đấu La
+    hint: Bản đồ mang tên đế quốc, thành, tông môn, học viện, sâm lâm Đấu La, ở mọi ngôn ngữ. Tắt (rồi tải lại trang) thì giữ tên gốc.
+    type: bool
+    default: true
+  - key: nhip
+    label: Nhịp Đấu La
+    hint: Tu luyện, bế quan, đi đường theo tuyến truyện (Đường Tam từ 6 tuổi tới thần khoảng 19 năm; thiên phú cao nhất nhanh hơn). Tắt (rồi tải lại trang) thì về nhịp tu tiên gốc, rất chậm.
+    type: bool
+    default: true
 
 script: main.js

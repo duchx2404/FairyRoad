@@ -23,6 +23,19 @@ const TEN_BAC = [
 ];
 const ID_MOI = ['hon_vuong', 'hon_de', 'hon_thanh', 'hon_dau_la', 'phong_hao', 'than_1', 'than_2', 'than_3', 'than_vuong'];
 const THO_MOI = [3500, 5000, 7000, 10000, 15000, 1000000, 1000000, 1000000, 10000000];
+// Nhịp Đấu La (bậc 0–14): số năm bế quan ở tốc độ tu luyện 1 cho cả một cảnh giới (10 cấp hồn lực). Tổng Hồn Sĩ → cấp 100
+// khoảng 23 năm; thiên phú cao nhất (Thiên linh căn + đột phá hoàn mỹ, tốc độ ≈ 1,7) khoảng 13–14 năm, nhanh hơn Đường Tam (19 năm).
+const NAM_TU = [1, 0.5, 0.8, 1.2, 1.6, 2, 2.4, 2.8, 3.2, 4, 4.8, 10, 15, 20, 30];
+const TU_VI_NAM_DL = 100; // tu vi một năm bế quan ở tốc độ 1 (game gốc 5)
+const MOC_BQ_DL = [1 / 12, 0.25, 0.5, 1, 2]; // mốc bế quan: 1 tháng, 3 tháng, nửa năm, 1 năm, 2 năm
+const XUNG_KICH_DL = [0, 0.05, 0.1, 0.1, 0.2, 0.25, 0.3, 0.35, 0.4, 0.5, 0.6, 1, 1, 1, 1];
+const HE_TOC_DI = 125; // đi đường: Hồn Sĩ qua cả đại lục mất chừng 1–2 tháng
+const NPC_HE_SO_DL = 0.22; // NPC thường tu chậm hơn người chơi tốc độ 1 chừng 4,5 lần
+// Võ hồn cấp thần (tt20 trong VO_HON: Lục Dực Thiên Sứ, Long Vương, Thánh Long, Kim Nhãn Hắc Long Vương): tiên thiên 20 cấp
+const TIEN_THIEN_THAN = 20;
+/** Tốc độ tu luyện thêm (cộng vào Tuệ túc) theo tiên thiên hồn lực: mỗi cấp trên 5 +5% (10 cấp +25%), dưới 5 −5% (trần −20%);
+ * hai mươi cấp +50%; song sinh võ hồn thêm +10%. */
+const tueTucDL = (hl, songSinh) => (hl >= TIEN_THIEN_THAN ? 0.5 : Math.max(-0.2, Math.min(0.25, (hl - 5) * 0.05))) + (songSinh ? 0.1 : 0);
 
 // Giới hạn chịu đựng của vòng 1–9 (năm). Hồn hoàn vượt giới hạn: tỉ lệ thành giảm, thất bại có thể bạo thể.
 const GIOI_HAN = [400, 800, 2000, 5000, 12000, 20000, 50000, 80000, 100000];
@@ -32,6 +45,122 @@ const NIEN_HAN = [
   [10000, 25000], [18000, 55000], [40000, 90000], [70000, 120000], [100000, 300000], [300000, 1000000],
 ];
 const MUC_NHAN = { lau_la: 0.85, thuong: 1, tinh_anh: 1.2, boss: 1.5 };
+// Tuyến thời gian: năm 1000 của game = năm Đường Tam 6 tuổi thức tỉnh võ hồn (Đấu La 1). Đấu La 2 cách khoảng một vạn năm.
+const NAM_DL1 = 1000;
+const NAM_DL2_CACH_DL1 = 10000;
+// ---- Hồn thú lớn của truyện (Đấu La 1–4; Đấu La 5 không có hồn thú) ----
+// Mỗi mục sinh một khuôn địch `enemy.dau_la_<k>` và một sự kiện `ev.dau_la_<k>` (boot). Niên hạn cố định theo truyện
+// (nam; không ghi = theo cảnh giới như hồn thú thường), hướng hồn hoàn / hồn cốt theo võ hồn cùng loài (vh).
+// vung: cuc_bac (đất yêu tộc hồ = Cực Bắc Chi Địa), tinh_dau (lãnh địa yeu:28 = Tinh Đấu Đại Sâm Lâm),
+// bien (bờ biển quanh Hải Thần Đảo). lap: gặp lại được (săn hồn hoàn); không lap: mỗi kiếp một lần.
+// Số năm theo bản Đấu La 2 (Thập Đại Hung Thú, Cực Bắc Tam Đại Thiên Vương); nguồn lệch nhau 1–2 vạn. dl1: con của Đấu La 1,
+// số là của thời Đấu La 1. Lúc chơi: namThuDL (trừ một vạn năm cho con thời sau, cộng năm đã trôi trong game).
+const THU_LON = [
+  // Cực Bắc Chi Địa
+  { k: 'tuyet_de', ten: 'Tuyết Đế', vh: 'tuyet_de', nam: 700000, gioi: 'nu', he: ['bang'], vung: 'cuc_bac',
+    mo_ta: 'Đứng đầu Cực Bắc Tam Đại Thiên Vương, bản thể Băng Thiên Tuyết Nữ: băng nguyên lực thuần khiết nhất của trời đất ngưng lại mà thành.',
+    text: 'Gió tuyết Cực Bắc chợt ngừng. Giữa khoảng trắng mênh mông, một nữ tử áo băng lam đứng lặng nhìn ngươi, mắt lạnh như hồ đóng băng: Tuyết Đế, gần bảy mươi vạn năm.',
+    thang: 'Tuyết Đế ngã xuống giữa băng nguyên, gió tuyết Cực Bắc lại nổi lên.' },
+  { k: 'bang_de', ten: 'Băng Đế', vh: 'bang_bich_de_hoang_hat', nam: 390000, gioi: 'nu', he: ['bang'], vung: 'cuc_bac',
+    mo_ta: 'Băng Bích Đế Hoàng Hạt, vua của tộc Băng Bích Hạt, thiên vương thứ hai của Cực Bắc. Đuôi bọ cạp xanh biếc, hàn khí đông cứng cả hồn lực.',
+    text: 'Mặt băng dưới chân nứt ra từng đường xanh biếc. Từ khe băng trồi lên một con bọ cạp khổng lồ, giáp xanh như ngọc bích: Băng Bích Đế Hoàng Hạt, Băng Đế của Cực Bắc.',
+    thang: 'Băng Đế đổ xuống, giáp ngọc bích vỡ vụn trên mặt băng.' },
+  { k: 'thai_than_tuyet_ma_vuong', ten: 'Thái Thản Tuyết Ma Vương', vh: 'thai_than_tuyet_ma_vuong', nam: 200000, he: ['bang'], vung: 'cuc_bac', suc: { khi_huyet: 1.3 },
+    mo_ta: 'Vua của tộc Thái Thản Tuyết Ma, thiên vương thứ ba của Cực Bắc. Thân cao như núi tuyết, một quyền đánh sập cả vách băng.',
+    text: 'Mặt đất băng rung lên từng nhịp như tiếng trống. Sau dãy núi tuyết, một bóng trắng khổng lồ đứng thẳng dậy, hai mắt đỏ rực nhìn xuống: Thái Thản Tuyết Ma Vương.',
+    thang: 'Thái Thản Tuyết Ma Vương ngã xuống, tuyết lở ầm ầm cả một sườn núi.' },
+  { k: 'thien_mong_bang_tam', ten: 'Thiên Mộng Băng Tàm', vh: 'thien_mong_bang_tam', nam: 1000000, cg: 6, muc: 'tinh_anh', he: ['bang'], vung: 'cuc_bac',
+    suc: { khi_huyet: 0.6, sat_thuong: 0.5 }, bo_chay: 0.3, danh: 'Ra tay bắt lấy', lui: 'Để nó yên',
+    mo_ta: 'Con tằm băng trăm vạn năm, trắng trong như ngọc. Tinh thần lực mênh mông nhưng gần như không biết đánh nhau.',
+    text: 'Dưới lớp băng vạn năm có thứ gì trắng trong khẽ cựa mình. Một con tằm băng thân trong suốt như ngọc ngóc đầu nhìn ngươi: Thiên Mộng Băng Tàm, gần trăm vạn năm.',
+    thang: 'Thiên Mộng Băng Tàm nằm im trên băng, ánh ngọc trên thân tắt dần.' },
+  { k: 'bang_bich_hat', ten: 'Băng Bích Hạt', vh: 'bang_bich_hat', cg: 4, he: ['bang'], vung: 'cuc_bac', lap: 3, cgMin: 2,
+    mo_ta: 'Bọ cạp băng giáp xanh biếc, sống thành đàn dưới băng nguyên Cực Bắc. Đuôi chích ra hàn độc làm tê cứng tay chân.',
+    text: 'Tiếng lách cách vang lên dưới tuyết. Một con Băng Bích Hạt giáp xanh biếc bò ra khỏi hang băng, đuôi giương cao nhắm thẳng vào ngươi.' },
+  { k: 'thai_than_tuyet_ma', ten: 'Thái Thản Tuyết Ma', vh: 'thai_than_tuyet_ma', cg: 5, he: ['bang'], vung: 'cuc_bac', lap: 2, cgMin: 3, suc: { khi_huyet: 1.2 },
+    mo_ta: 'Cự thú lông trắng của băng nguyên Cực Bắc, thân như người khổng lồ, sức mạnh thuần túy, da dày chịu đòn.',
+    text: 'Một đống tuyết bên đường bỗng đứng dậy: một con Thái Thản Tuyết Ma lông trắng cao gấp ba người, gầm lên rồi nện hai nắm đấm xuống mặt băng.' },
+  // Tinh Đấu Đại Sâm Lâm: Thập Đại Hung Thú và hồn thú mười vạn năm của Đấu La 1
+  { k: 'de_thien', ten: 'Đế Thiên', vh: 'kim_nhan_hac_long_vuong', nam: 890000, he: ['am'], vung: 'tinh_dau', suc: { khi_huyet: 1.3, sat_thuong: 1.2 },
+    mo_ta: 'Kim Nhãn Hắc Long Vương, đứng đầu Thập Đại Hung Thú, thú thần của Tinh Đấu Đại Sâm Lâm, gần chín mươi vạn năm.',
+    text: 'Cả khu rừng bỗng im bặt, chim thú nằm rạp xuống đất. Một nam tử áo đen bước ra từ bóng cây, đôi mắt vàng kim như hai vầng mặt trời: Đế Thiên, Kim Nhãn Hắc Long Vương.',
+    thang: 'Đế Thiên gục xuống, uy áp đè trên Tinh Đấu Đại Sâm Lâm tan biến.' },
+  { k: 'bich_co', ten: 'Bích Cơ', vh: 'phi_thuy_thien_nga', nam: 590000, gioi: 'nu', he: ['moc'], vung: 'tinh_dau',
+    mo_ta: 'Phỉ Thúy Thiên Nga, hung thú thứ tư, người chữa thương của Tinh Đấu Đại Sâm Lâm.',
+    text: 'Một luồng sinh mệnh khí xanh biếc lan qua rừng, cỏ cây héo úa bỗng xanh lại. Trên mặt hồ, một nữ tử áo lục cùng đôi cánh thiên nga phỉ thúy nhìn ngươi: Bích Cơ.',
+    thang: 'Bích Cơ ngã xuống mặt hồ, ánh lục trên đôi cánh tắt dần.' },
+  { k: 'van_yeu_vuong', ten: 'Vạn Yêu Vương', vh: 'yeu_nhan_ma_thu', nam: 530000, he: ['moc'], vung: 'tinh_dau',
+    mo_ta: 'Yêu Nhãn Ma Thụ, hồn thú hệ thực vật mạnh nhất, hung thú thứ năm.',
+    text: 'Cây cối quanh ngươi chầm chậm xoay về một phía. Thân một cổ thụ đen sẫm nứt ra, để lộ một con mắt yêu dị khổng lồ: Vạn Yêu Vương, Yêu Nhãn Ma Thụ.',
+    thang: 'Yêu Nhãn Ma Thụ khép mắt lại, rễ cây khắp rừng khô héo.' },
+  { k: 'hung_quan', ten: 'Hùng Quân', vh: 'am_kim_khung_trao_hung', nam: 470000, he: ['tho'], vung: 'tinh_dau', suc: { khi_huyet: 1.2 },
+    mo_ta: 'Ám Kim Khủng Trảo Hùng, hung thú thứ sáu, móng vuốt xé trời.',
+    text: 'Một tiếng gầm làm lá rụng như mưa. Con gấu khổng lồ lông ám kim bước ra, móng vuốt dài như đao, cào một đường là đất đá nứt toác: Hùng Quân.',
+    thang: 'Hùng Quân đổ sập như núi lở, móng vuốt ám kim cắm sâu vào đất.' },
+  { k: 'xich_vuong', ten: 'Xích Vương', vh: 'tam_dau_xich_ma_ngao', nam: 310000, he: ['hoa'], vung: 'tinh_dau',
+    mo_ta: 'Tam Đầu Xích Ma Ngao, hung thú thứ tám, ba cái đầu phun lửa đỏ.',
+    text: 'Mùi lưu huỳnh xộc lên. Một con ngao đỏ rực ba đầu bước ra, sáu con mắt cùng khóa chặt lấy ngươi: Xích Vương, Tam Đầu Xích Ma Ngao.',
+    thang: 'Ba cái đầu của Xích Vương lần lượt gục xuống, lửa đỏ tắt dần.' },
+  { k: 'tu_co', ten: 'Tử Cơ', vh: 'dia_nguc_ma_long_vuong', nam: 300000, gioi: 'nu', he: ['am'], vung: 'tinh_dau',
+    mo_ta: 'Địa Ngục Ma Long Vương, tộc trưởng Thâm Uyên Ma Long, hung thú thứ chín.',
+    text: 'Bóng tối trong rừng đặc lại như mực. Một nữ tử áo tím bước ra, sau lưng thấp thoáng bóng một con ma long: Tử Cơ, Địa Ngục Ma Long Vương.',
+    thang: 'Tử Cơ ngã xuống, bóng ma long sau lưng tan vào bóng tối.' },
+  { k: 'ngan_long_vuong', ten: 'Ngân Long Vương', vh: 'ngan_long_vuong', nam: 1000000, gioi: 'nu', he: ['kim'], vung: 'tinh_dau', suc: { khi_huyet: 1.5, sat_thuong: 1.3 },
+    mo_ta: 'Cổ Nguyệt Na, Ngân Long Vương: nửa sáng sinh của Long Thần, chúa tể nguyên tố, gần trăm vạn năm.',
+    text: 'Ánh bạc trải khắp rừng như trăng rơi xuống đất, nguyên tố quanh ngươi run lên rồi lặng hẳn. Một nữ tử tóc bạc mắt tím đứng giữa vầng sáng, sau lưng là bóng một con ngân long: Ngân Long Vương, gần trăm vạn năm.',
+    thang: 'Ngân Long Vương khuỵu xuống, ánh bạc khắp rừng tắt dần.' },
+  { k: 'dai_minh', dl1: true, ten: 'Đại Minh', vh: 'thien_thanh_nguu_mang', nam: 100000, he: ['thuy'], vung: 'tinh_dau', suc: { khi_huyet: 1.3 },
+    mo_ta: 'Thiên Thanh Ngưu Mãng mười vạn năm, canh giữ Sinh Mệnh Chi Hồ.',
+    text: 'Mặt hồ giữa rừng cuộn sóng. Một con mãng xà xanh thẳm đầu trâu ngóc lên khỏi nước, sừng như hai ngọn giáo: Đại Minh, Thiên Thanh Ngưu Mãng.',
+    thang: 'Đại Minh chìm xuống đáy hồ, mặt nước dần lặng.' },
+  { k: 'nhi_minh', dl1: true, ten: 'Nhị Minh', vh: 'thai_than_cu_vien', nam: 100000, he: ['tho'], vung: 'tinh_dau', suc: { khi_huyet: 1.3 },
+    mo_ta: 'Thái Thản Cự Viên mười vạn năm, cùng Đại Minh canh giữ Sinh Mệnh Chi Hồ.',
+    text: 'Cây cổ thụ hai người ôm gãy răng rắc. Một con vượn khổng lồ lông đen đấm ngực gầm vang: Nhị Minh, Thái Thản Cự Viên.',
+    thang: 'Nhị Minh quỳ sụp xuống, tiếng gầm tắt trong cổ họng.' },
+  { k: 'nhu_cot_tho', dl1: true, ten: 'Nhu Cốt Thố mười vạn năm', vh: 'nhu_cot_tho', nam: 100000, muc: 'tinh_anh', vung: 'tinh_dau', bo_chay: 0.4, danh: 'Ra tay bắt lấy', lui: 'Để nó đi',
+    mo_ta: 'Thỏ hồn thú mười vạn năm, thân mềm như không xương, nhanh như gió.',
+    text: 'Trong bụi cỏ, một con thỏ trắng như tuyết dựng tai nhìn ngươi. Hồn lực tỏa ra từ thân hình bé nhỏ ấy làm ngươi giật mình: mười vạn năm.',
+    thang: 'Con thỏ trắng nằm im trên cỏ.' },
+  { k: 'lam_ngan_hoang', dl1: true, ten: 'Lam Ngân Hoàng mười vạn năm', vh: 'lam_ngan_hoang', nam: 100000, muc: 'tinh_anh', he: ['moc'], vung: 'tinh_dau',
+    mo_ta: 'Hoàng giả của tộc Lam Ngân Thảo, cỏ dại mà mang huyết mạch hoàng giả, mười vạn năm.',
+    text: 'Cả một thảm Lam Ngân Thảo bỗng ánh lên ánh vàng kim, hướng về một gốc cỏ ở giữa: Lam Ngân Hoàng, mười vạn năm.',
+    thang: 'Ánh vàng trên thảm cỏ lam tắt dần.' },
+  // Biển quanh Hải Thần Đảo
+  { k: 'tham_hai_ma_kinh_vuong', dl1: true, ten: 'Thâm Hải Ma Kình Vương', vh: 'tham_hai_ma_kinh_vuong', nam: 980000, he: ['thuy'], vung: 'bien', suc: { khi_huyet: 1.5 },
+    mo_ta: 'Vua cá voi biển sâu, gần trăm vạn năm, đã qua chín lần thiên kiếp.',
+    text: 'Biển bỗng phồng lên như có núi mọc dưới nước. Một tấm lưng đen khổng lồ trồi lên, dài hơn cả bãi bờ: Thâm Hải Ma Kình Vương.',
+    thang: 'Thâm Hải Ma Kình Vương chìm dần xuống đáy biển, sóng lớn vỗ bờ cả ngày chưa yên.' },
+  { k: 'tieu_bach', dl1: true, ten: 'Tiểu Bạch', vh: 'ma_hon_dai_bach_sa_vuong', nam: 100000, he: ['thuy'], vung: 'bien',
+    mo_ta: 'Ma Hồn Đại Bạch Sa Vương mười vạn năm, vua cá mập vùng biển Hải Thần Đảo.',
+    text: 'Một vây lưng trắng toát rẽ sóng lao về phía bờ. Con cá mập trắng khổng lồ há miệng đầy răng như đao: Tiểu Bạch, Ma Hồn Đại Bạch Sa Vương.',
+    thang: 'Tiểu Bạch nổi ngửa trên mặt biển.' },
+  { k: 'ta_ho', dl1: true, ten: 'Tà Hổ', vh: 'ta_ma_ho_kinh_vuong', nam: 100000, he: ['thuy'], vung: 'bien',
+    mo_ta: 'Tà Ma Hổ Kình Vương mười vạn năm, cá voi sát thủ của biển sâu.',
+    text: 'Sóng dội lên trắng xóa, một con cá voi đen trắng vằn như hổ phóng khỏi mặt nước: Tà Hổ, Tà Ma Hổ Kình Vương.',
+    thang: 'Tà Hổ chìm xuống, mặt biển đỏ một vùng.' },
+];
+/** Khuôn địch có tên → { vh, nam }: niên hạn cố định, hướng theo võ hồn cùng loài. */
+const THU_DL = Object.fromEntries(THU_LON.map((t) => [`enemy.dau_la_${t.k}`, { vh: t.vh, nam: t.nam, bot: t.dl1 ? 0 : NAM_DL2_CACH_DL1 }]));
+/** Niên hạn hồn thú có tên ở năm game `namGame`: số trong bảng là mốc Đấu La 2 (trừ một vạn năm về thời Đấu La 1,
+ * trừ con của Đấu La 1), năm 1000 = Đường Tam 6 tuổi, mỗi năm trong game già thêm một năm. Không có tên: undefined. */
+const namThuDL = (id, namGame) => {
+  const t = THU_DL[id];
+  if (!t?.nam) return undefined;
+  return t.nam - t.bot + Math.max(0, Math.round((namGame ?? NAM_DL1) - NAM_DL1));
+};
+// Sự kiện có vùng hẹp hơn tag của game (móc encounterWeight lọc theo ô): id sự kiện → vùng
+const VUNG_SU_KIEN = Object.fromEntries(THU_LON.filter((t) => t.vung !== 'cuc_bac').map((t) => [`ev.dau_la_${t.k}`, t.vung]));
+const TAG_VUNG = { cuc_bac: { toc_yeu: ['ho'] }, tinh_dau: { toc_yeu: ['lang'] }, bien: { dia_hinh: ['hai_dao'] } };
+const LANH_TINH_DAU = 'yeu:28';
+const DAO_HAI_THAN = 'azgaar:island:28';
+const BAN_KINH_BIEN = 160;
+/** Cảnh giới khuôn địch theo niên hạn (bảng NIEN_HAN): mười vạn → 10, ba mươi vạn trở lên → 11; tiểu cảnh theo vị trí trong khoảng. */
+const cgTheoNam = (nam) => {
+  const cg = nam >= 300000 ? 11 : 10;
+  const [lo, hi] = NIEN_HAN[cg];
+  const p = Math.log(Math.max(lo, Math.min(hi, nam)) / lo) / Math.log(hi / lo);
+  return [cg, Math.max(0, Math.min(3, Math.floor(p * 4)))];
+};
 
 const PHAM = ['Phế võ hồn', 'Phổ thông', 'Ưu tú', 'Cực phẩm', 'Đỉnh cấp'];
 // Linh căn của game ↔ phẩm võ hồn (luân hồi của game quyết định phẩm võ hồn kiếp sau)
@@ -39,12 +168,13 @@ const PHAM_THEO_LC = { vo: 0, tap: 1, song: 2, bien_di: 3, ngu_hanh: 3, thien: 4
 const LC_THEO_PHAM = ['tap', 'tap', 'song', 'bien_di', 'thien'];
 const PHAM_TRONG_SO = [30, 40, 20, 8, 2];
 // Tiên thiên hồn lực theo phẩm võ hồn: [giá trị, trọng số]
+// Phế 0–2, Phổ thông 2–4, Ưu tú 4–6, Cực phẩm 6–8, Đỉnh cấp 8–10 (cấp thần cố định 20, xem TIEN_THIEN_THAN)
 const HON_LUC = [
-  [[0, 70], [1, 20], [2, 10]],
-  [[0, 25], [1, 17], [2, 17], [3, 16], [4, 13], [5, 12]],
-  [[2, 10], [3, 15], [4, 15], [5, 20], [6, 15], [7, 15], [8, 10]],
-  [[5, 10], [6, 15], [7, 15], [8, 25], [9, 25], [10, 10]],
-  [[8, 15], [9, 25], [10, 60]],
+  [[0, 40], [1, 35], [2, 25]],
+  [[2, 30], [3, 40], [4, 30]],
+  [[4, 30], [5, 40], [6, 30]],
+  [[6, 30], [7, 40], [8, 30]],
+  [[8, 20], [9, 35], [10, 45]],
 ];
 const NHOM = { khi: 'khí võ hồn', thu: 'thú võ hồn', thuc: 'thực vật võ hồn · cây cỏ', thuc_an: 'thực vật võ hồn · thức ăn', ban_the: 'bản thể võ hồn' };
 const VO_HON = [
@@ -94,15 +224,40 @@ const VO_HON = [
   { id: 'lam_dien_ba_vuong_long', ten: 'Lam Điện Bá Vương Long', nhom: 'thu', hop: ['cuong_cong', 'khong_che'], pham: 4 },
   { id: 'bich_lan_xa_hoang', ten: 'Bích Lân Xà Hoàng', nhom: 'thu', hop: ['doc', 'khong_che'], pham: 4 },
   { id: 'cot_long', ten: 'Cốt Long', nhom: 'thu', hop: ['cuong_cong', 'khong_che'], pham: 4 },
-  { id: 'luc_duc_thien_su', ten: 'Lục Dực Thiên Sứ', nhom: 'thu', hop: ['cuong_cong', 'phu_tro'], pham: 4 },
+  { id: 'luc_duc_thien_su', tt20: true, ten: 'Lục Dực Thiên Sứ', nhom: 'thu', hop: ['cuong_cong', 'phu_tro'], pham: 4 },
   { id: 'tu_vong_chu_hoang', ten: 'Tử Vong Chu Hoàng', nhom: 'thu', hop: ['doc', 'khong_che'], pham: 4 },
   { id: 'phe_hon_chu_hoang', ten: 'Phệ Hồn Chu Hoàng', nhom: 'thu', hop: ['khong_che', 'doc'], pham: 4 },
   { id: 'bang_phuong_hoang', ten: 'Băng Phượng Hoàng', nhom: 'thu', hop: ['khong_che', 'cuong_cong'], pham: 4 },
+  // Băng Bích Đế Hoàng Hạt là Băng Đế (vua của tộc); Băng Bích Hạt là bọ cạp băng thường của tộc đó, hai loài khác nhau
   { id: 'bang_bich_de_hoang_hat', ten: 'Băng Bích Đế Hoàng Hạt', nhom: 'thu', hop: ['khong_che', 'cuong_cong'], pham: 4 },
+  { id: 'bang_bich_hat', ten: 'Băng Bích Hạt', nhom: 'thu', hop: ['khong_che', 'cuong_cong'], pham: 3 },
+  // Thái Thản Tuyết Ma Vương: vua của tộc Thái Thản Tuyết Ma, một trong ba đại thiên vương Cực Bắc
+  { id: 'thai_than_tuyet_ma_vuong', ten: 'Thái Thản Tuyết Ma Vương', nhom: 'thu', hop: ['cuong_cong', 'phong_ngu', 'tu_cuong'], pham: 4 },
+  { id: 'thai_than_tuyet_ma', ten: 'Thái Thản Tuyết Ma', nhom: 'thu', hop: ['cuong_cong', 'phong_ngu'], pham: 3 },
+  // Thập Đại Hung Thú (bản thể) và hồn thú mười vạn năm của biển
+  { id: 'kim_nhan_hac_long_vuong', tt20: true, ten: 'Kim Nhãn Hắc Long Vương', nhom: 'thu', hop: ['cuong_cong', 'khong_che', 'tu_cuong'], pham: 4 },
+  { id: 'ta_nhan_bao_quan', ten: 'Tà Nhãn Bạo Quân', nhom: 'thu', hop: ['khong_che', 'doc', 'cuong_cong'], pham: 4 },
+  { id: 'phi_thuy_thien_nga', ten: 'Phỉ Thúy Thiên Nga', nhom: 'thu', hop: ['tri_lieu', 'phu_tro'], pham: 4 },
+  { id: 'yeu_nhan_ma_thu', ten: 'Yêu Nhãn Ma Thụ', nhom: 'thuc', hop: ['khong_che', 'doc', 'tri_lieu'], pham: 4 },
+  { id: 'am_kim_khung_trao_hung', ten: 'Ám Kim Khủng Trảo Hùng', nhom: 'thu', hop: ['cuong_cong', 'tu_cuong'], pham: 4 },
+  { id: 'tam_dau_xich_ma_ngao', ten: 'Tam Đầu Xích Ma Ngao', nhom: 'thu', hop: ['cuong_cong', 'man_cong'], pham: 4 },
+  { id: 'dia_nguc_ma_long_vuong', ten: 'Địa Ngục Ma Long Vương', nhom: 'thu', hop: ['cuong_cong', 'doc', 'khong_che'], pham: 4 },
+  { id: 'thien_thanh_nguu_mang', ten: 'Thiên Thanh Ngưu Mãng', nhom: 'thu', hop: ['phong_ngu', 'cuong_cong', 'khong_che'], pham: 4 },
+  { id: 'tham_hai_ma_kinh_vuong', ten: 'Thâm Hải Ma Kình Vương', nhom: 'thu', hop: ['phong_ngu', 'cuong_cong', 'tu_cuong'], pham: 4 },
+  { id: 'ma_hon_dai_bach_sa_vuong', ten: 'Ma Hồn Đại Bạch Sa Vương', nhom: 'thu', hop: ['man_cong', 'cuong_cong'], pham: 4 },
+  { id: 'ta_ma_ho_kinh_vuong', ten: 'Tà Ma Hổ Kình Vương', nhom: 'thu', hop: ['cuong_cong', 'man_cong'], pham: 4 },
   { id: 'quang_minh_nu_than_diep', ten: 'Quang Minh Nữ Thần Điệp', nhom: 'thu', hop: ['phu_tro', 'tri_lieu'], pham: 4 },
-  { id: 'kim_long_vuong', ten: 'Hoàng Kim Long Vương', nhom: 'thu', hop: ['cuong_cong', 'tu_cuong'], pham: 4 },
-  { id: 'ngan_long_vuong', ten: 'Ngân Long Vương', nhom: 'thu', hop: ['khong_che', 'cuong_cong', 'phu_tro'], pham: 4 },
+  { id: 'kim_long_vuong', tt20: true, ten: 'Kim Long Vương', nhom: 'thu', hop: ['cuong_cong', 'tu_cuong'], pham: 4 },
+  { id: 'ngan_long_vuong', tt20: true, ten: 'Ngân Long Vương', nhom: 'thu', hop: ['khong_che', 'cuong_cong', 'phu_tro'], pham: 4 },
   { id: 'hac_am_long_vuong', ten: 'Hắc Ám Long Vương', nhom: 'thu', hop: ['cuong_cong', 'khong_che', 'doc'], pham: 4 },
+  { id: 'quang_minh_thanh_long', tt20: true, ten: 'Quang Minh Thánh Long', nhom: 'thu', hop: ['cuong_cong', 'tri_lieu', 'phu_tro'], pham: 4 },
+  { id: 'hac_am_thanh_long', tt20: true, ten: 'Hắc Ám Thánh Long', nhom: 'thu', hop: ['cuong_cong', 'doc', 'khong_che'], pham: 4 },
+  { id: 'bang_long_vuong', ten: 'Băng Long Vương', nhom: 'thu', hop: ['khong_che', 'cuong_cong', 'phong_ngu'], pham: 4 },
+  { id: 'hoa_long_vuong', ten: 'Hỏa Long Vương', nhom: 'thu', hop: ['cuong_cong', 'tu_cuong'], pham: 4 },
+  // Cực Bắc Chi Địa: Tuyết Đế (bản thể Băng Thiên Tuyết Nữ, băng nguyên lực ngưng thành, không phải thực vật),
+  // Thiên Mộng Băng Tàm (trăm vạn năm, hồn thú tinh thần)
+  { id: 'tuyet_de', ten: 'Tuyết Đế', nhom: 'thu', hop: ['khong_che', 'cuong_cong', 'phu_tro'], pham: 4 },
+  { id: 'thien_mong_bang_tam', ten: 'Thiên Mộng Băng Tàm', nhom: 'thu', hop: ['khong_che', 'phu_tro', 'phong_ngu'], pham: 4 },
   { id: 'thao_thiet', ten: 'Thao Thiết', nhom: 'thu', hop: ['cuong_cong', 'tu_cuong'], pham: 4 },
   { id: 'thai_than_cu_vien', ten: 'Thái Thản Cự Viên', nhom: 'thu', hop: ['cuong_cong', 'phong_ngu'], pham: 4 },
   { id: 'quang_long_chuy', ten: 'Quang Long Chủy', nhom: 'khi', hop: ['man_cong', 'cuong_cong'], pham: 3 },
@@ -126,20 +281,47 @@ const VO_HON = [
   { id: 'thai_son_an', ten: 'Thái Sơn Ấn', nhom: 'khi', hop: ['phong_ngu', 'khong_che', 'cuong_cong'], pham: 4 },
 ];
 const voHonCua = (id) => VO_HON.find((v) => v.id === id);
+/** Tên phẩm để hiện: võ hồn cấp thần (tt20) ghi "Đỉnh cấp · Cấp thần". Nhận võ hồn hoặc mục có id võ hồn. */
+const tenPham = (v) => `${PHAM[v?.pham] ?? '?'}${v?.tt20 || (v?.id && voHonCua(v.id)?.tt20) ? ' · Cấp thần' : ''}`;
 // Truyền thừa võ hồn theo gia thế: con cháu thường kế thừa võ hồn của tộc, có khi biến dị, có khi nhận võ hồn
 // của người cha / mẹ bên ngoài. Gia thế lấy từ xuất thân của game:
 //   Hậu bối tông môn → tông đã vào; Con cháu thế gia → gia tộc / tông ở nơi xuất phát; Hoàng tộc → hoàng tộc nước đó.
 // Ninh / Đường / Ngọc gia chính là ba tông (id địa danh bản đồ gốc, tên đổi ở TEN_BAN_DO).
 const TRUYEN_THUA_NOI = {
   'tong_mon:luong:dai_tong_mon:1': { ho: 'Ninh gia', noi: 'Thất Bảo Lưu Ly Tông', voHon: 'that_bao_luu_ly_thap' },
-  'tong_mon:minh:dai_tong_mon:1': { ho: 'Đường gia', noi: 'Hạo Thiên Tông', voHon: 'hao_thien_chuy' },
-  'tong_mon:minh:tong_mon:1': { ho: 'Ngọc gia', noi: 'Lam Điện Bá Vương Long Tông', voHon: 'lam_dien_ba_vuong_long' },
+  'tong_mon:luong:tong_mon:3': { ho: 'Đường gia', noi: 'Hạo Thiên Tông', voHon: 'hao_thien_chuy' },
+  'tong_mon:luong:tong_mon:4': { ho: 'Ngọc gia', noi: 'Lam Điện Bá Vương Long Tông', voHon: 'lam_dien_ba_vuong_long' },
+  'tong_mon:luong:tong_mon:2': { ho: 'Thiên gia', noi: 'Võ Hồn Điện', voHon: 'luc_duc_thien_su' },
   'tong_mon:luong:gia_toc:3': { ho: 'Độc Cô gia', noi: 'Độc Cô gia', voHon: 'bich_lan_xa' },
 };
 // Hoàng tộc theo nước (id quốc gia gốc): [gia tộc, trọng số]
 const HOANG_TOC = {
   ung: [[{ ho: 'Đới gia', noi: 'hoàng tộc Tinh La', voHon: 'ta_mau_bach_ho' }, 7], [{ ho: 'Chu gia', noi: 'hoàng tộc Tinh La', voHon: 'u_minh_linh_mieu' }, 3]],
-  thinh: [[{ ho: 'Thiên gia', noi: 'hoàng tộc Võ Hồn', voHon: 'luc_duc_thien_su' }, 1]],
+};
+// Thế lực Đấu La chính: tên luôn hiện trên bản đồ ở mọi mức thu phóng (game chỉ hiện tông nhỏ khi phóng to)
+const LUON_HIEN = new Set([
+  'tong_mon:luong:dai_tong_mon:1', 'tong_mon:luong:tong_mon:1', 'tong_mon:luong:tong_mon:2', 'tong_mon:luong:tong_mon:3',
+  'tong_mon:luong:tong_mon:4', 'tong_mon:luong:tong_mon:5', 'azgaar:burg:277', 'azgaar:burg:167', 'azgaar:burg:357',
+  'azgaar:burg:127', 'tong_mon:ung:dai_tong_mon:1', 'tong_mon:ung:tong_mon:2', 'tong_mon:viem:dai_tong_mon:1',
+  'tong_mon:viem:tong_mon:1', 'azgaar:island:28', 'tong_mon:luong:mon_phai:1',
+  // Tứ nguyên tố học viện của Thiên Đấu: Thần Phong, Sí Hỏa, Thiên Thủy, Lôi Đình
+  'tong_mon:luong:mon_phai:13', 'tong_mon:luong:mon_phai:5', 'tong_mon:luong:mon_phai:9', 'tong_mon:luong:mon_phai:2',
+]);
+// Sát Lục Chi Đô: tông ma đạo bí mật của vùng tà khí khu_ta:7 (game ẩn, chưa phát hiện thì không vào được).
+// Mỗi kiếp mod ghi sẵn là đã biết (run.daKhamPha, như khi người chơi tự phát hiện): tới gần thì hiện thành nơi vào được.
+const SAT_LUC = 'tong_mon:luong:mon_phai:1';
+// Nơi game vẽ quá nhỏ (tên đảo cỡ 10, mờ) hoặc không vẽ (Sát Lục Chi Đô là vùng tà khí bí mật, game không tạo nhãn):
+// mod tự đặt kiểu chữ to, đậm; thiếu nhãn thì thêm nhãn.
+const NHAN_NOI_BAT = {
+  'azgaar:island:28': { minZoom: 0, size: 15, color: '#2f4a5e', bold: true, spacing: 2, priority: -1 },
+  'tong_mon:luong:mon_phai:1': { minZoom: 0, size: 14, color: '#5b2a6e', bold: true, italic: true, spacing: 2, priority: -1 },
+  // Thánh Hồn Thôn (quê Đường Tam): game vẽ thôn cỡ 9, mờ, khó thấy
+  'azgaar:burg:127': { minZoom: 0, size: 13, color: '#7a3b12', bold: true, spacing: 1, priority: -1 },
+  // Tứ nguyên tố học viện: mỗi viện một màu theo nguyên tố
+  'tong_mon:luong:mon_phai:13': { minZoom: 0, size: 12, color: '#2e6b4f', bold: true, priority: -1 },
+  'tong_mon:luong:mon_phai:5': { minZoom: 0, size: 12, color: '#9a2a12', bold: true, priority: -1 },
+  'tong_mon:luong:mon_phai:9': { minZoom: 0, size: 12, color: '#1f4f8a', bold: true, priority: -1 },
+  'tong_mon:luong:mon_phai:2': { minZoom: 0, size: 12, color: '#5a3c8c', bold: true, priority: -1 },
 };
 const TL_KE_THUA = 0.8;
 const TL_BIEN_DI = 0.1; // còn lại: võ hồn của cha / mẹ bên ngoài (rút như người thường)
@@ -204,6 +386,64 @@ const TEN_PHAM_DP = { ha: 'Hạ', trung: 'Trung', thuong: 'Thượng', hoan_my: 
 const BAC_PHAM_DP = ['ha', 'trung', 'thuong', 'hoan_my'];
 let DL = null; // hàm dựng ở boot, dùng lại ở ready
 
+/**
+ * Bản đồ Đấu La không cần đổi ngôn ngữ: đổi tên thẳng trong dữ liệu bản đồ đang chạy (world.data dùng chung với lớp vẽ
+ * bản đồ), sửa chữ các nhãn đã vẽ (map.labels.items: nhãn địa danh trỏ tới chính đối tượng địa danh; nhãn nước chỉ có chữ)
+ * rồi vẽ lại. Đã là tên Đấu La (ngôn ngữ "Tiếng Việt · Đấu La") thì không đổi gì. Trả số tên đã đổi.
+ */
+function apBanDoDauLa(tt) {
+  const w = tt.game?.env?.world;
+  if (!w?.diaDanhById) return 0;
+  let doi = 0;
+  for (const [id, ten] of Object.entries(TEN_BAN_DO.dia_danh)) {
+    const d = w.diaDanhById.get(id);
+    if (d && d.ten !== ten) {
+      d.ten = ten;
+      doi++;
+    }
+  }
+  // Tên nước: đối tượng nước của dữ liệu bản đồ; nhớ tên cũ để sửa nhãn chữ lớn trên bản đồ
+  const cuSangMoi = new Map();
+  for (const q of [...(w.data?.quocGia ?? []), ...(w.quocGia ?? [])]) {
+    const moi = q && TEN_BAN_DO.quoc_gia[q.id];
+    if (!moi || q.ten === moi) continue;
+    if (typeof q.ten === 'string') cuSangMoi.set(q.ten, moi);
+    q.ten = moi;
+    doi++;
+  }
+  w.infoCache?.clear?.();
+  const nhan = tt.map?.labels?.items ?? [];
+  // Nhãn nổi bật: nơi game không tạo nhãn thì thêm một nhãn (lớp chữ tự dựng chữ Pixi khi vẽ)
+  if (tt.map?.labels?.items) {
+    for (const [id, style] of Object.entries(NHAN_NOI_BAT)) {
+      const it = nhan.find((x) => x.diaDanh?.id === id);
+      if (it) {
+        if (it.style?.size !== style.size) {
+          it.style = { ...it.style, ...style };
+          if (it.label) {
+            it.label.destroy?.();
+            tt.map.labels.made?.delete?.(it);
+            it.label = undefined; // dựng lại chữ theo kiểu mới
+          }
+        }
+        continue;
+      }
+      const d = w.diaDanhById.get(id) ?? w.khuTa?.find?.((k) => k.id === id);
+      if (d && Number.isFinite(d.x) && Number.isFinite(d.y)) nhan.push({ x: d.x, y: d.y, text: TEN_BAN_DO.dia_danh[id] ?? d.ten, style: { ...style }, angle: 0, diaDanh: d });
+    }
+  }
+  for (const it of nhan) {
+    // Thế lực chính: hiện ở mọi mức thu phóng, ưu tiên như kinh đô (style có thể dùng chung giữa nhãn: chép ra trước khi sửa)
+    if (it.diaDanh && LUON_HIEN.has(it.diaDanh.id) && (it.style?.minZoom ?? 0) > 0) it.style = { ...it.style, minZoom: 0, priority: -1 };
+    const moi = it.diaDanh ? (TEN_BAN_DO.dia_danh[it.diaDanh.id] ?? null) : cuSangMoi.get(it.text) ?? null;
+    if (!moi || it.text === moi) continue;
+    it.text = moi;
+    if (it.label) it.label.text = moi;
+  }
+  tt.map?.requestRender?.();
+  return doi;
+}
+
 // Đồ hồn sư không dùng: công pháp, dụng cụ nghề chế phù / trận pháp. Giữ đan lô (luyện đan), đỉnh (luyện khí),
 // dị hỏa (luyện đan, luyện khí cần), pháp khí (là hồn đạo khí), trữ vật, phương tiện.
 const NGHE_BO = ['che_phu', 'tran_phap'];
@@ -245,8 +485,9 @@ const HUONG_COT = {
 };
 const viTriCot = (id) => VI_TRI_COT.find((v) => v.id === id);
 const KHO_COT_TOI_DA = 20;
-/** Tỉ lệ một hồn thú rơi hồn cốt: dưới nghìn năm không có, càng già càng dễ, thú đầu đàn gấp đôi. */
+/** Tỉ lệ một hồn thú rơi hồn cốt: dưới nghìn năm không có, càng già càng dễ, thú đầu đàn gấp đôi; từ mười vạn năm chắc chắn rơi. */
 const tiLeCot = (nam, muc) => {
+  if (nam >= 100000) return 1;
   const goc = nam < 1000 ? 0 : nam < 10000 ? 0.01 : nam < 100000 ? 0.05 : 0.25;
   return Math.min(0.6, goc * (muc === 'boss' ? 2 : muc === 'tinh_anh' ? 1.5 : 1));
 };
@@ -288,16 +529,63 @@ const bam = (s) => {
 };
 /** Hướng hồn hoàn của một loài hồn thú (id khuôn + thuộc tính). */
 function huongCuaThu(id, he) {
+  const dl = THU_DL[id] && VO_HON.find((v) => v.id === THU_DL[id].vh);
+  if (dl?.hop?.length) return dl.hop[0];
   const ung = [...new Set((he ?? []).flatMap((h) => HE_HUONG[h] ?? []))];
   const ds = ung.length ? ung : DS_HUONG;
   return ds[bam(id) % ds.length];
 }
 /** Hướng phụ của loài (kỹ thứ hai của hồn hoàn / hồn cốt từ mười vạn năm): khác hướng chính, cũng cố định theo loài. */
 function huongThu2(id, he) {
+  const dl = THU_DL[id] && VO_HON.find((v) => v.id === THU_DL[id].vh);
+  if (dl?.hop?.length > 1) return dl.hop[1];
   const chinh = huongCuaThu(id, he);
   const ung = [...new Set((he ?? []).flatMap((h) => HE_HUONG[h] ?? []))].filter((x) => x !== chinh);
   const ds = ung.length ? ung : DS_HUONG.filter((x) => x !== chinh);
   return ds[bam(`${id}|2`) % ds.length];
+}
+// ---- Mọi hồn thú, mọi cây cối đều làm được hồn hoàn, hồn cốt, võ hồn ----
+// Yêu thú (loai yeu_thu) và linh dược (loai linh_duoc) của game được thêm vào VO_HON lúc có nội dung (sinh: ...),
+// trùng tên võ hồn có sẵn thì giữ võ hồn có sẵn. Hướng hồn kỹ của yêu thú giữ đúng như hồn hoàn rơi trong trận
+// (huongCuaThu theo id khuôn). Hồn thú / cây cho quà thần tứ = mọi võ hồn loại thú hoặc cây cỏ.
+const PHAM_THEO_CG = [1, 1, 2, 3, 4, 4]; // cảnh giới yêu thú 0–5 → phẩm võ hồn
+const PHAM_THEO_PC = [0, 1, 1, 2, 2, 3, 4, 4]; // phẩm linh dược 1–8 → phẩm võ hồn
+const TL_RUT_SINH = 0.25; // lúc thức tỉnh: phần trăm rơi vào võ hồn sinh từ yêu thú / linh dược (giỏ lớn, không lấn võ hồn có sẵn)
+const kep = (x, lo, hi) => Math.max(lo, Math.min(hi, Number.isFinite(x) ? x : lo));
+/** Hướng hồn kỹ của cây: thuộc tính gợi hướng, không có thì theo hướng hợp của thực vật; cố định theo id. */
+function huongCay(id, he, thu) {
+  const ung = [...new Set((he ?? []).flatMap((h) => HE_HUONG[h] ?? []))];
+  const ds = ung.length ? ung : HOP_HUONG.thuc;
+  const h1 = ds[bam(id) % ds.length];
+  const con = (ds.length > 1 ? ds : HOP_HUONG.thuc).filter((x) => x !== h1);
+  return thu === 1 ? h1 : con[bam(`${id}|2`) % con.length];
+}
+function themTuNoiDung(content) {
+  if (!content || VO_HON.some((v) => v.sinh)) return;
+  const daCo = new Set(VO_HON.map((v) => v.ten));
+  for (const e of content.enemies?.values?.() ?? []) {
+    // Hồn thú có tên của mod (Đế Thiên, Bích Cơ…) không thành võ hồn riêng: võ hồn là loài bản thể của nó (THU_LON.vh)
+    if (e.loai !== 'yeu_thu' || !e.ten || daCo.has(e.ten) || String(e.id).startsWith('enemy.dau_la_')) continue;
+    daCo.add(e.ten);
+    VO_HON.push({ id: `yt_${String(e.id).replace(/^enemy\./, '')}`, ten: e.ten, nhom: 'thu', hop: [huongCuaThu(e.id, e.he), huongThu2(e.id, e.he)], pham: PHAM_THEO_CG[kep(e.canh_gioi | 0, 0, 5)], sinh: 'yeu_thu' });
+  }
+  for (const it of content.items?.values?.() ?? []) {
+    if (it.loai !== 'linh_duoc' || !it.ten || daCo.has(it.ten)) continue;
+    daCo.add(it.ten);
+    VO_HON.push({ id: `ld_${String(it.id).replace(/^item\./, '')}`, ten: it.ten, nhom: 'thuc', hop: [huongCay(it.id, it.he, 1), huongCay(it.id, it.he, 2)], pham: PHAM_THEO_PC[kep((it.pham_cap ?? 2) - 1, 0, 7)], sinh: 'linh_duoc' });
+  }
+}
+/** Hồn thú / cây cho quà thần tứ: { id, ten, h1, h2 } từ võ hồn loại thú, cây cỏ; id khuôn địch cũ vẫn nhận. */
+function loaiThanTu(content, id) {
+  themTuNoiDung(content);
+  const v = voHonCua(id);
+  if (v && (v.nhom === 'thu' || v.nhom === 'thuc')) {
+    const h1 = v.hop?.[0] ?? huongCuaThu(v.id, []);
+    const h2 = v.hop?.find((x) => x !== h1) ?? huongThu2(v.id, []);
+    return { id: v.id, ten: v.ten, h1, h2, nhom: v.nhom };
+  }
+  const e = content?.enemies?.get(id);
+  return e && e.loai === 'yeu_thu' ? { id: e.id, ten: e.ten, h1: huongCuaThu(e.id, e.he), h2: huongThu2(e.id, e.he) } : undefined;
 }
 // Hồn hoàn từ bản cũ chưa có hướng: suy theo kiểu hồn kỹ cũ của nhóm võ hồn
 const HUONG_CU = {
@@ -410,43 +698,34 @@ const TEN_BAN_DO = {
  "quoc_gia": {
   "luong": "Thiên Đấu Đế Quốc",
   "ung": "Tinh La Đế Quốc",
-  "minh": "Đấu Linh Đế Quốc",
-  "viem": "Nhật Nguyệt Đế Quốc",
-  "thinh": "Võ Hồn Đế Quốc"
+  "viem": "Nhật Nguyệt Đế Quốc"
  },
  "dia_danh": {
   "azgaar:burg:3": "Thiên Đấu Thành",
   "azgaar:burg:5": "Tinh La Thành",
-  "azgaar:burg:2": "Đấu Linh Thành",
   "azgaar:burg:4": "Minh Đô",
-  "azgaar:burg:1": "Võ Hồn Thành",
-  "azgaar:burg:52": "Thánh Hồn Thôn",
-  "azgaar:burg:763": "Nặc Đinh Thành",
-  "azgaar:burg:488": "Tác Thác Thành",
-  "azgaar:burg:914": "Sử Lai Khắc Thành",
   "tong_mon:luong:dai_tong_mon:1": "Thất Bảo Lưu Ly Tông",
   "tong_mon:luong:tong_mon:1": "Thiên Đấu Hoàng Gia Học Viện",
-  "tong_mon:luong:tong_mon:2": "Lam Bá Học Viện",
-  "tong_mon:luong:tong_mon:3": "Thần Phong Học Viện",
-  "tong_mon:luong:tong_mon:4": "Sí Hỏa Học Viện",
-  "tong_mon:luong:tong_mon:5": "Thiên Thủy Học Viện",
-  "tong_mon:luong:mon_phai:1": "Tượng Giáp Tông",
+  "tong_mon:luong:tong_mon:2": "Võ Hồn Điện",
+  "tong_mon:luong:tong_mon:3": "Hạo Thiên Tông",
+  "tong_mon:luong:tong_mon:4": "Lam Điện Bá Vương Long Tông",
+  "tong_mon:luong:tong_mon:5": "Sử Lai Khắc Học Viện",
   "tong_mon:luong:mon_phai:2": "Lôi Đình Học Viện",
   "tong_mon:luong:mon_phai:3": "Bách Đạo Học Viện",
   "tong_mon:luong:mon_phai:4": "Kim Đạo Tông",
-  "tong_mon:luong:mon_phai:5": "Ngân Mộng Học Viện",
+  "tong_mon:luong:mon_phai:5": "Sí Hỏa Học Viện",
   "tong_mon:luong:mon_phai:6": "Bích Trúc Tông",
   "tong_mon:luong:mon_phai:7": "Vạn Tinh Học Viện",
   "tong_mon:luong:mon_phai:8": "Vạn Đạo Tông",
-  "tong_mon:luong:mon_phai:9": "Ngân Thiền Học Viện",
+  "tong_mon:luong:mon_phai:9": "Thiên Thủy Học Viện",
   "tong_mon:luong:mon_phai:10": "Xích Mộng Tông",
   "tong_mon:luong:mon_phai:11": "Lưu Liên Học Viện",
   "tong_mon:luong:mon_phai:12": "Ngân Chung Tông",
-  "tong_mon:luong:mon_phai:13": "Tử Huyễn Học Viện",
+  "tong_mon:luong:mon_phai:13": "Thần Phong Học Viện",
   "tong_mon:luong:mon_phai:14": "Vũ Yên Tông",
-  "tong_mon:luong:mon_phai:15": "Kim Sương Học Viện",
-  "tong_mon:ung:dai_tong_mon:1": "Sử Lai Khắc Học Viện",
-  "tong_mon:ung:tong_mon:1": "Tinh La Hoàng Gia Học Viện",
+  "tong_mon:luong:mon_phai:15": "Tượng Giáp Tông",
+  "tong_mon:ung:dai_tong_mon:1": "Tinh La Hoàng Gia Học Viện",
+  "tong_mon:ung:tong_mon:1": "Bạch Hổ Công Tước Phủ",
   "tong_mon:ung:tong_mon:2": "Đường Môn",
   "tong_mon:ung:tong_mon:3": "Lễ Tinh Tông",
   "tong_mon:ung:mon_phai:1": "U Chung Tông",
@@ -456,22 +735,6 @@ const TEN_BAN_DO = {
   "tong_mon:ung:mon_phai:5": "Linh Vân Tông",
   "tong_mon:ung:mon_phai:6": "Kim Đạo Học Viện",
   "tong_mon:ung:mon_phai:7": "Cửu Mai Tông",
-  "tong_mon:minh:dai_tong_mon:1": "Hạo Thiên Tông",
-  "tong_mon:minh:tong_mon:1": "Lam Điện Bá Vương Long Tông",
-  "tong_mon:minh:tong_mon:2": "Bản Thể Tông",
-  "tong_mon:minh:tong_mon:3": "Kim Tự Tông",
-  "tong_mon:minh:tong_mon:4": "Bạch Mai Tông",
-  "tong_mon:minh:tong_mon:5": "Tiên Đạo Tông",
-  "tong_mon:minh:mon_phai:1": "Ma Hổ Tông",
-  "tong_mon:minh:mon_phai:2": "Quỷ Tinh Học Viện",
-  "tong_mon:minh:mon_phai:3": "Tiên Đan Tông",
-  "tong_mon:minh:mon_phai:4": "Bạch Mai Học Viện",
-  "tong_mon:minh:mon_phai:5": "Cô Lan Tông",
-  "tong_mon:minh:mon_phai:6": "Đoạn Mai Học Viện",
-  "tong_mon:minh:mon_phai:7": "Kim Môn Tông",
-  "tong_mon:minh:mon_phai:8": "Thiên Long Học Viện",
-  "tong_mon:minh:mon_phai:9": "Thái Mai Tông",
-  "tong_mon:minh:mon_phai:10": "Tuyết Đạo Học Viện",
   "tong_mon:viem:tong_mon:1": "Thánh Linh Giáo",
   "tong_mon:viem:dai_tong_mon:1": "Nhật Nguyệt Hoàng Gia Học Viện",
   "tong_mon:viem:tong_mon:2": "Cửu Cốt Tông",
@@ -485,33 +748,27 @@ const TEN_BAN_DO = {
   "tong_mon:viem:mon_phai:5": "Vạn Đạo Học Viện",
   "tong_mon:viem:mon_phai:6": "Tĩnh Phượng Tông",
   "tong_mon:viem:mon_phai:7": "Tịch Phượng Học Viện",
-  "tong_mon:thinh:dai_tong_mon:1": "Võ Hồn Điện",
-  "tong_mon:thinh:tong_mon:1": "Võ Hồn Học Viện",
-  "tong_mon:thinh:tong_mon:2": "Tàn Ẩn Tông",
-  "tong_mon:thinh:tong_mon:3": "Thiên Hà Tông",
-  "tong_mon:thinh:mon_phai:1": "Vạn Băng Học Viện",
-  "tong_mon:thinh:mon_phai:3": "Bạch Nguyệt Học Viện",
-  "tong_mon:thinh:mon_phai:4": "Thanh Nguyệt Tông",
-  "tong_mon:thinh:mon_phai:5": "Liệt Ẩn Học Viện",
-  "tong_mon:thinh:mon_phai:6": "Hàn Chung Tông",
-  "tong_mon:thinh:mon_phai:7": "Thần Hà Học Viện",
-  "tong_mon:minh:gia_toc:1": "Phá Chi Nhất Tộc",
-  "tong_mon:minh:gia_toc:2": "Lực Chi Nhất Tộc",
-  "tong_mon:minh:gia_toc:3": "Mẫn Chi Nhất Tộc",
-  "tong_mon:minh:gia_toc:4": "Ngự Chi Nhất Tộc",
-  "yeu:36": "Tinh Đấu Đại Sâm Lâm",
-  "yeu:28": "Lạc Nhật Sâm Lâm",
   "yeu:1": "Cực Bắc Chi Địa",
-  "khu_ta:4": "Sát Lục Chi Đô",
-  "azgaar:island:60": "Hải Thần Đảo"
+  "azgaar:burg:277": "Võ Hồn Thành",
+  "azgaar:burg:167": "Tác Thác Thành",
+  "azgaar:burg:357": "Nặc Đinh Thành",
+  "azgaar:burg:127": "Thánh Hồn Thôn",
+  "tong_mon:luong:gia_toc:2": "Phá Chi Nhất Tộc",
+  "tong_mon:luong:gia_toc:1": "Lực Chi Nhất Tộc",
+  "tong_mon:luong:gia_toc:4": "Mẫn Chi Nhất Tộc",
+  "tong_mon:luong:gia_toc:5": "Ngự Chi Nhất Tộc",
+  "tong_mon:luong:gia_toc:3": "Độc Cô gia",
+  "khu_ta:7": "Sát Lục Chi Đô",
+  "tong_mon:luong:mon_phai:1": "Sát Lục Chi Đô",
+  "yeu:4": "Lạc Nhật Sâm Lâm",
+  "yeu:28": "Tinh Đấu Đại Sâm Lâm",
+  "azgaar:island:28": "Hải Thần Đảo"
  },
  "ten_han": {
   "quoc_gia": {
    "luong": "天斗帝国",
    "ung": "星罗帝国",
-   "minh": "斗灵帝国",
-   "viem": "日月帝国",
-   "thinh": "武魂帝国"
+   "viem": "日月帝国"
   }
  }
 };
@@ -557,6 +814,70 @@ const TEN_BAN_DO = {
     } catch (e) {
       mod.log('không khai được vật phẩm quà thần tứ', e?.message ?? e);
     }
+
+    // ---------- Hồn thú lớn của truyện (bảng THU_LON): khuôn địch + sự kiện gặp ở đúng vùng ----------
+    // tag riêng: sự kiện yêu thú chung của game không rút các con này vào biến {yeu_thu}.
+    // Vùng hẹp hơn tag (Tinh Đấu cùng tộc sói với Lạc Nhật Sâm Lâm; biển chỉ quanh Hải Thần Đảo): móc encounterWeight lọc.
+    try {
+      const enemies = [];
+      const encounters = [];
+      for (const t of THU_LON) {
+        const [cg, tieu] = t.cg != null ? [t.cg, 0] : cgTheoNam(t.nam ?? 100000);
+        const lon = !t.lap && (t.muc ?? 'boss') === 'boss';
+        enemies.push({
+          id: `enemy.dau_la_${t.k}`, ten: t.ten, loai: 'yeu_thu', tag: ['dau_la_thu_lon'], canh_gioi: cg, tieu_canh_gioi: tieu,
+          ...(t.vung === 'cuc_bac' ? { toc: 'ho' } : t.vung === 'tinh_dau' ? { toc: 'lang' } : {}),
+          ...(t.gioi ? { gioi: t.gioi } : {}), ...(t.he ? { he: t.he } : {}),
+          ...(t.lap ? {} : { muc: t.muc ?? 'boss' }), ...(t.suc ? { he_so_suc: t.suc } : {}), ...(t.bo_chay ? { bo_chay: t.bo_chay } : {}),
+          mo_ta: t.mo_ta,
+        });
+        const danh = t.danh ?? (lon ? 'Liều chết khiêu chiến' : 'Nghênh chiến');
+        const lui = t.lui ?? (lon ? 'Lặng lẽ lui đi' : 'Tránh đi');
+        encounters.push({
+          id: `ev.dau_la_${t.k}`, kind: 'chien_dau', ten: t.ten,
+          tags: { noi: ['hoang_da'], ...TAG_VUNG[t.vung], canh_gioi: [t.cgMin ?? 0, 12] },
+          weight: t.lap ?? 1, limits: t.lap ? { hoi_chieu_nam: 1 } : { moi_run: 1 },
+          text: t.text,
+          choices: [
+            { text: danh, effects: [{ combat: `enemy.dau_la_${t.k}` }, ...(t.thang ? [{ log: t.thang, if: 'won' }] : [])] },
+            { text: lui, effects: [{ time: 0.01 }, { log: lon ? `Ngươi lùi từng bước. ${t.ten} không đuổi theo.` : `Ngươi tránh xa, ${t.ten} không đuổi theo.` }] },
+          ],
+        });
+      }
+      mod.addContent({ 'enemies/dau_la_thu_lon.yaml': enemies, 'encounters/dau_la_thu_lon.yaml': encounters });
+    } catch (e) {
+      mod.log('không khai được hồn thú lớn', e?.message ?? e);
+    }
+    // Lọc vùng: Tinh Đấu = ô tộc sói gần lãnh địa yeu:28 hơn các lãnh địa sói khác; biển = ô trong bán kính quanh Hải Thần Đảo
+    const vungO = new Map();
+    const oThuocVung = (slot, vung) => {
+      const w = tt.game?.env?.world;
+      if (!w) return true;
+      const khoa = `${vung}|${slot}`;
+      if (vungO.has(khoa)) return vungO.get(khoa);
+      let dung = true;
+      try {
+        const s = w.slots.find((x) => x.id === slot);
+        if (s && vung === 'tinh_dau') {
+          const toc = w.info(slot)?.tocYeu;
+          const lanh = [...w.diaDanhById.values()].filter((d) => d.loai === 'lanh_dia_yeu' && d.toc === toc);
+          const gan = lanh.sort((a, b) => Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(b.x - s.x, b.y - s.y))[0];
+          dung = gan?.id === LANH_TINH_DAU;
+        } else if (s && vung === 'bien') {
+          const dao = w.diaDanhById.get(DAO_HAI_THAN);
+          dung = !!dao && Number.isFinite(dao.x) && Math.hypot(dao.x - s.x, dao.y - s.y) <= BAN_KINH_BIEN;
+        }
+      } catch {
+        dung = true;
+      }
+      vungO.set(khoa, dung);
+      return dung;
+    };
+    mod.modify('encounterWeight', ({ id, slot, value }) => {
+      const vung = VUNG_SU_KIEN[id];
+      if (!vung || !value) return value;
+      return oThuocVung(slot, vung) ? value : 0;
+    });
 
     // ---------- Bến Vong Xuyên (luân hồi) theo Đấu La ----------
     // Sửa các mục mo_khoa.* của content/meta/luan_hoi.yaml: linh căn → phẩm võ hồn; khóa mục không dùng (ngũ hành,
@@ -607,6 +928,9 @@ const TEN_BAN_DO = {
         const x = goc(id);
         if (x?.goi_y && doiCanh(x.goi_y) !== x.goi_y) p[id] = { ...(p[id] ?? {}), goi_y: doiCanh(x.goi_y) };
       }
+      // Linh căn chỉ là phẩm võ hồn ẩn (PHAM_THEO_LC): tên hiện ra (ô Phẩm võ hồn ở Bến, bảng nhân vật) theo phẩm võ hồn
+      const TEN_LC = { vo: 'Phế võ hồn', tap: 'Phổ thông', song: 'Ưu tú', bien_di: 'Cực phẩm', ngu_hanh: 'Cực phẩm (tu chậm)', thien: 'Đỉnh cấp' };
+      for (const [k, ten] of Object.entries(TEN_LC)) if (goc(`linh_can.${k}`)) p[`linh_can.${k}`] = { ...(p[`linh_can.${k}`] ?? {}), ten };
       mod.patchContent(p);
     } catch (e) {
       mod.log('không sửa được Bến Vong Xuyên', e?.message ?? e);
@@ -627,6 +951,14 @@ const TEN_BAN_DO = {
           throw loi(`Mod Đấu La lỗi ở "${ten}": ${e?.message ?? e}. Hành động đã hoàn tác; gửi dòng này cho người làm mod.`);
         }
       });
+    // Móc có thể bị gọi trước pha ready (game dựng màn hình): khi đó chưa có state, coi như không có kiếp
+    const runNay = () => {
+      try {
+        return tt.state().run;
+      } catch {
+        return undefined;
+      }
+    };
     const moc = (ten, fn) =>
       mod.modify(ten, (input) => {
         try {
@@ -650,9 +982,23 @@ const TEN_BAN_DO = {
       thoNguyen: g.thoNguyen, tocDoDiLai: g.tocDoDiLai, tamDiLai: g.tamDiLai, tiLeDotPha: g.tiLeDotPha,
       namXungKich: g.namXungKich, tuViMoiTieu: g.tuViMoiTieu, mocBeQuan: [...g.mocBeQuan],
     });
+    // Nhịp Đấu La (tùy chọn nhip, mặc định bật): tu luyện, bế quan, xung kích, đi đường theo tuyến truyện, Đường Tam
+    // từ 6 tuổi (năm 1000) tới thần khoảng 19 năm. Tu vi mỗi cảnh giới = NAM_TU[cg] năm bế quan ở tốc độ tu luyện 1
+    // (tuViCan = tuViMoiTieu × (1; 1,35; 1,7; 2,05), cộng 4 tiểu cảnh = × 6,1). Quãng đường ngắn đi HE_TOC_DI lần.
+    const nhipDL = mod.options.nhip !== false;
+    const nhipCG = (i) =>
+      nhipDL
+        ? {
+            tuViMoiTieu: Math.max(1, Math.round((NAM_TU[i] * TU_VI_NAM_DL) / 6.1)),
+            mocBeQuan: [...MOC_BQ_DL],
+            namXungKich: XUNG_KICH_DL[i],
+          }
+        : {};
+    // Đi đường: rút quãng đường (móc travelDistance), không đổi tốc độ cảnh giới (phương tiện phải nhanh hơn tốc độ cảnh giới)
+    if (nhipDL) moc('travelDistance', ({ value }) => (Number.isFinite(value) && value > 0 ? value / HE_TOC_DI : value));
     for (let i = 0; i <= 5; i++) {
       const g = R().canhGioi(i);
-      mod.addRealm({ id: g.id, ten: TEN_BAC[i], ...truong(g) });
+      mod.addRealm({ id: g.id, ten: TEN_BAC[i], ...truong(g), ...nhipCG(i, g) });
     }
     {
       const g4 = R().canhGioi(4);
@@ -672,6 +1018,7 @@ const TEN_BAN_DO = {
           namXungKich: base.namXungKich * 1.5 ** n,
           tuViMoiTieu: Math.round(base.tuViMoiTieu * he('tuViMoiTieu', 1.6) ** n),
           mocBeQuan: base.mocBeQuan.map((m) => Math.round(m * 1.5 ** n)),
+          ...nhipCG(bac, g5),
         });
       }
     }
@@ -687,6 +1034,23 @@ const TEN_BAN_DO = {
       mod.setBalance(can);
     } catch (e) {
       mod.log('không đặt được bảng chỉ số bậc cao', e);
+    }
+    if (nhipDL) {
+      // Tu vi một năm bế quan ×20 (bảng cảnh giới đã tính theo số này); NPC tu chậm hơn người chơi chừng 4,5 lần
+      // (NPC thiên kiêu ngang người chơi thiên phú cao); thưởng tu vi sự kiện bớt lại vì một cảnh giới chỉ còn vài năm.
+      // Lịch luyện đi đường tính theo quãng đường đã rút (travelDistance): nhân lại HE_TOC_DI cho bằng gốc
+      const nhipCan = { 'cultivation.TU_VI_MOI_NAM': TU_VI_NAM_DL, 'cultivation.HE_SO_TU_VI_SU_KIEN': 0.5, 'cultivation.LICH_LUYEN_DI_DUONG': HE_TOC_DI };
+      const npcGoc = tt.core['balance/cultivation']?.NPC_SPEED ?? {};
+      for (const [k, v] of Object.entries(npcGoc)) nhipCan[`cultivation.NPC_SPEED.${k}`] = Math.round(v * NPC_HE_SO_DL * 1000) / 1000;
+      // Nhân vật Đấu La: nhiều hơn trần 30 NPC của một mod
+      nhipCan['social.MOD_NPC_MAX'] = 80;
+      for (const [k, v] of Object.entries(nhipCan)) {
+        try {
+          mod.setBalance({ [k]: v });
+        } catch (e) {
+          mod.log(`không đặt được ${k}`, e?.message ?? e);
+        }
+      }
     }
 
     // ---------- Cấp hồn lực ----------
@@ -731,7 +1095,8 @@ const TEN_BAN_DO = {
       const cau = dongTomTat;
       return value.map((d) => {
         const m = d.match(/Thọ nguyên .*$/);
-        return m ? `${cau} ${m[0]}` : cau;
+        // số lẻ (khí huyết nhân hệ số hồn cốt) làm tròn cho dễ đọc
+        return m ? `${cau} ${m[0].replace(/\d+\.\d+/g, (x) => String(Math.round(Number(x))))}` : cau;
       });
     });
     const phaCuong = (ctx, cau) => {
@@ -912,6 +1277,21 @@ const TEN_BAN_DO = {
     hanhDong('thuc_tinh', (ctx, args, h) => {
       if (h.data()?.voHon) return 'khong_tick';
       const nv = ctx.run.nhanVat;
+      // Nơi sinh chọn ở Bến (Kiếp tới), cần đã khắc "Thiên mệnh: Chọn nước": dời chỗ xuất phát trước khi tính gia thế
+      if (!args?.giua && typeof args?.noiSinh === 'string' && ctx.meta?.moKhoa?.['mo_khoa.chon_nuoc'] > 0) {
+        const s = ctx.world.slots.find((x) => x.dia_danh === args.noiSinh && !x.an);
+        if (s && ctx.run.viTri !== s.id) {
+          ctx.run.xuatPhat = s.id;
+          ctx.run.viTri = s.id;
+          if (!ctx.run.daKhamPha.includes(s.id)) ctx.run.daKhamPha.push(s.id);
+          try {
+            tt.core['world/suong'].moSuongQuanh(ctx);
+          } catch {
+            tt.core['world/suong'].moSuong(ctx.run, s.x, s.y, 75, 'item');
+          }
+          log(ctx, `Thiên mệnh định nơi sinh: ${ctx.world.info(s.id)?.ten ?? s.id}.`);
+        }
+      }
       // Phẩm võ hồn theo linh căn game vừa rút cho kiếp: đã tính nấc "Linh căn" khắc vào chân linh và linh căn
       // chọn bằng điểm luân hồi ở Kiếp tới. Linh căn lạ (mod khác thêm) thì rút theo bảng phẩm.
       let pham = PHAM_THEO_LC[nv.linhCan?.pham];
@@ -926,7 +1306,12 @@ const TEN_BAN_DO = {
         .map(lamSachThem)
         .filter((v) => v && !VO_HON.some((x) => x.ten === v.ten))
         .map((v) => ({ ...v, hop: v.hop.filter((x) => HUONG[x]) }));
-      const dsPham = [...VO_HON, ...them].filter((v) => v.pham === pham);
+      themTuNoiDung(ctx.content);
+      // Giỏ rút: võ hồn có sẵn / tự thêm là chính; võ hồn sinh từ yêu thú, linh dược chiếm TL_RUT_SINH (giỏ đó rất lớn)
+      const gioPham = [...VO_HON, ...them].filter((v) => v.pham === pham);
+      const gioSinh = gioPham.filter((v) => v.sinh);
+      const gioGoc = gioPham.filter((v) => !v.sinh);
+      const dsPham = gioSinh.length && gioGoc.length ? (h.random() < TL_RUT_SINH ? gioSinh : gioGoc) : gioPham;
       // Gia thế (chỉ khi bắt đầu kiếp): kế thừa / biến dị / võ hồn bên ngoài
       let giaThe = null;
       let vhTruyen = null;
@@ -941,7 +1326,7 @@ const TEN_BAN_DO = {
           giaThe = { ho: g.ho, noi: g.noi, nguon: g.nguon, cach };
         }
       }
-      // Đặt trước bằng điểm luân hồi (khung Đấu La → Võ hồn kiếp sau): đủ điểm thì trừ và dùng, thiếu thì bỏ qua
+      // Đặt trước bằng điểm luân hồi (Bến Vong Xuyên → Kiếp tới → Võ hồn kiếp sau): đủ điểm thì trừ và dùng, thiếu thì bỏ qua
       const tim = (id) => voHonCua(id) ?? them.find((v) => v.id === id);
       let dat1 = null;
       let dat2 = null;
@@ -971,14 +1356,23 @@ const TEN_BAN_DO = {
       if (vh2) hl = Math.max(hl, HON_LUC_SONG_SINH);
       // Mua "Hồn lực tiên thiên" ở Bến Vong Xuyên (cờ do khoi_dau đặt lúc tạo kiếp): +1, tối đa 10
       if (!args?.giua && ctx.run.flags?.dau_la_hon_luc_them) hl = Math.min(10, hl + 1);
+      // Võ hồn cấp thần (Lục Dực Thiên Sứ…): tiên thiên hồn lực hai mươi cấp
+      if (!Number.isInteger(args?.honLuc) && (vh.tt20 || vh2?.tt20)) hl = TIEN_THIEN_THAN;
       const d = { voHon: vh.id, honLuc: hl, vong: [], cho: [], namTran: {} };
-      if (vh.tuThem) d.voHonDef = { ...vh };
+      // Tốc độ tu luyện theo tiên thiên hồn lực và song sinh: cộng vào Tuệ túc của game (nhân sau phần nén tốc độ)
+      if (nhipDL) {
+        d.tueThem = tueTucDL(hl, !!vh2);
+        nv.tucTue = (nv.tucTue ?? 0) + d.tueThem;
+      }
+      // Võ hồn tự thêm / sinh từ nội dung game: ghi cả định nghĩa vào save để luôn tra được
+      if (vh.tuThem || vh.sinh) d.voHonDef = { ...vh };
       if (vh2) {
         d.voHon2 = vh2.id;
         d.vong2 = [];
-        if (vh2.tuThem) d.voHonDef2 = { ...vh2 };
+        if (vh2.tuThem || vh2.sinh) d.voHonDef2 = { ...vh2 };
       }
       if (dat1) d.datTruoc = true;
+      else if (ghiDat) d.datLoi = ghiDat; // định sẵn không thành: báo trong hộp thức tỉnh
       if (dat1) giaThe = null; // định sẵn thì không theo gia thế
       if (giaThe) d.giaThe = giaThe;
       if (args?.giua) {
@@ -989,7 +1383,7 @@ const TEN_BAN_DO = {
         const ban = banKhoiDau(ctx);
         d.daBanKhoiDau = true;
         h.setData(d);
-        log(ctx, `Võ hồn của ngươi: ${vh.ten} (${NHOM[vh.nhom]}, ${PHAM[vh.pham]}), tiên thiên hồn lực ${hl}.${ban.mon ? ` Bán ${ban.mon} món pháp khí, công pháp, dụng cụ được ${so(ban.tien)} linh thạch.` : ''}`);
+        log(ctx, `Võ hồn của ngươi: ${vh.ten} (${NHOM[vh.nhom]}, ${tenPham(vh)}), tiên thiên hồn lực ${hl}.${ban.mon ? ` Bán ${ban.mon} món pháp khí, công pháp, dụng cụ được ${so(ban.tien)} linh thạch.` : ''}`);
         return 'khong_tick';
       }
       nv.tuoi = 6;
@@ -1001,9 +1395,16 @@ const TEN_BAN_DO = {
       h.setData(d);
       if (ghiDat) log(ctx, ghiDat);
       if (giaThe) log(ctx, `Sinh trong ${giaThe.ho} (${giaThe.noi}): ${CACH_TRUYEN[giaThe.cach]}.`);
-      log(ctx, `Sáu tuổi, lễ thức tỉnh: võ hồn ${vh.ten} (${NHOM[vh.nhom]}, ${PHAM[vh.pham]})${vh2 ? ` và ${vh2.ten} (${NHOM[vh2.nhom]}, ${PHAM[vh2.pham]}) — song sinh võ hồn` : ''}, tiên thiên hồn lực ${hl}.`);
-      if (hl >= 1) lenHonSi(ctx, hl);
+      log(ctx, `Sáu tuổi, lễ thức tỉnh: võ hồn ${vh.ten} (${NHOM[vh.nhom]}, ${tenPham(vh)})${vh2 ? ` và ${vh2.ten} (${NHOM[vh2.nhom]}, ${tenPham(vh2)}) — song sinh võ hồn` : ''}, tiên thiên hồn lực ${hl}.`);
+      if (hl >= 1) lenHonSi(ctx, Math.min(10, hl));
       else log(ctx, 'Hồn lực bằng không. Không thành được hồn sư, trừ khi gặp cơ duyên cải mệnh.');
+      // Tiên thiên hai mươi cấp: phá thẳng lên Hồn Sư cấp 20, chưa có vòng nào (hấp thu bù vòng 1 rồi vòng 2)
+      if (hl > 10 && nv.canhGioi === 1) {
+        datCap(nv, 10);
+        const kq = phaCuong(ctx, `Tiên thiên hồn lực hai mươi cấp: không cần hồn hoàn, hồn lực tự phá bình cảnh, bước vào Hồn Sư cấp ${Math.min(20, hl)}.`);
+        if (kq === 'thanh_cong') datCap(nv, Math.min(10, hl - 10));
+      }
+      if (d.tueThem) log(ctx, `Tốc độ tu luyện ${d.tueThem >= 0 ? '+' : '−'}${Math.round(Math.abs(d.tueThem) * 100)}% (tiên thiên hồn lực ${hl}${vh2 ? ', song sinh võ hồn' : ''}).`);
       return 'khong_tick';
     });
 
@@ -1028,7 +1429,7 @@ const TEN_BAN_DO = {
       if (args?.dau || !d.namTran) d.namTran = {};
       for (const u of tran.dich ?? []) {
         if (u.loai !== 'yeu_thu' || d.namTran[u.ma]) continue;
-        const nam = nienHan(u.canhGioi, u.tieuCanhGioi, u.muc, h.random());
+        const nam = namThuDL(u.id, ctx.run.nam) ?? nienHan(u.canhGioi, u.tieuCanhGioi, u.muc, h.random());
         const huong = huongCuaThu(u.id, u.he);
         d.namTran[u.ma] = { nam, ten: goc(u.ten), muc: u.muc, huong, huong2: huongThu2(u.id, u.he) };
         u.ten = `${goc(u.ten)} · ${so(nam)} năm · ${HUONG[huong].ten}`;
@@ -1041,6 +1442,7 @@ const TEN_BAN_DO = {
     /** Có chỗ hấp thu hồn hoàn không: bình cảnh mà dãy dẫn đầu chưa có vòng của bậc này, hoặc dãy song sinh đang thiếu vòng. */
     const coTheHut = (d, nv) =>
       (binhCanh(nv) && nv.canhGioi <= 9 && soVong(d) < nv.canhGioi) ||
+      (d.vong?.length ?? 0) < nv.canhGioi - 1 ||
       (!!d.voHon2 && Math.min(d.vong?.length ?? 0, d.vong2?.length ?? 0) < soVong(d));
     const tanHet = (ctx, d) => {
       if (d.cho?.length) log(ctx, `Không ai hấp thu, ${d.cho.length > 1 ? `${d.cho.length} hồn hoàn` : 'hồn hoàn'} ${d.cho.map((v) => `${so(v.nam)} năm`).join(', ')} tan vào trời đất.`);
@@ -1059,7 +1461,7 @@ const TEN_BAN_DO = {
           // Tốc chiến: không có trận để gắn niên hạn, tính theo khuôn địch
           for (const id of args.enemies ?? []) {
             const def = ctx.content.enemies.get(id);
-            if (def?.loai === 'yeu_thu') ds.push({ nam: nienHan(def.canh_gioi ?? 0, 1, 'thuong', h.random()), ten: def.ten, muc: 'thuong', huong: huongCuaThu(def.id, def.he), huong2: huongThu2(def.id, def.he) });
+            if (def?.loai === 'yeu_thu') ds.push({ nam: namThuDL(def.id, ctx.run.nam) ?? nienHan(def.canh_gioi ?? 0, 1, 'thuong', h.random()), ten: def.ten, muc: 'thuong', huong: huongCuaThu(def.id, def.he), huong2: huongThu2(def.id, def.he) });
           }
         }
         if (ds.length) {
@@ -1284,7 +1686,7 @@ const TEN_BAN_DO = {
     });
     // Hồn kỹ tăng lực (võ hồn thức ăn): đòn của người chơi và đồng minh phe ta mạnh thêm tới hết hiệp đã ghi
     moc('damage', ({ attacker, value }) => {
-      const tran = tt.state().run?.tran;
+      const tran = runNay()?.tran;
       if (!tran?.dlTang || !attacker) return value;
       const ai = attacker.ma === 'ta' ? 'ta' : (tran.dongMinh ?? []).some((u) => u.ma === attacker.ma) ? 'doi' : null;
       const x = ai ? tangCua(tran, ai) : 0;
@@ -1295,13 +1697,13 @@ const TEN_BAN_DO = {
     // Hồn sư chiến đấu bằng võ hồn + hồn kỹ, không có kinh mạch: bỏ mọi chiêu và bị động từ lưới kinh mạch
     // (công pháp, pháp khí đặt lên lưới không còn tác dụng). Chỉ áp cho người chơi của kiếp Đấu La.
     moc('meridians', ({ owner, value }) => {
-      if (owner !== 'player' || !tt.state().run?.modData?.[MOD_ID]?.voHon) return value;
+      if (owner !== 'player' || !runNay()?.modData?.[MOD_ID]?.voHon) return value;
       const biDong = Object.fromEntries(Object.entries(value.biDong ?? {}).map(([k, x]) => [k, typeof x === 'number' ? 0 : x]));
       return { ...value, biDong, chieu: [] };
     });
 
     moc('playerSheet', ({ value }) => {
-      const run = tt.state().run;
+      const run = runNay();
       const d = run?.modData?.[MOD_ID];
       if (!d?.voHon) return value;
       const v = { ...value };
@@ -1328,6 +1730,13 @@ const TEN_BAN_DO = {
       nhan('speed', (p('chan_trai') + p('chan_phai') + p('ngoai_phu')) / 2);
       nhan('spellPower', p('ngoai_phu'));
       return v;
+    });
+
+    // Sát Lục Chi Đô đã biết từ đầu kiếp (xem SAT_LUC)
+    hanhDong('biet_sat_luc', (ctx) => {
+      const s = ctx.world.slots.find((x) => x.dia_danh === SAT_LUC);
+      if (s && !ctx.run.daKhamPha.includes(s.id)) ctx.run.daKhamPha.push(s.id);
+      return 'khong_tick';
     });
 
     hanhDong('tan_hoan', (ctx, args, h) => {
@@ -1405,10 +1814,10 @@ const TEN_BAN_DO = {
       const loai = args?.loai === 'cot' ? 'cot' : 'hoan';
       const cho = d.quaCho?.[loai];
       if (!cho) throw loi('Không còn quà thần tứ này.');
-      const thu = ctx.content.enemies.get(args?.thu);
-      if (!thu || thu.loai !== 'yeu_thu') throw loi('Chưa chọn loại hồn thú.');
-      const huong = huongCuaThu(thu.id, thu.he);
-      const huong2 = huongThu2(thu.id, thu.he);
+      const thu = loaiThanTu(ctx.content, args?.thu);
+      if (!thu) throw loi('Chưa chọn loại hồn thú.');
+      const huong = thu.h1;
+      const huong2 = thu.h2;
       const tu = `Thần tứ · ${thu.ten}`;
       if (loai === 'hoan') {
         d.vong ??= [];
@@ -1455,7 +1864,9 @@ const TEN_BAN_DO = {
       const N = soVong(d);
       const k = day.length + 1; // vòng thứ k của dãy này
       if (k > 9) throw loi('Võ hồn này đã đủ chín vòng.');
-      const lenBac = day.length >= N;
+      // Thiếu vòng so với bậc đang đứng (tiên thiên hai mươi cấp): vòng bù, không lên bậc
+      const thieuVong = cot === 1 && day.length < cg - 1;
+      const lenBac = day.length >= N && !thieuVong;
       if (lenBac) {
         if (cg > 9) throw loi('Đã đủ chín vòng hồn hoàn.');
         if (N >= cg) throw loi(`Vòng thứ ${cg} đã có sẵn trên thân.`);
@@ -1478,7 +1889,7 @@ const TEN_BAN_DO = {
           if (kq !== 'thanh_cong') return 'khong_tick';
           nangPham(ctx, cg + 1, t.pham, ctx.rngFor(`${MOD_ID}:pham:${cg + 1}`));
         }
-        log(ctx, `Vòng hồn hoàn thứ ${k}${tenVH} (${mau}, ${so(v.nam)} năm) hiện quanh thân. Độ hợp: ${TEN_PHAM_DP[t.pham]}.${lenBac ? '' : ' Vòng bù cho võ hồn song sinh, không lên bậc.'}`);
+        log(ctx, `Vòng hồn hoàn thứ ${k}${tenVH} (${mau}, ${so(v.nam)} năm) hiện quanh thân. Độ hợp: ${TEN_PHAM_DP[t.pham]}.${lenBac ? '' : thieuVong ? ' Vòng bù cho đủ bậc đang đứng, không lên bậc.' : ' Vòng bù cho võ hồn song sinh, không lên bậc.'}`);
         const ky = kyCua(vhX, day, k - 1);
         log(ctx, `Lĩnh ngộ đệ ${k} hồn kỹ${tenVH}: ${ky.ten} (${HUONG[ky.huong].ten}${ky.hop ? ', hợp võ hồn' : ''}). ${moTaKy(ky)}`);
         return 'khong_tick';
@@ -1504,6 +1915,8 @@ const TEN_BAN_DO = {
       if (cg === 0) return d.honLuc > 0 ? 'Chưa thức tỉnh xong.' : 'Tiên thiên hồn lực 0: không tu được hồn lực, chỉ cơ duyên mới cải mệnh.';
       if (cg <= 9) {
         const cap = capCua(nv);
+        const coVong = d.vong?.length ?? 0;
+        if (coVong < cg - 1) return `Cấp ${cap}: tiên thiên hồn lực vượt bậc, còn thiếu hồn hoàn thứ ${coVong + 1}; hấp thu bù cho đủ ${cg - 1} vòng trước.`;
         if (soVong(d) >= cg) return `Cấp ${cap}: vòng thứ ${cg} đã có sẵn, tu tới cấp ${cg * 10} là tự lên bậc.`;
         return cap < cg * 10
           ? `Cấp ${cap}: tu tới cấp ${cg * 10} rồi hấp thu hồn hoàn thứ ${cg} để lên bậc.`
@@ -1513,20 +1926,20 @@ const TEN_BAN_DO = {
       return 'Thần vị đã định, không đổi được bậc Thần.';
     };
     moc('placeActivities', ({ value }) => {
-      const ly = lyDoChan(tt.state().run);
+      const ly = lyDoChan(runNay());
       return ly ? value.map((a) => (a.id === 'ev.dot_pha' ? { ...a, lockedReason: ly } : a)) : value;
     });
 
     // ---------- Bảng nhân vật ----------
     moc('characterStats', ({ value }) => {
-      const run = tt.state().run;
+      const run = runNay();
       const d = run?.modData?.[MOD_ID];
       if (!run || !d?.voHon) return value;
       const vh = vhCua(d);
       const vong = d.vong ?? [];
       return [
         ...value,
-        { key: 'dl_vo_hon', label: 'Võ hồn', value: `${vh ? `${vh.ten} · ${PHAM[vh.pham]}` : d.voHon}${vhCua2(d) ? ` + ${vhCua2(d).ten} (song sinh)` : ''}` },
+        { key: 'dl_vo_hon', label: 'Võ hồn', value: `${vh ? `${vh.ten} · ${tenPham(vh)}` : d.voHon}${vhCua2(d) ? ` + ${vhCua2(d).ten} (song sinh)` : ''}` },
         { key: 'dl_cap', label: 'Hồn lực', value: `${tenCap(run.nhanVat)} (tiên thiên ${d.honLuc})` },
         { key: 'dl_vong', label: 'Hồn hoàn', value: vong.length ? vong.map((v) => mauVong(v.nam).ten).join(' · ') : 'chưa có' },
       ];
@@ -1537,7 +1950,34 @@ const TEN_BAN_DO = {
   },
 
   ready(tt, mod) {
+    if (mod.options.ban_do !== false) {
+      // Lớp vẽ bản đồ có thể dựng sau ready: áp ngay, rồi áp lại vài lần đầu (rẻ: chỉ đổi khi còn tên cũ)
+      const ap = () => {
+        try {
+          apBanDoDauLa(tt);
+        } catch (e) {
+          mod.log('không đổi được tên bản đồ', e?.message ?? e);
+        }
+      };
+      // Ghi Sát Lục Chi Đô là đã biết cho kiếp đang chơi (chỉ gọi khi chưa có, rảnh tay: không trong trận / sự kiện)
+      const bietSatLuc = () => {
+        const run = tt.state().run;
+        const s = tt.game.env?.world?.slots?.find?.((x) => x.dia_danh === SAT_LUC);
+        if (!run || run.ketThuc || run.tran || run.active || !s || run.daKhamPha?.includes(s.id)) return;
+        try {
+          tt.game.modAction(MOD_ID, 'biet_sat_luc', {});
+        } catch (e) {
+          mod.log('không ghi được Sát Lục Chi Đô', e?.message ?? e);
+        }
+      };
+      ap();
+      for (const ms of [500, 2000, 5000]) setTimeout(ap, ms);
+      setTimeout(bietSatLuc, 0);
+      tt.on('runStart', () => setTimeout(() => { ap(); bietSatLuc(); }, 0));
+      tt.on('encounterEnd', () => setTimeout(bietSatLuc, 0));
+    }
     const game = tt.game;
+    themTuNoiDung(tt.content); // mọi yêu thú, linh dược thành võ hồn trước khi giao diện tra võ hồn
     const { lyDoChan, capCua, tenCap, binhCanh } = DL;
     const kit = mod.ui.kit;
     let dangVe = null; // khung Đấu La đang mở
@@ -1586,9 +2026,10 @@ const TEN_BAN_DO = {
       const gocNewRun = game.newRun;
       game.newRun = function (...a) {
         const kq = gocNewRun.apply(this, a);
-        if (!duLieu()?.voHon && chay('thuc_tinh', { them: docThem(), datTruoc: docDat() ?? undefined })) {
+        if (!duLieu()?.voHon && chay('thuc_tinh', { them: docThem(), datTruoc: docDat() ?? undefined, noiSinh: docNoi() ?? undefined })) {
           if (duLieu()?.datTruoc) ghiDat(null);
           setTimeout(hienThucTinh, 0);
+          if (docNoi()) setTimeout(bayVeNha, 50);
         }
         return kq;
       };
@@ -1789,8 +2230,9 @@ const TEN_BAN_DO = {
         dangBu = true;
         const dauKiep = run.nam === run.namBatDau && run.nhanVat.canhGioi === 0;
         setTimeout(() => {
-          if (!duLieu()?.voHon && chay('thuc_tinh', dauKiep ? { them: docThem(), datTruoc: docDat() ?? undefined } : { giua: true })) {
+          if (!duLieu()?.voHon && chay('thuc_tinh', dauKiep ? { them: docThem(), datTruoc: docDat() ?? undefined, noiSinh: docNoi() ?? undefined } : { giua: true })) {
             if (duLieu()?.datTruoc) ghiDat(null);
+            if (dauKiep && docNoi()) setTimeout(bayVeNha, 50);
             hienThucTinh();
           }
           dangBu = false;
@@ -1916,7 +2358,7 @@ const TEN_BAN_DO = {
           if (nhan !== LINH_CAN) continue;
           // Hệ số tu luyện của linh căn ẩn (×0,8…) vẫn có tác dụng: giữ lại trên dòng Võ hồn
           const x = (dd?.textContent.match(/×\s*[\d.,]+/) ?? [''])[0];
-          const chu = `${vh.ten} · ${PHAM[vh.pham]}${x ? ` · tu luyện ${x}` : ''}`;
+          const chu = `${vh.ten} · ${tenPham(vh)}${x ? ` · tu luyện ${x}` : ''}`;
           if (!ta) {
             ta = document.createElement('dt');
             ta.setAttribute('data-dl-them', '');
@@ -2322,6 +2764,7 @@ const TEN_BAN_DO = {
         hen = true;
         requestAnimationFrame(() => {
           apLuanHoi();
+          apBenVongXuyen();
           // Ô bản mệnh trống: chữ "Bản mệnh" → "Hồn đạo khí" (đổi chữ trong nút chữ, game vẽ lại thì áp lại)
           if (document.body.hasAttribute('data-dau-la')) {
             for (const s of document.querySelectorAll('[data-trang-bi="ban_menh"] .bnv-trang-bi-ten')) {
@@ -2346,14 +2789,11 @@ const TEN_BAN_DO = {
       const cho = d?.quaCho?.[loai];
       if (!cho) return;
       const content = game.env?.content;
-      const dsThu = [];
-      const daCo = new Set();
-      for (const e of content?.enemies?.values?.() ?? []) {
-        if (e.loai !== 'yeu_thu' || daCo.has(e.ten)) continue;
-        daCo.add(e.ten);
-        dsThu.push({ id: e.id, ten: e.ten, h1: huongCuaThu(e.id, e.he), h2: huongThu2(e.id, e.he) });
-      }
-      dsThu.sort((a, b) => a.ten.localeCompare(b.ten, 'vi'));
+      // Mọi hồn thú và cây cối: võ hồn loại thú / cây cỏ (có sẵn, yêu thú, linh dược), phẩm cao trước
+      themTuNoiDung(content);
+      const dsThu = VO_HON.filter((v) => v.nhom === 'thu' || v.nhom === 'thuc')
+        .sort((a, b) => b.pham - a.pham || a.ten.localeCompare(b.ten, 'vi'))
+        .map((v) => ({ ...loaiThanTu(content, v.id), pham: v.pham }));
       const trong = VI_TRI_COT.filter((v) => !d.thanCot?.[v.id]);
       let thu = null;
       let vi = trong[0]?.id ?? null;
@@ -2382,7 +2822,7 @@ const TEN_BAN_DO = {
           function veDs() {
             ds.replaceChildren();
             for (const t of dsThu) {
-              const chu = `${t.ten} · ${HUONG[t.h1].ten} / ${HUONG[t.h2].ten}`;
+              const chu = `${t.ten} · ${t.nhom === 'thuc' ? 'cây' : 'thú'} · ${tenPham(t)} · ${HUONG[t.h1].ten} / ${HUONG[t.h2].ten}`;
               if (loc && !chu.toLowerCase().includes(loc)) continue;
               const r = dongChu(chu, `padding:4px 8px;cursor:pointer;${thu?.id === t.id ? 'background:color-mix(in srgb, var(--chu-do, #8b2a1f) 18%, transparent);font-weight:600' : ''}`);
               r.addEventListener('click', () => {
@@ -2413,20 +2853,31 @@ const TEN_BAN_DO = {
       });
     }
 
+    // Chỉ một hộp thức tỉnh tại một lúc: hộp của kiếp trước còn treo (chưa bấm Đã rõ) thì đóng trước khi mở hộp mới
+    let hopThucTinh = null;
     function hienThucTinh() {
       const d = duLieu();
       const vh = d && vhCua(d);
       if (!vh) return;
       const nv = tt.state().run.nhanVat;
-      kit.modal({
+      try {
+        hopThucTinh?.close?.();
+      } catch {
+        /* hộp đã đóng */
+      }
+      const vh2 = vhCua2(d);
+      hopThucTinh = kit.modal({
         title: 'Lễ thức tỉnh võ hồn',
         size: 'sm',
         mount(el) {
+          if (d.datLoi) el.append(dongChu(d.datLoi, 'color:var(--do, #b3261e);margin-bottom:8px;line-height:1.45'));
           el.append(
             ...(d.giaThe ? [kit.row({ label: 'Gia thế', value: `${d.giaThe.ho} (${d.giaThe.noi}) · ${CACH_TRUYEN[d.giaThe.cach]}` })] : []),
+            ...(d.datTruoc ? [kit.row({ label: 'Nguồn', value: 'Định sẵn ở Bến Vong Xuyên' })] : []),
             kit.row({ label: 'Võ hồn', value: vh.ten }),
+            ...(vh2 ? [kit.row({ label: 'Song sinh', value: `${vh2.ten} (${tenPham(vh2)})` })] : []),
             kit.row({ label: 'Loại', value: NHOM[vh.nhom] }),
-            kit.row({ label: 'Phẩm', value: PHAM[vh.pham] }),
+            kit.row({ label: 'Phẩm', value: tenPham(vh) }),
             kit.row({ label: 'Hướng hợp', value: tenHop(vh) }),
             kit.row({ label: 'Tiên thiên hồn lực', value: String(d.honLuc) }),
             kit.row({ label: 'Hiện tại', value: tenCap(nv) }),
@@ -2441,6 +2892,14 @@ const TEN_BAN_DO = {
         buttons: [{ text: 'Đã rõ', kind: 'chinh' }],
       });
     }
+    tt.on('lifeEnd', () => {
+      try {
+        hopThucTinh?.close?.();
+      } catch {
+        /* hộp đã đóng */
+      }
+      hopThucTinh = null;
+    });
 
     /** Dãy vòng cot (1 / 2) có nhận được hồn hoàn lúc này không: trả { k, lenBac } (vòng thứ k của dãy) hoặc null. */
     function dayNhan(d, nv, cot) {
@@ -2449,6 +2908,8 @@ const TEN_BAN_DO = {
       const N = soVong(d);
       const k = day.length + 1;
       if (k > 9) return null;
+      // Thiếu vòng so với bậc đang đứng (tiên thiên hai mươi cấp lên thẳng Hồn Sư): hấp thu bù, không lên bậc
+      if (cot !== 2 && day.length < nv.canhGioi - 1) return { k, lenBac: false };
       if (day.length >= N) {
         const cg = nv.canhGioi;
         return binhCanh(nv) && cg <= 9 && N < cg ? { k, lenBac: true } : null;
@@ -2612,7 +3073,7 @@ const TEN_BAN_DO = {
             const moi = lamSachThem({ id: `tu_${Date.now().toString(36)}`, ten, nhom: nhap.nhom, pham: nhap.pham, hop: nhap.hop });
             if (!ghiThem([...ds, moi])) baoLoi = 'Trình duyệt chặn lưu, không thêm được.';
             else {
-              tt.ui.toast(`Đã thêm võ hồn ${ten} (${PHAM[moi.pham]}).`);
+              tt.ui.toast(`Đã thêm võ hồn ${ten} (${tenPham(moi)}).`);
               nhap = { ...nhap, ten: '', hop: [] };
             }
           }
@@ -2628,7 +3089,7 @@ const TEN_BAN_DO = {
         const h = document.createElement('div');
         h.style.cssText = 'display:flex;align-items:center;gap:8px;margin:4px 0;flex-wrap:wrap';
         h.append(
-          dongChu(`${v.ten} · ${NHOM[v.nhom]} · ${PHAM[v.pham]} · hợp: ${tenHop(v)}`, 'flex:1 1 200px;min-width:0;line-height:1.4'),
+          dongChu(`${v.ten} · ${NHOM[v.nhom]} · ${tenPham(v)} · hợp: ${tenHop(v)}`, 'flex:1 1 200px;min-width:0;line-height:1.4'),
           kit.button({ text: 'Xóa', kind: 'nho', onClick: () => { ghiThem(docThem().filter((x) => x.id !== v.id)); veLai(); } }),
         );
         khung.append(h);
@@ -2656,6 +3117,105 @@ const TEN_BAN_DO = {
     };
     const timVH = (id) => voHonCua(id) ?? docThem().find((v) => v.id === id);
 
+    // ---------- Nơi sinh kiếp sau: chọn ở Bến (Kiếp tới), giữ cho mọi kiếp như Thiên mệnh của game ----------
+    const KHOA_NOI = `mod:${MOD_ID}:noi_sinh`;
+    const LOAI_NOI_SINH = { kinh_do: 'kinh đô', thanh: 'thành', tran: 'trấn', thon: 'thôn' };
+    const docNoi = () => {
+      try {
+        const x = localStorage.getItem(KHOA_NOI);
+        return x && typeof x === 'string' ? x : null;
+      } catch {
+        return null;
+      }
+    };
+    const ghiNoi = (id) => {
+      try {
+        if (id) localStorage.setItem(KHOA_NOI, id);
+        else localStorage.removeItem(KHOA_NOI);
+      } catch {
+        /* trình duyệt chặn lưu */
+      }
+    };
+    const moChonNoi = () => (tt.state().meta?.moKhoa?.['mo_khoa.chon_nuoc'] ?? 0) > 0;
+    /** Các nơi sinh được: thôn / trấn / thành / kinh đô không ẩn; nơi có tên Đấu La lên đầu. */
+    function dsNoiSinh() {
+      const w = tt.game.env.world;
+      const out = [];
+      for (const s of w.slots) {
+        if (s.an || !s.dia_danh) continue;
+        const d = w.diaDanhById.get(s.dia_danh);
+        if (!d || !LOAI_NOI_SINH[d.loai]) continue;
+        let nuoc = '';
+        try {
+          const q = w.info(s.id)?.quocGia;
+          nuoc = (q && w.tenQuocGia(q)) || '';
+        } catch {
+          /* slot lạ */
+        }
+        out.push({ id: d.id, ten: d.ten, loai: LOAI_NOI_SINH[d.loai], nuoc, dl: !!TEN_BAN_DO.dia_danh[d.id] });
+      }
+      return out.sort((a, b) => b.dl - a.dl || a.nuoc.localeCompare(b.nuoc, 'vi') || a.ten.localeCompare(b.ten, 'vi'));
+    }
+    const tenNoi = (id) => {
+      const d = id && tt.game.env.world.diaDanhById.get(id);
+      if (!d) return null;
+      return dsNoiSinh().find((x) => x.id === id) ?? { id, ten: d.ten, loai: LOAI_NOI_SINH[d.loai] ?? '', nuoc: '' };
+    };
+    const bayVeNha = () => {
+      try {
+        const r = tt.state().run;
+        if (r?.viTri) tt.core?.store?.flyTo?.(r.viTri);
+      } catch {
+        /* bản đồ chưa sẵn */
+      }
+    };
+    function hienChonNoi(onChon) {
+      const ds = dsNoiSinh();
+      let loc = '';
+      const hop = kit.modal({
+        title: 'Nơi sinh kiếp sau',
+        size: 'md',
+        mount(el) {
+          el.append(kit.input({ placeholder: 'Lọc theo tên, nước, loại…', onChange: (x) => { loc = String(x ?? '').toLowerCase(); ve(); } }));
+          const khung = document.createElement('div');
+          khung.style.cssText = 'max-height:340px;overflow-y:auto;margin-top:4px;border:1px solid var(--vien-muc, #0003);scrollbar-width:thin';
+          el.append(khung);
+          function ve() {
+            khung.replaceChildren();
+            for (const n of ds) {
+              const chu = `${n.dl ? '★ ' : ''}${n.ten} · ${n.loai}${n.nuoc ? ` · ${n.nuoc}` : ''}`;
+              if (loc && !chu.toLowerCase().includes(loc)) continue;
+              const r = dongChu(chu, `padding:4px 8px;cursor:pointer${n.dl ? ';font-weight:600' : ''}`);
+              r.addEventListener('mouseenter', () => { r.style.background = 'color-mix(in srgb, var(--chu-do, #8b2a1f) 12%, transparent)'; });
+              r.addEventListener('mouseleave', () => { r.style.background = ''; });
+              r.addEventListener('click', () => {
+                onChon(n);
+                hop.close();
+              });
+              khung.append(r);
+            }
+          }
+          ve();
+        },
+        buttons: [{ text: 'Đóng' }],
+      });
+    }
+    /** Phần Nơi sinh trong khối của mod ở Bến. */
+    function veNoiSinh(el, veLai) {
+      if (!moChonNoi()) {
+        el.append(dongChu('Nơi sinh ra: khắc "Thiên mệnh: Chọn nước" ở tab Khắc vào chân linh để chọn đích danh thôn / thành sinh ra.', 'opacity:.8;line-height:1.45'));
+        return;
+      }
+      const n = tenNoi(docNoi());
+      el.append(kit.row({ label: 'Nơi sinh ra', value: n ? `${n.ten}${n.nuoc ? ` (${n.nuoc})` : ''}` : 'theo ô Nước sinh ra' }));
+      if (n) el.append(dongChu('Nơi sinh chọn ở đây thay cho ô "Nước sinh ra" phía trên; giữ cho mọi kiếp tới khi bỏ.', 'opacity:.75;line-height:1.45'));
+      const hang = document.createElement('div');
+      hang.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px';
+      hang.append(kit.button({ text: n ? 'Đổi nơi sinh' : 'Chọn nơi sinh…', kind: n ? 'phu' : 'chinh', onClick: () => hienChonNoi((x) => { ghiNoi(x.id); veLai(); }) }));
+      if (n) hang.append(kit.button({ text: 'Bỏ nơi sinh', kind: 'nho', onClick: () => { ghiNoi(null); veLai(); } }));
+      el.append(hang);
+    }
+
     /** Hộp chọn võ hồn (danh sách có ô lọc, xếp theo phẩm, ghi giá). onChon(vh). */
     function hienChonVoHon(tieuDe, boQua, onChon) {
       const ds = [...VO_HON, ...docThem()].filter((v) => v.id !== boQua).sort((a, b) => b.pham - a.pham || a.ten.localeCompare(b.ten, 'vi'));
@@ -2671,7 +3231,7 @@ const TEN_BAN_DO = {
           function ve() {
             khung.replaceChildren();
             for (const v of ds) {
-              const chu = `${v.ten} · ${PHAM[v.pham]} · ${NHOM[v.nhom]} · ${GIA_DAT[v.pham]} điểm`;
+              const chu = `${v.ten} · ${tenPham(v)} · ${NHOM[v.nhom]} · ${GIA_DAT[v.pham]} điểm`;
               if (loc && !chu.toLowerCase().includes(loc)) continue;
               const r = dongChu(chu, 'padding:4px 8px;cursor:pointer');
               r.addEventListener('mouseenter', () => { r.style.background = 'color-mix(in srgb, var(--chu-do, #8b2a1f) 12%, transparent)'; });
@@ -2689,29 +3249,61 @@ const TEN_BAN_DO = {
       });
     }
 
-    function veDatTruoc(el) {
+    /** Phẩm linh căn đang chọn ở Thiên mệnh của game (mod gọi là "Phẩm võ hồn"): { ten, gia } hoặc null. */
+    const phamGame = () => {
+      try {
+        const meta = tt.state().meta;
+        const g = meta?.thienMenh?.spiritRoot?.grade;
+        if (!g || !(meta.moKhoa?.['mo_khoa.chon_linh_can'] > 0)) return null;
+        const lc = tt.content?.linhCan?.get(`linh_can.${g}`);
+        const gia = lc?.gia_chon ?? 0;
+        if (!gia) return null;
+        const pham = PHAM_THEO_LC[g];
+        return { ten: pham != null ? PHAM[pham] : (lc?.ten ?? g), gia };
+      } catch {
+        return null;
+      }
+    };
+    /** Bỏ chọn ô Phẩm võ hồn của Thiên mệnh (game không trừ điểm cho ô đó nữa). */
+    const boPhamGame = () => {
+      try {
+        if (tt.state().meta?.thienMenh?.spiritRoot) tt.game.datThienMenh({ spiritRoot: undefined });
+      } catch (e) {
+        mod.log(`không bỏ được ô Phẩm võ hồn: ${e?.message ?? e}`);
+      }
+    };
+
+    /** Khối Võ hồn kiếp sau, vẽ trong tab Kiếp tới của Bến Vong Xuyên. ve(): vẽ lại khối. */
+    function veDatTruoc(el, ve) {
+      const veLai = ve;
       const dat = docDat();
       const a = dat?.v1 ? timVH(dat.v1) : null;
       const b = dat?.v2 ? timVH(dat.v2) : null;
       const diem = tt.state().meta?.diemLuanHoi ?? 0;
       const gia = giaDat(a, b);
-      el.append(kit.section({ title: 'Võ hồn kiếp sau (điểm luân hồi)' }));
+      // Gọn: chưa định sẵn thì chỉ một dòng + một nút; giá từng phẩm ghi trong hộp chọn
       el.append(dongChu(
-        `Định sẵn võ hồn cho kiếp mới. Điểm luân hồi trừ lúc thức tỉnh: ${GIA_DAT.map((g, i) => `${PHAM[i]} ${g}`).join(', ')}; thêm võ hồn thứ hai (song sinh) +${GIA_SONG_SINH} cộng giá võ hồn đó. Không đủ điểm thì võ hồn rút như thường. Định sẵn thì không theo gia thế truyền thừa.`,
+        a
+          ? `Điểm luân hồi chỉ trừ lúc thức tỉnh ở kiếp tới (chưa trừ bây giờ). Định sẵn thì không theo gia thế truyền thừa.`
+          : `Không định sẵn: kiếp tới rút võ hồn như thường. Định sẵn tốn ${GIA_DAT.slice(1).map((g, i) => `${PHAM[i + 1]} ${g}`).join(', ')} điểm, trừ lúc thức tỉnh.`,
         'opacity:.8;line-height:1.45;margin-bottom:4px',
       ));
-      el.append(
-        kit.row({ label: 'Võ hồn chính', value: a ? `${a.ten} (${PHAM[a.pham]})` : 'ngẫu nhiên' }),
-        kit.row({ label: 'Song sinh', value: b ? `${b.ten} (${PHAM[b.pham]})` : 'không' }),
-        kit.row({ label: 'Giá / điểm đang có', value: `${gia} / ${diem}` }),
-      );
-      if (a && gia > diem) el.append(dongChu(`Chưa đủ điểm: thiếu ${gia - diem}.`, 'color:var(--do, #b3261e)'));
+      const pg = phamGame();
+      if (a) {
+        el.append(
+          kit.row({ label: 'Võ hồn chính', value: `${a.ten} (${tenPham(a)})` }),
+          ...(b ? [kit.row({ label: 'Song sinh', value: `${b.ten} (${tenPham(b)})` })] : []),
+          kit.row({ label: 'Giá / điểm đang có', value: `${gia} / ${diem}` }),
+        );
+        if (gia > diem) el.append(dongChu(`Chưa đủ điểm (thiếu ${gia - diem}): nếu vào kiếp bây giờ, võ hồn sẽ rút ngẫu nhiên và không trừ điểm. Chọn võ hồn rẻ hơn hoặc bỏ định sẵn.`, 'color:var(--do, #b3261e);line-height:1.45'));
+        // Ô "Phẩm võ hồn" của Thiên mệnh (linh căn game) cũng trừ điểm mỗi kiếp: đã định sẵn thì ô đó thừa, trừ hai lần
+        if (pg) el.append(dongChu(`Ô "Phẩm võ hồn" ở Thiên mệnh phía trên đang chọn ${pg.ten}: game trừ thêm ${pg.gia} điểm mỗi kiếp. Đã định sẵn võ hồn thì phẩm theo võ hồn định sẵn, ô đó thừa. Bấm "Bỏ chọn ô Phẩm võ hồn" để khỏi mất điểm hai lần.`, 'color:var(--do, #b3261e);line-height:1.45;margin-top:4px'));
+      }
       const hang = document.createElement('div');
       hang.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;margin-top:6px';
-      hang.append(
-        kit.button({ text: a ? 'Đổi võ hồn chính' : 'Chọn võ hồn chính', kind: 'chinh', onClick: () => hienChonVoHon('Võ hồn chính kiếp sau', b?.id, (v) => { ghiDat({ v1: v.id, v2: b?.id }); veLai(); }) }),
-        kit.button({ text: b ? 'Đổi võ hồn song sinh' : 'Thêm song sinh', kind: 'phu', disabled: !a, onClick: () => hienChonVoHon('Võ hồn thứ hai (song sinh)', a?.id, (v) => { ghiDat({ v1: a.id, v2: v.id }); veLai(); }) }),
-      );
+      hang.append(kit.button({ text: a ? 'Đổi võ hồn chính' : 'Định sẵn võ hồn…', kind: a ? 'phu' : 'chinh', onClick: () => hienChonVoHon('Võ hồn chính kiếp sau', b?.id, (v) => { ghiDat({ v1: v.id, v2: b?.id }); boPhamGame(); veLai(); }) }));
+      if (a && pg) hang.append(kit.button({ text: 'Bỏ chọn ô Phẩm võ hồn', kind: 'chinh', onClick: () => { boPhamGame(); veLai(); } }));
+      if (a) hang.append(kit.button({ text: b ? 'Đổi võ hồn song sinh' : `Thêm song sinh (+${GIA_SONG_SINH})`, kind: 'phu', onClick: () => hienChonVoHon('Võ hồn thứ hai (song sinh)', a?.id, (v) => { ghiDat({ v1: a.id, v2: v.id }); veLai(); }) }));
       if (b) hang.append(kit.button({ text: 'Bỏ song sinh', kind: 'nho', onClick: () => { ghiDat({ v1: a.id }); veLai(); } }));
       if (a) hang.append(kit.button({ text: 'Bỏ định sẵn', kind: 'nho', onClick: () => { ghiDat(null); veLai(); } }));
       el.append(hang);
@@ -2719,8 +3311,73 @@ const TEN_BAN_DO = {
 
     function veBang(el) {
       veBangChinh(el);
-      veDatTruoc(el);
+      el.append(dongChu('Võ hồn kiếp sau: định sẵn ở Bến Vong Xuyên, tab Kiếp tới.', 'opacity:.75;margin:10px 0 4px;line-height:1.45'));
       veTuThem(el);
+    }
+
+    // Bến Vong Xuyên không có chỗ cắm cho mod: chèn một nhóm (như .ben-nhom của game) vào cuối tab "Kiếp tới".
+    // Game vẽ lại thì khối mất, MutationObserver (henAp) gọi lại hàm này để chèn lại. Phần tử kit tạo ngoài mount
+    // nên tự destroy khi vẽ lại hay gỡ.
+    let benKhoi = null;
+    let benKit = [];
+    const benDon = () => {
+      for (const k of benKit) k.destroy?.();
+      benKit = [];
+    };
+    function veBen() {
+      if (!benKhoi) return;
+      benDon();
+      benKhoi.replaceChildren();
+      const h = document.createElement('h2');
+      h.textContent = 'Đấu La: nơi sinh và võ hồn kiếp sau';
+      benKhoi.append(h);
+      const than = document.createElement('div');
+      than.style.cssText = 'padding:2px 2px 6px';
+      benKhoi.append(than);
+      veNoiSinh(than, veBen);
+      veDatTruoc(than, veBen);
+      benKit = [...than.querySelectorAll('*')].filter((x) => typeof x.destroy === 'function');
+    }
+    const benKy = () => {
+      try {
+        const m = tt.state().meta;
+        return JSON.stringify([m?.diemLuanHoi, m?.thienMenh?.spiritRoot?.grade, docDat(), docNoi(), moChonNoi()]);
+      } catch {
+        return '';
+      }
+    };
+    function apBenVongXuyen() {
+      const hop = document.querySelector('.ben[role="dialog"]');
+      const tab = hop?.querySelector('.ben-tab [aria-selected="true"], .ben-tab .dang-chon');
+      const than = hop?.querySelector('.ben-than');
+      const dung = !modTat && than && tab?.textContent.trim() === 'Kiếp tới';
+      if (!dung) {
+        if (benKhoi) {
+          benDon();
+          benKhoi.remove();
+          benKhoi = null;
+        }
+        return;
+      }
+      if (benKhoi?.isConnected && benKhoi.parentElement === than) {
+        // Điểm, định sẵn hay ô Phẩm võ hồn của game đổi thì vẽ lại khối cho đúng
+        const ky = benKy();
+        if (ky !== benKhoi.dataset.ky) {
+          benKhoi.dataset.ky = ky;
+          veBen();
+        }
+        return;
+      }
+      benDon();
+      benKhoi?.remove();
+      benKhoi = document.createElement('section');
+      benKhoi.className = 'ben-nhom dl-vo-hon-kiep-sau';
+      // Đặt ngay sau nhóm Thiên mệnh của game (chọn nước… vẫn ở trên cùng); không có nhóm đó thì đặt cuối
+      const thienMenh = [...than.children].find((x) => x !== benKhoi && /^Thiên mệnh/.test(x.querySelector('h2,h3')?.textContent.trim() ?? ''));
+      if (thienMenh) thienMenh.after(benKhoi);
+      else than.append(benKhoi);
+      benKhoi.dataset.ky = benKy();
+      veBen();
     }
 
     function veBangChinh(el) {
@@ -2738,7 +3395,7 @@ const TEN_BAN_DO = {
       el.append(
         ...(d.giaThe ? [kit.row({ label: 'Gia thế', value: `${d.giaThe.ho} (${d.giaThe.noi}) · ${CACH_TRUYEN[d.giaThe.cach]}` })] : []),
         kit.row({ label: 'Võ hồn', value: vh ? `${vh.ten} (${NHOM[vh.nhom]})` : d.voHon }),
-        kit.row({ label: 'Phẩm', value: vh ? PHAM[vh.pham] : '?' }),
+        kit.row({ label: 'Phẩm', value: vh ? tenPham(vh) : '?' }),
         kit.row({ label: 'Hướng hợp (+15%)', value: tenHop(vh) }),
         kit.row({ label: 'Tiên thiên hồn lực', value: `${d.honLuc}${d.caiMenh ? ' (cải mệnh)' : ''}` }),
         ...(vhCua2(d) ? [
