@@ -2,9 +2,10 @@
 import { flushNews } from './npc.ts';
 import { syncWorld } from './people.ts';
 import type { World } from './world.ts';
-import { addLog, age, lifespan, PlayerError, type Ctx, type RunState } from './state.ts';
-import { grow, slotsOf, tamPower } from './study.ts';
+import { addLog, age, lifespan, PlayerError, type Ctx, type Outcome, type Player, type RunState } from './state.ts';
+import { grow, INNATE, slotsOf, tamPower, type Part } from './study.ts';
 import { BREAK_BASE, LAST_STAGE, REALMS, realmName, stageYears, WORLD_CAP } from '../data/realms.ts';
+import { SKILLS } from '../data/skills.ts';
 
 /** Thời gian trôi: thế giới tính bù; hết thọ thì dừng đúng năm hết thọ. Trả số năm thật sự trôi. */
 export function passTime(ctx: Ctx, years: number): number {
@@ -13,7 +14,7 @@ export function passTime(ctx: Ctx, years: number): number {
   const left = run.player.born + lifespan(run.player) - run.year;
   const real = Math.max(0, Math.min(years, left));
   run.year += real;
-  run.player.injury = Math.max(0, run.player.injury - real * 2);
+  run.player.injury = Math.max(0, run.player.injury - real * HEAL);
   grow(ctx, real);
   syncWorld(ctx);
   flushNews(ctx);
@@ -68,6 +69,11 @@ export function cultivate(ctx: Ctx, years: number): number {
   return real;
 }
 
+/** Thương thế tự lành mỗi năm; tĩnh dưỡng thêm chừng này mỗi nhịp cảnh giới. */
+const HEAL = 2, REST_HEAL = 8;
+export const restHeal = (realm: number): number => HEAL + REST_HEAL / REALMS[realm].turn;
+/** Số năm tĩnh dưỡng để lành hẳn thương thế. */
+export const healYears = (p: Player): number => p.injury / restHeal(p.realm);
 /** Vết tổn lành trong một nhịp cảnh giới tĩnh dưỡng. */
 export const SCAR_HEAL = 12.5;
 /** Tĩnh dưỡng: lúc nào cũng làm được, nên không thể kẹt (đỉnh cảnh giới mà thương nặng, hoặc chạm trần giới). */
@@ -75,6 +81,7 @@ export function rest(ctx: Ctx, years: number): number {
   if (years <= 0) throw new PlayerError('Phải chọn số năm tĩnh dưỡng.');
   const p = ctx.run.player;
   const real = passTime(ctx, years);
+  p.injury = Math.max(0, p.injury - real * (restHeal(p.realm) - HEAL));
   p.demon = Math.max(0, p.demon - real);
   p.scar = Math.max(0, p.scar - (real / REALMS[p.realm].turn) * SCAR_HEAL);
   return real;
@@ -95,6 +102,9 @@ export interface BreakPlan {
   failScar: number;
 }
 
+/** Vì sao tâm pháp còn trừ tỉ lệ: chưa thuần, không hợp linh căn, hay quá trần. */
+const tamWhy = (parts: readonly Part[]): string => `Tâm pháp ${['chưa thuần', 'không hợp linh căn', 'quá trần'].filter((_, i) => (parts[i]?.mult ?? 1) < 1).join(', ')}`;
+
 /** Tính trước, không đổi gì, không rút ngẫu nhiên. Màn chuẩn bị và lúc gieo dùng CHUNG hàm này. */
 export function breakPlan(run: RunState): BreakPlan {
   const p = run.player;
@@ -111,7 +121,7 @@ export function breakPlan(run: RunState): BreakPlan {
     { label: 'Thương thế', add: -p.injury * 0.003 },
     { label: 'Tâm ma', add: -p.demon * 0.002 },
     { label: 'Đan phá cảnh', add: typeof run.flags.phaCanh === 'number' ? run.flags.phaCanh : run.flags.phaCanh ? 0.08 : 0 },
-    { label: tam.book ? 'Tâm pháp chưa trọn' : 'Chưa có tâm pháp', add: BREAK_BASE[target] * (tam.total - 1) * 0.6 },
+    { label: tam.book ? tamWhy(tam.parts) : 'Chưa có tâm pháp', add: BREAK_BASE[target] * (tam.total - 1) * 0.6 },
     { label: 'Vết tổn', add: (-BREAK_BASE[target] * p.scar) / 100 },
   ].filter((s) => Math.abs(s.add) > 1e-9);
   plan.chance = Math.max(0.01, Math.min(0.95, plan.sources.reduce((x, s) => x + s.add, 0)));
@@ -123,23 +133,38 @@ export function breakthrough(ctx: Ctx): boolean {
   const p = run.player;
   const plan = breakPlan(run);
   if (plan.block) throw new PlayerError(plan.block);
-  const ok = ctx.rng.chance(plan.chance);
+  const ok = ctx.rng.chance(plan.chance), was = { injury: p.injury, demon: p.demon, scar: p.scar, life: lifespan(p) };
   delete run.flags.phaCanh;
   passTime(ctx, REALMS[p.realm].turn);
   if (run.dead) return false;
+  const out: Outcome = { title: 'Đột phá', choice: 'Xung kích', result: ok ? 'success' : 'failure', text: [], changes: [], items: [] };
+  ctx.outcome = out;
   if (ok) {
     p.realm = plan.target;
     p.stage = 0;
     p.progress = 0;
     p.scar = 0;
     addLog(ctx, `Đột phá thành công: ${realmName(p.realm, 0)}.`, 'mark');
-    if (slotsOf(p.realm) > slotsOf(p.realm - 1)) addLog(ctx, 'Kinh mạch rộng thêm, vận hành được thêm một chiêu.', 'good');
+    out.text.push(`Ngươi đã là ${realmName(p.realm, 0)}.`);
+    out.changes.push(`Thọ nguyên +${Math.round(lifespan(p) - was.life)} năm`);
+    if (slotsOf(p.realm) > slotsOf(p.realm - 1)) {
+      addLog(ctx, 'Kinh mạch rộng thêm, vận hành được thêm một chiêu.', 'good');
+      out.text.push('Kinh mạch rộng thêm, vận hành được thêm một chiêu.');
+      out.changes.push('Thêm một ô chiêu');
+    }
+    if (p.realm === 1) out.text.push(`Linh khí nhập thể, ngươi biết đánh ra ${SKILLS[INNATE].name}. Muốn có chiêu thật sự thì phải học từ sách.`);
+    out.open = 'phap';
   } else {
     p.scar = Math.min(SCAR_MAX, p.scar + SCAR_ADD);
     p.progress = 0.6;
     p.injury = Math.min(100, p.injury + plan.failInjury);
     p.demon = Math.min(100, p.demon + 6);
     addLog(ctx, `Xung kích ${REALMS[plan.target].n} thất bại, thân mang thương thế, kinh mạch có vết tổn.`, 'bad');
+    out.text.push(`Xung kích ${REALMS[plan.target].n} thất bại, tu vi rơi lại.`);
+    const add = (name: string, x: number) => { if (Math.round(x) > 0) out.changes.push(`${name} +${Math.round(x)}`); };
+    add('Thương thế', plan.failInjury);
+    add('Tâm ma', p.demon - was.demon);
+    add('Vết tổn', p.scar - was.scar);
   }
   return ok;
 }

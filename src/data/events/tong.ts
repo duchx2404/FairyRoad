@@ -4,12 +4,18 @@ import { c, E, k } from './dsl.ts';
 const GT = 'thanh tran kinh';
 
 export const TONG = [
-  E('khao_hach', 'Khảo hạch nhập môn', { k: 'tong', r: [0, 2], age: [0, 60], notFlag: 'ky_danh', w: 25, cd: 5 },
+  // Hai chuyện khảo hạch mở theo kỳ ở sơn môn (xem core/sect.ts).
+  E('khao_hach', 'Khảo hạch nhập môn', { k: 'tong', notFlag: 'ky_danh', direct: true },
     'Đúng kỳ {noi} mở sơn môn. Ba cửa: leo nghìn bậc đá không nghỉ, ngồi yên một ngày trong trận gọi ảo, cuối cùng là một câu hỏi của trưởng lão. Trước ngươi đã có người ngồi khóc ở bậc thứ ba trăm.',
     k('Dồn sức cho cửa leo', 'can 11', 'Ngươi bò qua bậc cuối bằng đầu gối. Trưởng lão gạch một nét vào sổ: đệ tử ký danh. | co.ky_danh={o} lt+15 tv+0.1', 'Bậc thứ tám trăm, mắt ngươi tối sầm. | th+6', '', ''),
     k('Dồn tâm cho cửa ảo', 'than 11', 'Trong ảo cảnh có người gọi tên ngươi bằng giọng thân quen. Ngươi không ngoảnh lại. Trưởng lão gật đầu: đệ tử ký danh. | co.ky_danh={o} lt+15 tv+0.1', 'Ngươi ngoảnh lại. | tm+5'),
     k('Đợi câu hỏi', 'ngo 11', '"Ngươi tu để làm gì?" Ngươi đáp: chưa biết, nên mới tu. Trưởng lão bật cười, ghi tên: đệ tử ký danh. | co.ky_danh={o} lt+15 tv+0.1', 'Ngươi nói rất dài. Trưởng lão đã gọi người kế tiếp từ lâu. | tm+2'),
     c('Chỉ đứng xem', 'Ngươi học được cách thở của những người leo tới nơi. | tv+0.03')),
+  E('khao_hach_cao', 'Khảo hạch người đã thành đạo', { k: 'tong', notFlag: 'ky_danh', direct: true },
+    'Người tu tới cỡ ngươi mà xin nhập môn, {noi} không bắt leo bậc đá. Chấp sự mời vào sân trong, rót trà, rồi hỏi ngươi muốn thử bằng tay hay bằng lời. Hậu bối nghe tin kéo tới đứng kín hai bên hành lang.',
+    k('Thử bằng tay', 'luc 13 tu tha =Chấp_sự', 'Chấp sự lùi ba bước, đứng lại, chắp tay. Tên ngươi được viết vào sổ đệ tử ngay tại sân. | co.ky_danh={o} tv+0.02', 'Ngươi thua nửa chiêu. Chấp sự nói kỳ sau vẫn mở cửa.'),
+    k('Thử bằng lời', 'ngo 15', 'Ngươi nói về chỗ mình từng đi sai. Cả sân im, rồi có người cúi đầu trước. Tên ngươi được viết vào sổ đệ tử. | co.ky_danh={o} tm-2', 'Lời ngươi đúng cả, nhưng ai cũng từng nghe rồi. | tm+2'),
+    c('Uống cạn chén trà rồi cáo từ', 'Chấp sự tiễn ngươi ra tận sơn môn.')),
 
   E('tranh_mo', 'Hai gia tộc tranh mỏ', { k: 'khoang tran thanh', r: [1, 7], one: true },
     'Hai gia tộc ở {noi} cùng giữ một miệng mỏ, hai bên đều có khế ước, đều có dấu triện thật. Mai là ngày hẹn đánh. Cả hai đều cho người tới mời ngươi.',
@@ -53,7 +59,7 @@ export const TONG = [
 
   E('ti_thi_kho', 'Tỉ thí chọn hiền', { k: 'thanh kinh tong', r: [1, 5], fac: 'toc' },
     '{toc} mở tỉ thí kén người gửi gắm con cháu. Ngươi đứng xem thì bị đám đông đẩy lên đài lúc nào không hay. Đối diện là một vị thân hình như tháp sắt.',
-    k('Đánh cho ra đánh', 'luc 12 tu the tha', 'Ngươi thắng. Trước khi {toc} kịp nói gì, ngươi nói rõ mình chỉ bị đẩy lên. Họ cười lớn, vẫn trao phần thưởng thắng đài. | lt+40 tm-1', 'Ngươi bay ra khỏi đài, rơi vào mâm cỗ. | th+14'),
+    k('Đánh cho ra đánh', 'luc 12 tu the tha', 'Ngươi thắng. Trước khi {toc} kịp nói gì, ngươi nói rõ mình chỉ bị đẩy lên. Họ cười lớn, vẫn trao phần thưởng thắng đài, cho chọn thêm một bản võ kỹ chép trong nhà. | lt+20 sach.noi.chieu tm-1', 'Ngươi bay ra khỏi đài, rơi vào mâm cỗ. | th+14'),
     k('Cố ý thua cho đẹp', 'than 11', 'Ngươi lùi đúng ba bước rồi ôm quyền. Vị kia thắng mà thấy ngươi nhường, sau buổi tìm đến kết giao, tặng một bình đan. | vat.hoi+1 tm-2', 'Ngươi giả thua hơi vụng, khán giả ném vỏ dưa. | tm+2'),
     c('Nhảy xuống ngay', 'Người sau ngươi vui vẻ bước lên thế chỗ.')),
 

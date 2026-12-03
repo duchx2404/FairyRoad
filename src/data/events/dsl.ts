@@ -1,7 +1,7 @@
 // Cú pháp gọn để viết sự kiện. Mỗi kết quả là 'Lời kể. | hiệu ứng hiệu ứng'.
 // Hiệu ứng: lt linh thạch (theo cỡ cảnh giới), th thương thế, tm tâm ma, tv tu vi (phần tiểu cảnh giới), tho % thọ,
 // nam thời gian, hc / hc2 hảo cảm, can ngo than khi chỉ số, nghe nơi mới, vat.<id>±n, hiem.<id>:<tỉ lệ>, co.<cờ>, sau.<id>:<năm>-<năm>,
-// sach.<lọc>[.tam|.chieu][:<ấn bản>] cho sách (lọc: hop, noi, nguoi hoặc mã sách), ngo.<như sach> học sẵn.
+// sach.<lọc>[.tam|.chieu][:<ấn bản>] cho sách (lọc: hop, noi, nguoi hoặc mã sách), ngo.<như sach> lĩnh ngộ trọn ngay.
 import type { CheckStat, Choice, Cond, Effect, EventDef, Where, Who } from '../../core/events.ts';
 import { BEASTS } from '../beasts.ts';
 import type { BookKind, Edition } from '../books.ts';
@@ -27,6 +27,7 @@ interface Opt {
   who?: Who;
   life?: LifeKind[];
   chain?: boolean;
+  direct?: boolean;
   back?: boolean;
   alive?: boolean;
 }
@@ -108,6 +109,7 @@ export function E(id: string, title: string, o: Opt, text: string, ...choices: C
   if (o.who) d.who = o.who;
   if (o.life) d.life = o.life;
   if (o.chain) d.chain = true;
+  if (o.direct) d.direct = true;
   if (o.back) d.back = true;
   if (o.alive) d.alive = true;
   if (o.one) d.max = 1;

@@ -9,7 +9,7 @@ import { ORIGIN_IDS, ORIGIN_LOOK, ORIGINS, rootName } from '../data/origins.ts';
 import { playerEl } from '../data/paths.ts';
 import { REALMS } from '../data/realms.ts';
 
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 export type Stat = 'can' | 'ngo' | 'than' | 'khi'; // căn cốt, ngộ tính, thần thức, khí vận
 export type LifeKind = 'dot_pha' | 'that_bai' | 'qua_doi';
@@ -50,7 +50,7 @@ export interface AuctionState {
   at: number; // món thứ mấy
   price?: number; // giá đang đứng; chưa ai trả thì không có
   lead?: number; // khách đang dẫn, chỉ số trong rivals; người chơi không bao giờ dẫn khi tới lượt mình
-  rivals: { name: string; npc?: string; out?: boolean }[];
+  rivals: { name: string; npc?: string; purse?: number; out?: boolean }[]; // purse: số tiền người thật bỏ ra nổi
   lines: string[]; // lời kể trong phiên
   won: string[];
   paid: number;
@@ -130,6 +130,7 @@ export interface Outcome {
   text: string[];
   changes: string[];
   items: [string, number][];
+  open?: 'phap'; // mời mở thẻ Công pháp
 }
 
 export interface RunState {
@@ -162,6 +163,8 @@ export interface RunState {
   bids: Record<string, number>;
   /** Công đóng góp theo từng tông: nơi đóng → công. */
   cong: Record<string, number>;
+  /** Kỳ khảo hạch đã dự: nơi → kỳ. */
+  exams: Record<string, number>;
   /** Việc tông đã làm trong kỳ: nơi → [kỳ, số việc]. */
   jobs: Record<string, [number, number]>;
   /** Sách đã đổi ở Tàng Kinh Các: nơi → mã sách. */
@@ -225,10 +228,12 @@ export function createRun(o: NewRun, world: World): RunState {
   const home = keyed(o.seed, 'start').pick(world.def.starts ?? []) ?? world.def.start;
   const map: RunState['map'] = {};
   if (from.gift === 'duong') {
+    // Nơi bán sách gần nhất theo đường đi thật; phường thị, kinh đô chỉ được ưu tiên khi không xa hơn một lần rưỡi.
     const here = world.place(home), far = (p: { x: number; y: number }) => Math.hypot(p.x - here.x, p.y - here.y);
-    const near = world.def.places.filter((p) => p.kind === 'cho' && p.region === here.region).concat(world.def.places.filter((p) => p.kind === 'kinh')).sort((a, b) => far(a) - far(b))[0];
-    const route = near && world.route(home, near.id, 0, () => true);
-    for (const id of route?.path.slice(1) ?? []) map[id] = id === near.id ? 'nghe' : 'den';
+    const ways = ['cho', 'kinh', 'thanh'].flatMap((kind) => world.def.places.filter((p) => p.kind === kind).sort((a, b) => far(a) - far(b)).slice(0, 8))
+      .flatMap((p) => { const r = world.route(home, p.id, 0, () => true); return r ? [{ p, r }] : []; }).sort((a, b) => a.r.len - b.r.len);
+    const near = ways.find((x) => x.p.kind !== 'thanh' && x.r.len <= ways[0].r.len * 1.5) ?? ways[0];
+    for (const id of near?.r.path.slice(1) ?? []) map[id] = id === near.p.id ? 'nghe' : 'den';
   }
   return {
     version: SAVE_VERSION,
@@ -246,7 +251,7 @@ export function createRun(o: NewRun, world: World): RunState {
       stats, root,
       realm: 0, stage: 0, progress: 0, injury: 0, demon: 0, stones: from.stones, bag: { ...from.bag, ...(gift && { [gift]: 1 }) }, scar: 0, books: {}, mach: { chieu: [] },
     },
-    npcs: {}, flags: {}, seen: {}, pity: {}, draws: 0, bought: {}, bids: {}, cong: {}, jobs: {}, lent: {},
+    npcs: {}, flags: {}, seen: {}, pity: {}, draws: 0, bought: {}, bids: {}, cong: {}, exams: {}, jobs: {}, lent: {},
     log: [{ year: 1000, text: `Một kiếp mới bắt đầu: ${from.name.toLowerCase()}, linh căn ${EL_NAME[el]} ${rootName(root)}.`, tone: 'mark' }],
   };
 }

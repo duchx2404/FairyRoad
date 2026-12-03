@@ -1,11 +1,12 @@
 // Bảng chiêu. Số của trạng thái (state.v): doc, chay_mau = phần công của người ra chiêu; hoi = phần khí huyết tối đa;
 // so, pha_giap, cuong = phần trăm; phan_than lấy turns làm số lần né. hoi, khien: mult nhân mức gốc (xem battle.ts).
 import type { SkillDef } from '../core/battle-types.ts';
+import { PATH_IDS, PATHS } from './paths.ts';
 
 const list: SkillDef[] = [
   { id: 'thuong', name: 'Đòn thường', about: 'Không tốn linh lực, mỗi hiệp một lần.', kind: 'danh', mult: 1, cost: 0, fx: 'chem' },
 
-  { id: 'chuong_phong', name: 'Chưởng Phong', about: 'Gom linh khí vào lòng bàn tay mà đánh. Nhập Luyện Khí là biết, không cần sách.', kind: 'danh', mult: 1.2, cost: 5, fx: 'phong' },
+  { id: 'chuong_phong', name: 'Chưởng Phong', about: 'Gom linh khí vào lòng bàn tay mà đánh. Nhập Luyện Khí là biết, không cần sách.', kind: 'danh', mult: 0.75, cost: 4, fx: 'phong' },
 
   // Kiếm Tu: sát thương thẳng, phá thủ
   { id: 'luu_thuy', name: 'Lưu Thủy Kiếm', about: 'Ba kiếm liên tiếp như nước chảy.', kind: 'lien', el: 'thuy', mult: 0.6, hits: 3, cost: 6, fx: 'thuy' },
@@ -60,7 +61,7 @@ const list: SkillDef[] = [
   { id: 'u_anh', name: 'U Ảnh Thích', about: 'Đâm ra từ trong bóng của đối thủ, bỏ qua một phần thủ.', kind: 'danh', mult: 1.3, pierce: 0.35, cost: 6, fx: 'chem' },
   { id: 'phu_van', name: 'Phù Vân Thân Pháp', about: 'Thân hóa mây, né một đòn kế tiếp.', kind: 'trang_thai', mult: 0, cost: 6, cooldown: 4, state: { id: 'phan_than', turns: 1, v: 0, chance: 1, self: true }, fx: 'phong' },
   { id: 'phong_nhan', name: 'Phong Nhận', about: 'Lưỡi gió vô hình chém liên tiếp.', kind: 'lien', el: 'phong', mult: 0.6, hits: 3, cost: 6, cooldown: 1, fx: 'phong' },
-  { id: 'kinh_hoa', name: 'Kính Hoa Thủy Nguyệt', about: 'Hoa trong gương, trăng đáy nước: mê hoặc một lượt, hai bóng phân thân đỡ đòn.', kind: 'danh', mult: 1.2, cost: 12, cooldown: 6, state: { id: 'me', turns: 1, v: 0, chance: 0.5 }, state2: { id: 'phan_than', turns: 2, v: 0, chance: 1, self: true }, ult: true, fx: 'tk_anh' },
+  { id: 'kinh_hoa', name: 'Kính Hoa Thủy Nguyệt', about: 'Hoa trong gương, trăng đáy nước: mê hoặc một lượt, hai bóng phân thân đỡ đòn.', kind: 'danh', mult: 1.4, cost: 12, cooldown: 6, state: { id: 'me', turns: 1, v: 0, chance: 0.5 }, state2: { id: 'phan_than', turns: 2, v: 0, chance: 1, self: true }, ult: true, fx: 'tk_anh' },
   { id: 'phong_loi', name: 'Phong Lôi Song Kích', about: 'Gió dẫn đường cho sét, hai đòn nối nhau.', kind: 'lien', el: 'loi', mult: 0.95, hits: 2, cost: 8, cooldown: 2, fx: 'loi' },
 
   // Yêu thú
@@ -88,5 +89,12 @@ const list: SkillDef[] = [
   { id: 'y_anh', name: 'Phong Dực Hóa Ảnh', about: 'Đôi cánh hóa tàn ảnh, né đòn kế.', kind: 'trang_thai', el: 'phong', mult: 0, cost: 4, cooldown: 4, state: { id: 'phan_than', turns: 1, v: 0, chance: 1, self: true }, fx: 'phong' },
   { id: 'y_phach', name: 'Thôn Hồn Đoạt Phách', about: 'Hút một phần hồn phách.', kind: 'danh', mult: 1.6, leech: 0.25, cost: 6, cooldown: 1, state: { id: 'so', turns: 2, v: 20, chance: 0.5 }, fx: 'phong' },
 ];
+
+/** Chiêu học từ sách: mới học chỉ phát huy một nửa mà vẫn phải hơn đòn thường, nên mức trọn cao hơn hẳn. */
+const ATTACK_K = [1.4, 1.4, 1.25, 1, 1.1], CARE_K = 1.2; // theo thứ tự chiêu trong lối
+for (const path of PATH_IDS) PATHS[path].skills.forEach(({ id }, i) => {
+  const s = list.find((x) => x.id === id)!;
+  s.mult = Math.round(s.mult * (s.kind === 'hoi' || s.kind === 'khien' ? CARE_K : ATTACK_K[i]) * 1000) / 1000;
+});
 
 export const SKILLS: Record<string, SkillDef> = Object.fromEntries(list.map((s) => [s.id, s]));

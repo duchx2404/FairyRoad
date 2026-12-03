@@ -31,7 +31,8 @@ const ITEM_IDS = new Set(ITEMS.map((i) => i.id));
 test('nội dung: đủ 150 ý tưởng đã duyệt, không lỗi, chuỗi nào cũng có người gọi', () => {
   assert.deepEqual(validateEvents(EVENTS, ITEM_IDS), []);
   // 149 chuyện tự gặp, cộng ý 136 (hậu nhân mang di vật) là chuỗi nối từ chuyện người quen qua đời.
-  assert.equal(EVENTS.filter((e) => !e.chain).length + 1, 150);
+  // Khảo hạch cho người cảnh giới cao là lối thứ hai của cùng ý khảo hạch.
+  assert.equal(EVENTS.filter((e) => !e.chain && e.id !== 'khao_hach_cao').length + 1, 150);
   assert.equal(EVENTS.filter((e) => e.chain).length, 38);
   for (const e of EVENTS) {
     assert.ok(e.choices.length >= 2, `${e.id}: ít lựa chọn`);

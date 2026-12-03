@@ -102,7 +102,8 @@ export const QUEN = [
   E('hau_nhan', 'Di vật', { chain: true },
     'Hậu nhân của {npc} tìm tới, đưa ngươi một chiếc hộp. "Người dặn, nếu có ai tới hỏi hoặc uống một chén cho người, thì đưa."',
     c('Nhận hộp', 'Trong hộp là đan người ấy để dành mà không kịp dùng, và một mẩu giấy ghi tên ngươi. | vat.tu+1 tm-4'),
-    c('Chia lại cho hậu nhân, chỉ giữ mẩu giấy', 'Người trẻ ấy vái ngươi, mắt đỏ hoe. Mẩu giấy ngươi gấp cất trong ngực áo. | tm-9')),
+    c('Chia lại cho hậu nhân, chỉ giữ mẩu giấy', 'Người trẻ ấy vái ngươi, mắt đỏ hoe. Mẩu giấy ngươi gấp cất trong ngực áo. | tm-9'),
+    c('Nhường đan, chỉ xin quyển sách dưới đáy hộp', 'Sách {npc} gom cả đời, lề ghi kín chữ nhỏ. Hậu nhân bảo trong nhà không còn ai đọc nổi. | sach.nguoi tm-3')),
 
   E('quen_that_bai', '{npc} phá cảnh bất thành', { life: ['that_bai'], cd: 2 },
     '{npc} xung kích bất thành, mang thương tích. Có người nhà tới tìm ngươi hỏi mượn thuốc.',
@@ -129,7 +130,7 @@ export const QUEN = [
 
   E('ru_tham_hiem', 'Rủ nhau một chuyến', { who: { quen: true, here: true, hc: [0, 100] }, r: [1, 9], k: 'tran thanh kinh cho tong thon quan', cd: 25 },
     '{npc} trải tấm bản đồ lên bàn, mắt sáng rực: có một hang chưa ai vào, đi hai người thì vừa.',
-    k('Đi', 'luc 12', 'Hai người lưng tựa lưng mà ra khỏi hang, đồ chia đôi, vết thương cũng chia đôi. | nam+0.1 vat.khoang+2 vat.thao+1 hc+10', 'Hang đã có chủ. {npc} kéo ngươi ra trước khi cửa sập. | nam+0.1 th+18 hc+6', 'Được ít, mệt nhiều, cười cũng nhiều. | nam+0.1 lt+12 th+6 hc+8'),
+    k('Đi', 'luc 12', 'Hai người lưng tựa lưng mà ra khỏi hang, đồ chia đôi, vết thương cũng chia đôi. Riêng quyển sách trong hốc đá, {npc} thuộc rồi nên nhường ngươi. | nam+0.1 vat.khoang+2 sach.nguoi.chieu hc+10', 'Hang đã có chủ. {npc} kéo ngươi ra trước khi cửa sập. | nam+0.1 th+18 hc+6', 'Được ít, mệt nhiều, cười cũng nhiều. | nam+0.1 lt+12 th+6 hc+8'),
     c('Góp tiền, không góp người', '{npc} về chia lại cho ngươi một phần nhỏ. | lt+20 hc+3', 'lt-10'),
     c('Can đừng đi', '{npc} gấp bản đồ, hơi tiu nghỉu. | hc-2')),
 
@@ -140,7 +141,7 @@ export const QUEN = [
     c('Để yên xem sao', 'Ngươi không chắc mình có quyền xen vào. | sau.doi_tinh_sau:1-3')),
   E('doi_tinh_sau', 'Đường đen tới ngực', { chain: true, alive: true },
     'Người nhà {npc} chạy tới tìm ngươi: đường đen ở cổ tay năm nọ đã lên tới ngực, {npc} không còn nhận ra ai.',
-    k('Dốc sức cứu', 'than 13', 'Một ngày một đêm. Đường đen lui về cổ tay rồi tan. | th+8 hc+30 tm-4', 'Ngươi giữ được mạng cho {npc}, phần còn lại phải chờ trời. | th+16 hc+15 tm+3'),
+    k('Dốc sức cứu', 'than 13', 'Một ngày một đêm. Đường đen lui về cổ tay rồi tan. {npc} tỉnh lại, đặt quyển công pháp của mình vào tay ngươi: "Ta luyện sai từ trang này. Ngươi luyện cho đúng." | th+8 hc+30 tm-4 sach.nguoi', 'Ngươi giữ được mạng cho {npc}, phần còn lại phải chờ trời. | th+16 hc+15 tm+3'),
     c('Đưa đan tĩnh tâm tốt nhất mình có', 'Chậm, nhưng vẫn kịp. | hc+20', 'vat.tinh-1'),
     c('Nói rằng mình bất lực', 'Người nhà {npc} đứng lặng một lúc rồi đi. | hc-20 tm+6')),
 
@@ -182,7 +183,8 @@ export const QUEN = [
   E('bi_tu_choi_sau', 'Món nợ đã trả', { chain: true, alive: true },
     '{npc} tìm tới, đặt trước mặt ngươi một hộp gỗ. "Người dám nhận lỗi ít lắm. Coi như ta trả ngươi cái cúi đầu hôm ấy."',
     c('Nhận', 'Trong hộp là đan phá cảnh. | vat.pha+1 hc+10'),
-    c('Xin được luận đạo một đêm thay cho hộp', 'Một đêm hơn mười năm tự mò. | tv+0.35 hc+15 tm-3')),
+    c('Xin được luận đạo một đêm thay cho hộp', 'Một đêm hơn mười năm tự mò. | tv+0.35 hc+15 tm-3'),
+    c('Hỏi {npc} nhờ đâu mà đi được xa như vậy', '{npc} bật cười, rút trong tay áo ra một quyển sờn gáy: "Nhờ bị ngươi từ chối, và nhờ quyển này." | sach.nguoi:2 hc+6')),
 ];
 
 export const THAN = [

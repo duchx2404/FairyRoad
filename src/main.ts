@@ -1,6 +1,6 @@
 // Giao diện: bản đồ bên trái, bảng nhân vật và nơi chốn bên phải.
 import { EL_NAME, fightPreview, huntHint } from './core/battle.ts';
-import { atPeak, breakPlan, scarYears, speed, speedSources } from './core/cultivation.ts';
+import { atPeak, breakPlan, healYears, scarYears, speed, speedSources } from './core/cultivation.ts';
 import { chanceLabel, checkChance, choiceBlock, fill, worstInjury } from './core/events.ts';
 import { Game, huntYears, MARKETS, sparYears } from './core/game.ts';
 import { askYears } from './core/home.ts';
@@ -8,7 +8,7 @@ import { peopleAt } from './core/people.ts';
 import { KEY } from './core/save.ts';
 import type { SectJobId } from './core/sect.ts';
 import { age, lifespan, type NpcState, type RunState } from './core/state.ts';
-import { inUse, wayOf } from './core/study.ts';
+import { inUse, tamPower, wayOf } from './core/study.ts';
 import { travelPlan } from './core/travel.ts';
 import { World, type WorldDef } from './core/world.ts';
 import { BOOKS } from './data/books.ts';
@@ -24,8 +24,8 @@ import { elSvg } from './ui/beast-art.ts';
 import { CreateBox } from './ui/create.ts';
 import { btn, coin, esc, num, pct, season, years } from './ui/html.ts';
 import { MapView } from './ui/map.ts';
-import { auctionHtml, auctionSection, farNote, homeSection, openGroups, sectSection, shelfSection } from './ui/nguon_sach.ts';
-import { soHocTab } from './ui/so_hoc.ts';
+import { auctionHtml, auctionSection, farNote, homeSection, leaving, openGroups, readBtn, sectSection, shelfSection } from './ui/nguon_sach.ts';
+import { learnable, soHocTab } from './ui/so_hoc.ts';
 import { itemSvg, waySvg } from './ui/vat.ts';
 
 const world = new World(worldJson as unknown as WorldDef);
@@ -58,14 +58,14 @@ const map = new MapView($<HTMLCanvasElement>('map'), world, (id) => {
 });
 
 function head(run: RunState): string {
-  const p = run.player;
+  const p = run.player, ready = run.dead ? 0 : learnable(game, run).length;
   return `<section><h1 class="nguoi"><i>${portraitHtml(p.path, p.gender, p.realm)}</i><span>${esc(p.name)} <span class="sub">${realmName(p.realm, p.stage)}</span></span></h1>
     <p>${season(run.year).replace('mùa', 'Mùa')}. Tuổi ${Math.floor(age(run))} / ${Math.floor(lifespan(p))}. Linh thạch ${coin(p.stones)}</p>
     <div class="bar" role="img" aria-label="Tu vi ${pct(p.progress)}"><i style="width:${p.progress * 100}%"></i></div>
     <p class="sub">Tu vi ${pct(p.progress)}. Thương thế ${Math.round(p.injury)}. Tâm ma ${Math.round(p.demon)}${p.scar >= 0.5 ? `. Vết tổn ${Math.round(p.scar)}` : ''}</p>
     ${run.dead ? `<p class="mark">Kiếp này đã hết: ${esc(run.dead.cause)}.</p>` : ''}
     ${game.message ? `<p class="msg" role="status">${esc(game.message)}</p>` : ''}
-    <nav>${(Object.keys(TAB_NAME) as Tab[]).map((t) => `<button data-act="tab" data-arg="${t}" aria-pressed="${t === tab}">${TAB_NAME[t]}</button>`).join('')}</nav></section>`;
+    <nav>${(Object.keys(TAB_NAME) as Tab[]).map((t) => `<button data-act="tab" data-arg="${t}" aria-pressed="${t === tab}">${TAB_NAME[t]}${t === 'phap' && ready ? `<span class="dem" title="Có sách học được ngay">${ready}</span>` : ''}</button>`).join('')}</nav></section>`;
 }
 
 /** Một người trong danh sách: mặt nhỏ, tên, dòng phụ. */
@@ -93,12 +93,14 @@ function placeTab(run: RunState): string {
     s += btn('go', 'Lên đường', !!plan.block || !!run.dead, true, id) + btn('me', 'Về chỗ đang đứng');
     return `${s}</section>${known ? auctionSection(game, run, id) : ''}`;
   }
-  const hunt = game.huntBlock(), hint = hunt ? '' : huntHint(run, world);
+  const hunt = game.huntBlock(), hint = hunt ? '' : huntHint(run, world), jobs = run.dead ? '' : homeSection(game);
+  // Việc ở thôn cho quyển sách đầu tiên: đứng trước Dò xét.
+  if (jobs) s += `</section>${jobs}<section>`;
   s += `<p class="sub">Ngươi đang ở đây.</p>${btn('explore', 'Dò xét quanh đây (1 mùa)', !!run.dead, true)}${btn('hunt', `Săn yêu (${years(huntYears(run.player.realm))})`, !!hunt || asking, false, '', hunt)}`;
   if (hunt) s += run.dead ? '' : `<p class="sub">${esc(hunt)}</p>`;
   else if (asking) s += `<p class="msg" role="status">Nơi đây toàn ${esc(hint)}. Thua là dễ mất mạng. Ngươi vẫn muốn săn?</p>${btn('hunt', 'Vẫn săn', false, true, 'chac')}${btn('nohunt', 'Thôi')}`;
   else s += `<p class="${hint.includes('quá sức') ? 'msg mark' : 'sub'}">Săn ở đây: ${esc(hint)}; thua có thể mất mạng.</p>`;
-  s += `</section>${run.dead ? '' : homeSection(game)}${shelfSection(game, run)}${auctionSection(game, run, id)}${sectSection(game, run)}`;
+  s += `</section>${shelfSection(game, run)}${auctionSection(game, run, id)}${sectSection(game, run)}`;
   const ppl = peopleAt(run, id);
   s += `<section><h2>Người ở đây (${ppl.length})</h2>${ppl.length ? '' : '<p class="sub">Không thấy ai.</p>'}${ppl.some((n) => n.known) ? `<p class="sub">Một lần luận bàn mất ${years(sparYears(run.player.realm))}, xin truyền sách mất ${years(askYears(run.player.realm))}.</p>` : ''}<ul>${ppl.slice(0, 30).map((n) => {
     const ask = n.known ? game.askBookBlock(n.id) : undefined;
@@ -118,7 +120,8 @@ function cultTab(run: RunState): string {
   return `<section><h2>Tốc độ tu luyện ×${num(speed(run, world), 2)}</h2>
     <p class="sub">${speedSources(run, world).map((s) => `${esc(s.label)} ×${num(s.mult, 2)}`).join(', ')}</p>
     <p class="sub">Căn cốt ${p.stats.can}, ngộ tính ${p.stats.ngo}, thần thức ${p.stats.than}, khí vận ${p.stats.khi}</p>
-    ${btn('cult', 'Bế quan 1 năm', peak || dead, !peak, '1')}${btn('cult', 'Bế quan 10 năm', peak || dead, false, '10')}${btn('rest', 'Tĩnh dưỡng 1 năm', dead, false, '1')}${btn('rest', 'Tĩnh dưỡng 10 năm', dead, false, '10')}</section>
+    ${tamPower(p).book ? '' : `<p class="msg">Chưa có tâm pháp nên tu rất chậm. ${btn('tab', learnable(game, run).length ? 'Học sách' : 'Tìm sách ở đâu', false, true, 'phap')}</p>`}
+    ${btn('cult', 'Bế quan 1 năm', peak || dead, !peak, '1')}${btn('cult', 'Bế quan 10 năm', peak || dead, false, '10')}${btn('rest', 'Tĩnh dưỡng 1 năm', dead, false, '1')}${btn('rest', 'Tĩnh dưỡng 10 năm', dead, false, '10')}${p.injury >= 0.5 ? `<p class="sub">Thương thế ${Math.round(p.injury)}: tĩnh dưỡng ${years(healYears(p))} thì lành, làm việc khác thì mất ${years(p.injury / 2)}.</p>` : ''}</section>
   <section><h2>Đột phá</h2><table>${plan.sources.map((s) => `<tr><td>${esc(s.label)}</td><td>${s.add >= 0 ? '+' : ''}${pct(s.add)}</td></tr>`).join('')}
     <tr class="mark"><td>Tỉ lệ</td><td>${plan.sources.length ? pct(plan.chance) : '-'}</td></tr></table>
     <p class="sub">${esc(plan.block ?? `Thất bại: thương thế +${plan.failInjury}, tâm ma +6${plan.failScar > 0 ? `, vết tổn +${Math.round(plan.failScar)}` : ''}.`)}</p>
@@ -162,7 +165,7 @@ function eventBox(run: RunState): string {
   if (!o) return '';
   const items = o.items.filter(([, n]) => n < 0).map(([id, n]) => `${game.items.get(id)?.name ?? id} ${n}`), got = o.items.filter(([, n]) => n > 0);
   return `<h2 id="evt">${esc(o.title)}</h2>${o.result ? `<p class="${o.result === 'success' ? 'good' : 'bad'}">${{ success: 'Thành', partial: 'Được, nhưng phải trả giá', failure: 'Không thành' }[o.result]}</p>` : ''}
-    ${o.text.map((t) => `<p>${esc(t)}</p>`).join('')}${o.changes.length || items.length ? `<p class="sub">${esc([...o.changes, ...items].join(', '))}</p>` : ''}${got.length ? `<ul class="duoc">${got.map(([id, n]) => `<li>${itemSvg(id, 40)}<span>${esc(game.items.get(id)?.name ?? id)} +${n}</span></li>`).join('')}</ul>` : ''}${run.dead ? `<p class="mark">Kiếp này đã hết: ${esc(run.dead.cause)}.</p>` : ''}<div class="choices">${btn('ok', 'Tiếp tục', false, true)}</div>`;
+    ${o.text.map((t) => `<p>${esc(t)}</p>`).join('')}${o.changes.length || items.length ? `<p class="sub">${esc([...o.changes, ...items].join(', '))}</p>` : ''}${got.length ? `<ul class="duoc">${got.map(([id, n]) => `<li>${itemSvg(id, 40)}<span>${esc(game.items.get(id)?.name ?? id)} +${n}</span>${BOOKS[id] && !run.dead && run.player.bag[id] > 0 && run.player.books[id] === undefined ? readBtn(game, id) : ''}</li>`).join('')}</ul>` : ''}${run.dead ? `<p class="mark">Kiếp này đã hết: ${esc(run.dead.cause)}.</p>` : ''}<div class="choices">${o.open === 'phap' ? btn('tab', 'Xem công pháp', false, false, 'phap') : ''}${btn('ok', 'Tiếp tục', false, true)}</div>`;
 }
 
 const logTab = (run: RunState) => `<section><h2>Nhật ký</h2><div class="log">${[...run.log].reverse().slice(0, 120)
@@ -210,14 +213,17 @@ const acts: Record<string, (arg: string) => void> = {
   new: () => {
     create.open(!!game.run && !game.run.dead);
   },
-  tab: (t) => { tab = t as Tab; render(); },
-  book: showBook,
+  tab: (t) => { tab = t as Tab; game.outcome = undefined; render(); },
+  book: (id) => { if (game.outcome) { game.outcome = undefined; tab = 'phap'; render(); } showBook(id); },
   learn: (id) => { if (game.learn(id)) showBook(id); },
   equip: (id) => void game.equip(id),
   unequip: (id) => void game.unequip(id),
   homejob: (id) => void game.homeJob(id),
   buybook: (id) => void game.buyBook(id),
   takebook: (id) => void game.takeBook(id),
+  exam: () => void game.takeExam(),
+  leave: (sure) => { leaving.on = !sure; if (sure) game.leaveSect(); else render(); },
+  stay: () => render(),
   sectjob: (id) => void game.sectJob(id as SectJobId),
   ask: (id) => void game.askBook(id),
   bidenter: () => void game.auctionEnter(),
@@ -249,6 +255,7 @@ document.addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-act]');
   if (!b || b.disabled) return;
   asking = false;
+  leaving.on = false;
   acts[b.dataset.act!]?.(b.dataset.arg ?? '');
 });
 // Phải chọn mới đi tiếp; xong rồi thì Esc là Tiếp tục. Trình duyệt vẫn cho Esc lần hai đóng hộp, nên đóng mà còn chuyện thì mở lại.

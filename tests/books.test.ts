@@ -2,30 +2,31 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { battleAct, beastFoes, estimate, humanFoes, me, playerUnit, startBattle } from '../src/core/battle.ts';
-import { breakPlan, SCAR_ADD, SCAR_MAX, scarYears, speedSources } from '../src/core/cultivation.ts';
+import { breakPlan, healYears, restHeal, SCAR_ADD, SCAR_MAX, scarYears, speedSources } from '../src/core/cultivation.ts';
 import { applyEffects, choiceBlock, unit, validateEvents } from '../src/core/events.ts';
 import { Game } from '../src/core/game.ts';
 import { askBookBlock, homeJobs } from '../src/core/home.ts';
 import { AUCTION_OPEN, auctionInfo, auctionLots, hasAuction, rivalLimit, shelf, shopLevel } from '../src/core/market.ts';
 import { addNpc } from '../src/core/npc.ts';
 import { keyed, Rng } from '../src/core/rng.ts';
-import { KEY, load, OLD3, pack, unpack } from '../src/core/save.ts';
-import { congPrice, JOB_LIMIT, libraryOf } from '../src/core/sect.ts';
+import { BACKUP, KEY, load, OLD3, pack, unpack } from '../src/core/save.ts';
+import { congPrice, EXAM_OPEN, EXAM_YEARS, JOB_LIMIT, leaveYears, libraryOf } from '../src/core/sect.ts';
 import { birthOf, createRun, giftOf, SAVE_VERSION, type Ctx, type RunState } from '../src/core/state.ts';
-import { bookPower, INNATE, masteryYears, slotsOf, SLOTS, tamFit, tamPower, wayOf } from '../src/core/study.ts';
+import { bookPower, INNATE, leanOf, masteryYears, NO_TAM, OVER_CAP, slotsOf, SLOTS, tamFit, tamPower, tamWith, wayOf } from '../src/core/study.ts';
 import type { World } from '../src/core/world.ts';
 import { BEASTS, isRunner } from '../src/data/beasts.ts';
 import { BOOK_LIST, BOOKS, type BookDef, type BookSource } from '../src/data/books.ts';
 import { ELS } from '../src/data/els.ts';
 import { EVENTS } from '../src/data/events/index.ts';
 import { gradeOf, ITEM, ITEMS, potency } from '../src/data/items.ts';
-import { ORIGIN_IDS, ORIGINS } from '../src/data/origins.ts';
+import { HOME_JOBS, ORIGIN_IDS, ORIGINS, SOLDIER_SKILLS } from '../src/data/origins.ts';
 import { npcPath, npcSkills, PATH_IDS } from '../src/data/paths.ts';
 import { REALMS, unitOf } from '../src/data/realms.ts';
 import { SKILLS } from '../src/data/skills.ts';
 import { emptyWorld, live, Mem, study, teach } from './bot.ts';
 
 const W = emptyWorld();
+const travelLen = (a: string, b: string) => W.route(a, b, 0, () => true)!.len;
 const at = (kind: string, i = 0) => W.def.places.filter((p) => p.kind === kind)[i].id;
 const game = (seed: string, set?: (r: RunState) => void, store = new Mem()) => {
   const g = new Game({ store, world: W, events: EVENTS, items: ITEMS });
@@ -53,7 +54,7 @@ test('sách: đủ 40 chiêu × ba ấn bản, mọi chiêu người chơi có s
   }
   assert.equal(BOOK_LIST.filter((b) => b.kind === 'tam' && b.need === 0).length, 9);
   assert.equal(new Set(BOOK_LIST.filter((b) => b.kind === 'tam' && b.need === 2).map((b) => b.name.split(' (')[0])).size, 8);
-  for (const e of [1, 2]) for (const s of paths) assert.ok(BOOKS[`s_${s}_${e}`].cap < BOOKS[`s_${s}_${e + 1}`].cap && BOOKS[`s_${s}_${e}`].price < BOOKS[`s_${s}_${e + 1}`].price);
+  for (const e of [1, 2]) for (const s of paths) assert.ok(BOOKS[`s_${s}_${e}`].cap < BOOKS[`s_${s}_${e + 1}`].cap && 2 * BOOKS[`s_${s}_${e}`].price < BOOKS[`s_${s}_${e + 1}`].price && BOOKS[`s_${s}_${e}`].price < BOOKS[`s_${s}_${e + 1}`].price);
   for (const el of ELS) assert.ok(BOOK_LIST.filter((b) => b.kind === 'tam' && tamFit(b, el) === 1).length === 4, el);
 });
 
@@ -78,10 +79,11 @@ test('mọi sách có nguồn thật; nơi nhỏ không bán; chân bản hiếm
   for (const f of W.def.factions!.filter((x) => x.kind === 'tong')) for (const id of libraryOf(f)) put(id, 'thu_cac');
   for (const o of ORIGIN_IDS) for (const el of ELS) { const id = giftOf(o, el); if (id) put(id, 'xuat_than'); }
   put('t_vo', 'que');
+  for (const s of SOLDIER_SKILLS) put(`s_${s}_1`, 'que');
   for (const b of BOOK_LIST) {
     assert.ok(real.get(b.id)?.size, `${b.id} không có nguồn`);
     for (const s of real.get(b.id)!) assert.ok(b.src.includes(s), `${b.id} ${s}`);
-    for (const s of ['ke', 'dau_gia'] as const) assert.equal(b.src.includes(s), real.get(b.id)!.has(s), `${b.id} khai ${s}`);
+    for (const s of ['ke', 'dau_gia', 'thu_cac', 'xuat_than', 'que'] as const) assert.equal(b.src.includes(s), real.get(b.id)!.has(s), `${b.id} khai ${s}`);
   }
 });
 
@@ -99,7 +101,9 @@ test('trời gieo: tất định, đủ tám xuất thân, không chọn lối; 
     else {
       assert.equal(ORIGINS[b.origin].gift, 'duong');
       const goal = Object.entries(run.map).find(([, v]) => v === 'nghe')![0];
-      assert.ok(['cho', 'kinh'].includes(W.place(goal).kind));
+      assert.ok(['cho', 'kinh', 'thanh'].includes(W.place(goal).kind));
+      const best = Math.min(...W.def.places.filter((x) => ['cho', 'kinh', 'thanh'].includes(x.kind)).sort((a, c) => Math.hypot(a.x - W.place(run.place).x, a.y - W.place(run.place).y) - Math.hypot(c.x - W.place(run.place).x, c.y - W.place(run.place).y)).slice(0, 12).map((x) => W.route(run.place, x.id, 0, () => true)?.len ?? Infinity));
+      assert.ok(travelLen(run.place, goal) <= best * 1.5 + 1e-6, 'không chỉ tới nơi xa khi có nơi gần');
       assert.ok(W.route(run.place, goal, 0, (id) => run.map[id] === 'den'));
     }
   }
@@ -137,12 +141,17 @@ test('học: đủ cảnh giới, có sách, không tốn thời gian, sách kh�
   assert.ok(g.equip('s_ngu_kiem_1'));
   g.rest(need);
   assert.equal(p().books.s_ngu_kiem_1, 1);
-  assert.ok(g.run!.log.some((l) => /nhập cốt/.test(l.text)));
-  // Bản tốt hơn của chiêu đã luyện: giữ độ thuần, thay luôn chỗ.
+  assert.ok(g.run!.log.some((l) => /luyện thuần/.test(l.text)));
+  // Bản tốt hơn của chiêu đã luyện: giữ một phần chỗ thuần; còn yếu hơn bản cũ thì để người chơi tự đổi.
   give(g.run!, 's_ngu_kiem_3');
   assert.ok(g.learn('s_ngu_kiem_3'));
-  assert.deepEqual([p().books.s_ngu_kiem_3, p().mach.chieu], [1, ['s_ngu_kiem_3']]);
-  assert.match(g.equipBlock('s_ngu_kiem_1')!, /bản khác/);
+  assert.deepEqual([p().books.s_ngu_kiem_3, p().mach.chieu], [0.75, ['s_ngu_kiem_1']]);
+  assert.ok(g.equip('s_ngu_kiem_3'));
+  assert.deepEqual(p().mach.chieu, ['s_ngu_kiem_3'], 'đổi bản thì thế chỗ, không chiếm thêm ô');
+  // Bản cũ đã quá trần thì bản mới thế chỗ ngay.
+  const h = game('hoc2', (r) => { r.player.realm = 4; r.player.bag = {}; give(r, 's_ngu_kiem_1', 's_ngu_kiem_3'); r.player.books = { s_ngu_kiem_1: 1 }; r.player.mach = { chieu: ['s_ngu_kiem_1'] }; });
+  assert.ok(h.learn('s_ngu_kiem_3'));
+  assert.deepEqual(h.run!.player.mach.chieu, ['s_ngu_kiem_3']);
   // Phàm nhân chưa có đòn bẩm sinh.
   p().realm = 0;
   assert.ok(!playerUnit(g.run!).skills.includes(INNATE));
@@ -169,6 +178,9 @@ test('ô chiêu theo cảnh giới, một tuyệt kỹ, khoá bán, mất sách 
   assert.equal(wayOf(p()), 'kiem');
   g.unequip('s_luu_thuy_1'); g.unequip('s_ngu_kiem_1');
   assert.equal(wayOf(p()), 'kiem', 'hoà thì giữ lối cũ');
+  p().books.s_dia_chan_1 = 0.9;
+  assert.equal(wayOf(p()), 'the', 'hoà số ô thì theo lối luyện thuần hơn');
+  p().books.s_dia_chan_1 = 0.5;
   g.unequip('s_van_kiem_1');
   assert.deepEqual([wayOf(p()), p().path], ['the', 'the']);
   g.run!.place = at('hang');
@@ -188,8 +200,8 @@ test('uy chiêu: thuần × hợp hệ × trần ấn bản; vào đúng sát th
   const power = (id: string) => bookPower(p, id).total, near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-9, `${a} ${b}`);
   near(power('s_canh_kim_3'), 1.1);
   near(power('s_van_moc_3'), 0.85);
-  near(power('s_ngu_kiem_1'), 0.8 ** 2); // chép tay của chiêu Luyện Khí theo tới Trúc Cơ
-  near(power('s_ngu_kiem_2'), 0.8);
+  near(power('s_ngu_kiem_1'), OVER_CAP ** 2); // chép tay của chiêu Luyện Khí theo tới Trúc Cơ
+  near(power('s_ngu_kiem_2'), 0.8 * OVER_CAP); // toàn bản theo tới Kết Đan
   for (const id of Object.keys(p.books)) near(bookPower(p, id).parts.reduce((a, x) => a * x.mult, 1), power(id));
   p.stats = { can: 10, ngo: 10, than: 10, khi: 10 };
   teach(run, 'dan');
@@ -203,27 +215,55 @@ test('uy chiêu: thuần × hợp hệ × trần ấn bản; vào đúng sát th
   assert.ok(estimate(run, u, 'hoa_cau', f).v > 0, 'thiếu uy coi là 1');
 });
 
+test('chiêu mới học một nửa vẫn hơn đòn thường và Chưởng Phong; uy nhân sau thủ', () => {
+  for (const path of PATH_IDS) for (const s of npcSkills(path, 9, 3)) {
+    const b = BOOKS[`s_${s}_1`], def = SKILLS[s], run = createRun({ seed: 'moi', name: 'a', gender: 'nam' }, W), p = run.player;
+    if (!['danh', 'lien', 'doc'].includes(def.kind)) continue;
+    Object.assign(p, { realm: b.need, stage: 0, el: b.el ?? 'kim', bag: { [b.id]: 1 }, books: { [b.id]: 0.5 }, mach: { chieu: [b.id] }, stats: { can: 10, ngo: 10, than: 10, khi: 10 } });
+    const ctx = ctxOf(run);
+    startBattle(ctx, { cause: { by: 'san' }, foes: beastFoes(ctx, { realm: b.need, stage: () => 0, k: 1, n: 1, place: W.place(at('rung')), beast: 'hac_lang' }) });
+    const u = me(run.battle!), f = run.battle!.units[1];
+    f.el = undefined; u.atk *= 100; f.def = u.def * 100; // số lớn để khỏi lệch vì làm tròn
+    const dot = [def.state, def.state2].reduce((a, st) => a + (st && (st.id === 'doc' || st.id === 'chay_mau') ? u.atk * st.v * st.turns * u.power![s] : 0), 0);
+    const v = estimate(run, u, s, f).v + dot, plain = estimate(run, u, 'thuong', f).v, palm = estimate(run, u, INNATE, f).v;
+    assert.ok(palm < plain, 'đòn bẩm sinh yếu hơn đòn thường');
+    assert.ok(v > palm, `${s}: ${v} ${palm}`);
+    if (b.need <= 2 || def.ult) assert.ok(v > plain || s === 'kinh_hoa', `${s}: ${v} ${plain}`);
+    u.power![s] = 1;
+    assert.ok(Math.abs(estimate(run, u, s, f).v / (estimate(run, { ...u, power: { [s]: 0.5 } }, s, f).v) - 2) < 0.02, 'một nửa uy là một nửa hiệu quả, kể cả trước thủ');
+  }
+});
+
 test('tâm pháp: hợp hệ thuần trọn đúng ×1, không bao giờ hơn; chưa có thì rất chậm và khó đột phá', () => {
   const run = createRun({ seed: 'tam', name: 'a', gender: 'nam' }, W), p = run.player;
   for (const el of ELS) for (let realm = 0; realm <= 9; realm++) {
     Object.assign(p, { el, realm, bag: {}, books: {}, mach: { chieu: [] } });
-    assert.equal(tamPower(p).total, 0.3);
+    assert.equal(tamPower(p).total, NO_TAM);
     for (const b of BOOK_LIST.filter((x) => x.kind === 'tam' && x.need <= realm)) {
       p.bag = { [b.id]: 1 }; p.books = { [b.id]: 1 }; p.mach = { tam: b.id, chieu: [] };
       const t = tamPower(p).total;
-      assert.ok(t <= 1 && t >= 0.3, b.id);
+      assert.ok(t <= 1 && t >= NO_TAM, b.id);
+      assert.ok(realm > b.cap || tamWith(p, b, 0.5).total > NO_TAM, 'mới học cũng hơn không có');
       if (b.el === el && realm <= b.cap) assert.equal(t, 1, b.id);
       if (b.el !== el) assert.ok(t < 1);
+      if (b.el && realm <= 2 && b.need === 0) assert.ok(t > tamWith(p, BOOKS.t_vo, 1).total, 'Thanh Tâm Dẫn Khí Thuật kém nhất');
     }
   }
   const g = game('tam2', (r) => { r.player.bag = {}; r.player.progress = 1; });
   const none = breakPlan(g.run!);
   assert.ok(none.sources.some((s) => s.label === 'Chưa có tâm pháp' && s.add < -0.25));
-  assert.ok(speedSources(g.run!, W).some((s) => s.label === 'Tâm pháp' && s.mult === 0.3));
+  assert.ok(speedSources(g.run!, W).some((s) => s.label === 'Tâm pháp' && s.mult === NO_TAM));
   give(g.run!, `t_${g.run!.player.el}`);
   g.learn(`t_${g.run!.player.el}`);
   g.run!.player.books[`t_${g.run!.player.el}`] = 1;
   assert.ok(breakPlan(g.run!).chance > none.chance + 0.25);
+  const why = () => breakPlan(g.run!).sources.find((s) => /^Tâm pháp/.test(s.label))?.label;
+  assert.equal(why(), undefined);
+  give(g.run!, 't_vo');
+  g.learn('t_vo'); g.equip('t_vo');
+  assert.equal(why(), 'Tâm pháp chưa thuần, không hợp linh căn');
+  g.run!.player.books.t_vo = 1;
+  assert.equal(why(), 'Tâm pháp không hợp linh căn');
 });
 
 test('đột phá: chỉ thêm ô, không thêm chiêu; hỏng thì vết tổn trừ tỉ lệ, tĩnh dưỡng và đan chữa được', () => {
@@ -233,6 +273,10 @@ test('đột phá: chỉ thêm ô, không thêm chiêu; hỏng thì vết tổn 
     const p = () => g.run!.player, before = playerUnit(g.run!).skills.filter((x) => x !== INNATE), books = Object.keys(p().books), realm = p().realm, plan = breakPlan(g.run!);
     g.breakthrough();
     if (g.run!.dead) continue;
+    assert.equal(g.outcome!.title, 'Đột phá');
+    assert.equal(g.outcome!.result, p().realm > realm ? 'success' : 'failure');
+    assert.ok(g.outcome!.text.length && g.outcome!.changes.length);
+    assert.equal(g.outcome!.changes.includes('Thêm một ô chiêu'), p().realm > realm && slotsOf(p().realm) > slotsOf(realm));
     assert.deepEqual(playerUnit(g.run!).skills.filter((x) => x !== INNATE), before, 'không đột phá nào cho chiêu');
     assert.deepEqual(Object.keys(p().books), books);
     if (p().realm > realm) {
@@ -265,6 +309,16 @@ test('đột phá: chỉ thêm ô, không thêm chiêu; hỏng thì vết tổn 
   assert.ok(breakPlan(g.run!).chance > 0);
 });
 
+test('tĩnh dưỡng lành nhanh hơn hẳn làm việc khác, báo đúng thời gian', () => {
+  for (const realm of [0, 1, 3, 5]) {
+    const g = game(`td${realm}`, (r) => { r.player.realm = realm; r.player.injury = 40; r.player.lifeBonus = 500; }), y = healYears(g.run!.player);
+    assert.ok(restHeal(realm) > 2 && Math.abs(y - 40 / restHeal(realm)) < 1e-9);
+    g.rest(y / 2);
+    assert.ok(Math.abs(g.run!.player.injury - 20) < 1e-6, `${g.run!.player.injury}`);
+  }
+  assert.ok(restHeal(0) > restHeal(3) && restHeal(1) >= 10);
+});
+
 // ---------- Nguồn sách ----------
 
 test('thôn khởi đầu: tâm pháp và chiêu đầu tiên không phải mua, mỗi việc một lần, chỉ ở thôn cũ', () => {
@@ -281,6 +335,11 @@ test('thôn khởi đầu: tâm pháp và chiêu đầu tiên không phải mua,
     }
     const kinds = Object.keys(g.run!.player.bag).map((id) => BOOKS[id]?.kind);
     assert.ok(kinds.includes('tam') && kinds.includes('chieu'));
+    // Bán mất tâm pháp thì thầy đồ chép lại, chiêu thì không.
+    const tam = Object.keys(g.run!.player.bag).filter((id) => BOOKS[id]?.kind === 'tam');
+    const lost = structuredClone(g.run!);
+    for (const id of tam) delete lost.player.bag[id];
+    assert.deepEqual(HOME_JOBS.map((j) => !homeJobs(lost).find((x) => x.id === j.id)!.block), HOME_JOBS.map((j) => j.gives === 'tam'));
     g.run!.place = at('thanh');
     assert.deepEqual(homeJobs(g.run!), []);
     assert.equal(g.homeJob('thay_do'), false);
@@ -331,6 +390,7 @@ test('đấu giá: lịch tất định, hạn mức kín, thắng mới trừ t
       const lots = auctionLots(g.run!, W, place, auctionInfo(g.run!, W)!.term);
       assert.ok(lots.length >= 4 && lots.every((l) => ITEM.get(l.id) && l.start > 0 && l.step > 0 && l.start < l.value));
       assert.ok(lots.every((l) => !BOOKS[l.id] || BOOKS[l.id].edition >= 2));
+      assert.equal(new Set(lots.map((l) => l.id)).size, lots.length, 'không món nào trùng');
       const year = g.run!.year;
       assert.ok(g.auctionEnter(), g.message);
       assert.ok(g.run!.year - year < 0.1);
@@ -362,6 +422,13 @@ test('đấu giá: lịch tất định, hạn mức kín, thắng mới trừ t
   assert.match(poor.auctionView()!.block!, /Cần/);
   assert.ok(poor.auction({ do: 've' }));
   assert.equal(poor.run!.auction, undefined);
+  // Người thật chỉ theo tới số tiền hợp cảnh giới; luôn còn một khách vô danh.
+  const real = open('dg-that');
+  for (let i = 0; i < 12; i++) addNpc(real.run!, { id: `r${i}`, name: `R${i}`, gender: 'nam', age: 60, talent: 1, realm: 2, place });
+  assert.ok(real.auctionEnter(), real.message);
+  const ra = real.run!.auction!;
+  assert.ok(ra.rivals.some((r) => r.npc) && !ra.rivals[0].npc);
+  for (const [i, r] of ra.rivals.entries()) if (r.npc) assert.ok(rivalLimit(real.run!, ra, 0, i, { id: 'x', value: 1e6, start: 1, step: 1 }) <= 200 * unitOf(2));
   const n = W.def.places.filter((p) => p.kind === 'thanh' && hasAuction('dg0', p)).length;
   assert.ok(n >= 8 && n <= 34, `${n} thành có đấu giá`);
 });
@@ -372,9 +439,8 @@ test('Tàng Kinh Các: người ngoài thấy cửa và lý do; đệ tử đổ
   assert.ok(!l.member && /Chỉ đệ tử/.test(l.block!) && !l.books.length);
   assert.ok(g.sectJobs().every((j) => /Chỉ đệ tử/.test(j.block!)));
   assert.equal(g.takeBook('t_kim'), false);
-  g.run!.active = { id: 'khao_hach' };
   g.run!.player.stats.ngo = 99;
-  for (let i = 0; i < 9 && !g.run!.flags.ky_danh; i++) { g.run!.active = { id: 'khao_hach' }; g.choose(2); }
+  for (let i = 0; i < 9 && !g.run!.flags.ky_danh; i++) { const e = g.exam()!; if (!e.open || e.block) g.run!.year = e.next; assert.ok(g.takeExam(), g.message); g.choose(2); }
   assert.equal(g.run!.flags.ky_danh, place, 'cờ lưu mã nơi');
   l = g.library()!;
   assert.ok(l.member && !l.block && l.books.length > 3);
@@ -404,6 +470,49 @@ test('Tàng Kinh Các: người ngoài thấy cửa và lý do; đệ tử đổ
   assert.ok(BOOK_LIST.every((x) => congPrice(x) >= 1));
 });
 
+test('khảo hạch: theo kỳ tất định, mỗi kỳ một lần, không giới hạn tuổi và cảnh giới; rời tông được, có giá', () => {
+  const place = at('tong'), other = at('tong', 1);
+  for (const [realm, age] of [[0, 14], [2, 110], [3, 300], [7, 4000]]) {
+    let g = game(`kh${realm}`, (r) => { r.place = place; r.player.realm = realm; r.player.born = r.year - age; r.player.stats = { can: 40, ngo: 40, than: 40, khi: 40 }; teach(r, 'kiem'); });
+    const e = g.exam()!;
+    assert.equal(e.to - (e.next - EXAM_YEARS), EXAM_OPEN);
+    assert.ok(e.books > 0 && e.paths.length);
+    g.run!.year = e.next - 0.01;
+    assert.match(g.exam()!.block!, /Chưa tới kỳ/);
+    assert.equal(g.takeExam(), false);
+    g.run!.year = e.next;
+    assert.ok(g.takeExam(), g.message);
+    assert.equal(g.run!.active!.id, realm <= 2 ? 'khao_hach' : 'khao_hach_cao');
+    g.choose(g.events.get(g.run!.active!.id)!.choices.length - 1);
+    assert.equal(g.run!.flags.ky_danh, undefined, 'chỉ xem thì không vào');
+    assert.match(g.exam()!.block!, /Đã dự/);
+    for (let i = 0; i < 12 && !g.run!.flags.ky_danh && !g.run!.dead; i++) {
+      g.run!.year = g.exam()!.next;
+      assert.ok(g.takeExam(), g.message);
+      g.choose(realm <= 2 ? 2 : 1);
+    }
+    assert.equal(g.run!.flags.ky_danh, place, `cảnh giới ${realm}, tuổi ${age}`);
+    assert.equal(g.exam(), undefined);
+    assert.ok(g.library()!.member);
+    g.run!.cong[place] = 33;
+    g.run!.place = other;
+    assert.match(g.exam()!.block!, /xin rời tông trước/);
+    assert.equal(g.leaveSect(), false);
+    g.run!.place = place;
+    const year = g.run!.year;
+    assert.ok(g.leaveSect(), g.message);
+    assert.ok(g.run!.year - year >= leaveYears(realm) - 1e-9);
+    assert.deepEqual([g.run!.flags.ky_danh, g.run!.cong[place], g.library()!.member], [undefined, undefined, false]);
+    g.run!.place = other;
+    assert.ok(!/rời tông/.test(g.exam()!.block ?? ''));
+  }
+  // Người cao cảnh giới có đường đánh thử, thua không mất mạng.
+  const fight = game('kh-danh', (r) => { r.place = place; r.player.realm = 4; r.active = { id: 'khao_hach_cao' }; teach(r, 'kiem'); });
+  assert.ok(fight.choose(0));
+  assert.equal(fight.run!.battle!.lethal, false);
+  assert.ok(EVENTS.filter((e) => e.direct).every((e) => e.id.startsWith('khao_hach')));
+});
+
 test('việc tông: có công, có giá thật, có hạn mỗi kỳ', () => {
   const place = at('tong'), set = (realm: number) => (r: RunState) => { r.place = place; r.player.realm = realm; r.flags.ky_danh = place; r.player.bag = { thao: 9, khoang: 9, 'thao.2': 9, 'khoang.2': 9 }; teach(r, 'kiem'); };
   const g = game('viec', set(1)), cong = () => g.run!.cong[place] ?? 0;
@@ -419,6 +528,7 @@ test('việc tông: có công, có giá thật, có hạn mỗi kỳ', () => {
   assert.ok(g.sectJob('san'), g.message);
   assert.deepEqual([g.run!.battle!.cause.by, g.run!.battle!.units[1].realm], ['tong', 1]);
   assert.ok(g.run!.battle!.units.slice(1).every((u) => BEASTS[u.beast!].icon !== 'cay'));
+  assert.equal(g.run!.battle!.units.length, 2, 'một con');
   g.run!.battle!.end = 'thoat';
   g.battle({ do: 'dong' });
   assert.equal(cong(), had, 'không thắng thì không có công');
@@ -428,6 +538,13 @@ test('việc tông: có công, có giá thật, có hạn mỗi kỳ', () => {
   let n = 0;
   while (g.sectJob('nop')) n++;
   assert.ok(n >= 1 && n <= JOB_LIMIT);
+  // Phàm nhân trực gác cũng có lúc phải đánh; công theo cỡ tông chứ không theo người.
+  let risk = 0;
+  for (let i = 0; i < 60; i++) { const x = game(`pn${i}`, set(0)); x.sectJob('gac'); if (x.run!.battle) risk++; }
+  assert.ok(risk > 5, `${risk}`);
+  const size = (realm: number, tier: number) => { const x = game('co', set(realm)); x.run!.place = W.def.factions!.find((f) => f.kind === 'tong' && f.tier === tier)!.seat; return x.sectJobs().find((j) => j.id === 'gac')!.cong; };
+  assert.equal(size(7, 1), size(2, 1));
+  assert.ok(size(7, 3) > size(7, 2) && size(7, 2) > size(7, 1));
   let fights = 0, won = 0;
   for (let i = 0; i < 60; i++) {
     const x = game(`gac${i}`, set(2));
@@ -456,6 +573,11 @@ test('người quen truyền: đúng lối, đủ hảo cảm, mỗi người m�
   const path = npcPath(g.run!.seed, { id: 'n' }, W);
   teach(g.run!, PATH_IDS.find((p) => p !== path)!);
   assert.match(why()!, /Khác lối/);
+  for (const id of [...g.run!.player.mach.chieu]) g.unequip(id);
+  assert.match(why()!, /Khác lối/, 'tháo hết chiêu không lách được');
+  g.run!.player.bag = {};
+  assert.match(why()!, /Khác lối/, 'bán sách cũng không');
+  assert.equal(leanOf(g.run!.player).length, 1);
   Object.assign(g.run!.player, { mach: { chieu: [] }, books: {}, bag: {} });
   assert.ok(g.askBook('n'), g.message);
   const got = Object.keys(g.run!.player.bag).map((id) => BOOKS[id]);
@@ -468,7 +590,8 @@ test('sự kiện cho sách thật: sáu chuyện cũ, sách theo bộ lọc, h�
   const six = ['thu_lau', 'tang_kinh_chay', 'gia_pha_sau', 'dao_mon_sau', 'bich_hoa_sau', 'thanh_co_cat'];
   const list = EVENTS.filter((e) => JSON.stringify(e).includes('"do":"book"')).map((e) => e.id);
   for (const id of six) assert.ok(list.includes(id), id);
-  assert.ok(list.length >= 9, list.join());
+  assert.ok(list.length >= 13, list.join());
+  assert.ok(EVENTS.filter((e) => /"by":"nguoi"/.test(JSON.stringify(e))).length >= 4, 'sách theo lối người trong chuyện');
   const bad = (by: string) => validateEvents([{ id: 'x', title: '', text: '', weight: 1, choices: [{ text: 'a', success: [{ do: 'book', by }] }] }], new Set());
   assert.deepEqual([bad('hop').length, bad('nguoi').length, bad('la').length, bad('t_kim').length], [0, 1, 1, 0]);
   const near: BookDef[] = [];
@@ -487,7 +610,7 @@ test('sự kiện cho sách thật: sáu chuyện cũ, sách theo bộ lọc, h�
     Object.assign(p, { books: {}, mach: { chieu: [] } });
     const [b] = draw([{ do: 'book', by: 'hop', kind: 'chieu', edition: 2, learn: true }]);
     assert.ok(b.edition === 2);
-    assert.equal(p.books[b.id], b.need <= realm ? 0.5 : undefined);
+    assert.equal(p.books[b.id], realm >= 1 ? 1 : undefined, 'lĩnh ngộ thì học được ngay và thuần trọn');
   }
   assert.ok(near.length === 80);
   // Giá trong sự kiện theo cỡ việc ở nơi, vật theo phẩm.
@@ -566,7 +689,10 @@ test('nâng bản lưu 3 → 4: chiêu đã mở thành sách toàn bản thuầ
   for (const path of PATH_IDS) for (const [realm, stage] of [[0, 0], [1, 0], [1, 2], [2, 0], [3, 1], [4, 0], [6, 2], [9, 3]]) {
     const run = unpack(boxed(v3(path, realm, stage))), p = run.player, want = npcSkills(path, realm, stage);
     assert.equal(run.version, SAVE_VERSION);
-    assert.deepEqual(p.mach.chieu, want.map((s) => `s_${s}_2`));
+    // Bản đã quá trần thì đổi lấy chân bản, sức không tụt.
+    assert.deepEqual(p.mach.chieu, want.map((s, i) => `s_${s}_${realm > [1, 1, 2, 3, 4][i] + 2 ? 3 : 2}`));
+    if (realm <= 7) for (const id of p.mach.chieu) assert.ok(BOOKS[id].cap >= realm, id);
+    assert.ok(run.log.some((l) => /Chiêu cũ nay nằm trong sách/.test(l.text)));
     for (const id of [...p.mach.chieu, 't_loi']) assert.deepEqual([p.bag[id], p.books[id]], [1, 1]);
     assert.equal(tamPower(p).total, 1, 'nhịp tu của kiếp cũ không tụt');
     assert.deepEqual([p.books.t_loi && 't_loi', p.origin, p.scar, p.path, (p as unknown as { fails?: number }).fails], ['t_loi', 'cu', 0, path, undefined]);
@@ -592,11 +718,30 @@ test('nâng bản lưu 3 → 4: chiêu đã mở thành sách toàn bản thuầ
   assert.deepEqual(unpack(pack(a)), a);
 });
 
+test('bản lưu 4 → 5: kiếp thường giữ nguyên sách, kiếp cũ chuyển thì đổi bản quá trần; dự phòng đời 3 cũng được cất', () => {
+  const four = (origin: string) => {
+    const d = JSON.parse(JSON.stringify(createRun({ seed: 'bon', name: 'a', gender: 'nam' }, W))) as Record<string, unknown> & { player: RunState['player'] };
+    delete d.exams; d.version = 4;
+    Object.assign(d.player, { origin, realm: 5, bag: { s_luu_thuy_2: 1, s_pha_thien_2: 1 }, books: { s_luu_thuy_2: 1, s_pha_thien_2: 1 }, mach: { chieu: ['s_luu_thuy_2', 's_pha_thien_2'] } });
+    return unpack(boxed(d));
+  };
+  assert.deepEqual([four('thu_dong').player.mach.chieu, four('thu_dong').exams], [['s_luu_thuy_2', 's_pha_thien_2'], {}]);
+  const cu = four('cu').player;
+  assert.deepEqual([cu.mach.chieu, cu.bag, cu.books], [['s_luu_thuy_3', 's_pha_thien_2'], { s_luu_thuy_3: 1, s_pha_thien_2: 1 }, { s_luu_thuy_3: 1, s_pha_thien_2: 1 }]);
+  const store = new Mem(), raw = boxed(v3('kiem', 3, 0));
+  store.setItem(KEY, '{"app":"tienlo2","sum":"x","body":"{}"}');
+  store.setItem(BACKUP, raw);
+  const g = new Game({ store, world: W, events: EVENTS, items: ITEMS });
+  assert.ok(g.run);
+  assert.equal(store.getItem(OLD3), raw);
+});
+
 test('nạp kiếp đời 3: cất nguyên bản một lần, đổi cờ ký danh sang mã nơi, đánh dở vẫn đánh tiếp', () => {
   const store = new Mem(), raw = boxed(v3('quy', 3, 1));
   store.setItem(KEY, raw);
   let g = new Game({ store, world: W, events: EVENTS, items: ITEMS });
   assert.equal(store.getItem(OLD3), raw);
+  assert.match(g.message!, /Chiêu cũ nay nằm trong sách/);
   assert.equal(g.run!.flags.ky_danh, at('tong'));
   assert.ok(W.def.starts!.includes(g.run!.home!));
   assert.ok(g.rest(1), g.message);

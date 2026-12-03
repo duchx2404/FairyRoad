@@ -1,5 +1,6 @@
 // Sách công pháp. Chiêu nằm trong sách: 40 chiêu × ba ấn bản sinh từ bảng lối tu; tâm pháp viết tay.
 import type { El, PathId } from '../core/battle-types.ts';
+import { ORIGINS, SOLDIER_SKILLS } from './origins.ts';
 import { PATH_IDS, PATHS } from './paths.ts';
 import { UNIT } from './realms.ts';
 import { SKILLS } from './skills.ts';
@@ -28,9 +29,10 @@ export interface BookDef {
 export const EDITION_NAME = ['', 'chép tay', 'toàn bản', 'chân bản'];
 const TOP = 9; // trần một giới
 const EDS: readonly Edition[] = [1, 2, 3];
-/** Giá theo ấn bản, nhân cỡ linh thạch của cảnh giới cần. */
-const SKILL_PRICE = [0, 35, 100, 400];
-const TAM_PRICE = [0, 60, 160, 600];
+/** Giá theo ấn bản, nhân cỡ linh thạch của cảnh giới cần; chân bản nhân cỡ của ba cảnh giới sau, vì theo được lâu. */
+const SKILL_PRICE = [0, 35, 100, 100];
+const TAM_PRICE = [0, 60, 160, 200];
+const priceOf = (table: readonly number[], need: number, edition: Edition): number => table[edition] * UNIT[need + (edition === 3 ? 3 : 0)];
 
 const list: BookDef[] = [];
 
@@ -62,19 +64,23 @@ export const TAM_ELS = Object.keys(BASIC) as El[];
 for (const el of TAM_ELS) basic(`t_${el}`, BASIC[el][0], BASIC[el][1], el, 45, ['xuat_than', 'ke', 'thu_cac', 'su_kien'], { mp: 1, regen: 0.1 });
 for (const el of TAM_ELS) for (const edition of EDS) list.push({
   id: `t2_${el}_${edition}`, name: `${MID[el][0]} (${EDITION_NAME[edition]})`, about: MID[el][1], kind: 'tam', school: 'chung', el, ...(el === 'tho' && { ngu: true }),
-  need: 2, cap: [0, 4, 6, TOP][edition], edition, price: TAM_PRICE[edition] * UNIT[2], pas: { mp: 4, regen: 0.4 },
-  src: ([[], ['ke', 'thu_cac', 'su_kien'], ['ke', 'dau_gia', 'thu_cac', 'su_kien'], ['dau_gia', 'thu_cac']] as BookSource[][])[edition],
+  need: 2, cap: [0, 4, 6, TOP][edition], edition, price: priceOf(TAM_PRICE, 2, edition), pas: { mp: 4, regen: 0.4 },
+  // Không tông vừa, tông lớn nào hệ phong hay băng: bản tốt của hai hệ ấy chỉ có ở kệ, đấu giá, sự kiện.
+  src: ([[], ['ke', 'thu_cac', 'su_kien'], ['ke', 'dau_gia', 'thu_cac', 'su_kien'], ['dau_gia', 'thu_cac']] as BookSource[][])[edition].filter((s) => s !== 'thu_cac' || edition === 1 || (el !== 'phong' && el !== 'bang')),
 });
 
 // ---------- Chiêu ----------
 /** Cảnh giới cần để học chiêu thứ mấy của một lối. */
 const SKILL_NEED = [1, 1, 2, 3, 4];
+/** Chân bản hệ phong, lôi của Ảnh Tu: sáu đại tông không tông nào giữ. */
+const NO_SECT = ['phong_nhan', 'phong_loi'];
+const GIFTS = new Set(Object.values(ORIGINS).map((o) => o.gift));
 for (const path of PATH_IDS) PATHS[path].skills.forEach(({ id }, i) => {
   const s = SKILLS[id], need = SKILL_NEED[i];
   for (const edition of EDS) list.push({
     id: `s_${id}_${edition}`, name: `${s.name} (${EDITION_NAME[edition]})`, about: s.about, kind: 'chieu', school: path, ...(s.el && { el: s.el }),
-    need, cap: [0, need + 1, need + 3, TOP][edition], edition, price: Math.round(SKILL_PRICE[edition] * UNIT[need] * (s.ult ? 1.5 : 1)), skill: id,
-    src: [...([[], ['ke', 'thu_cac', 'roi', 'su_kien', 'truyen'], ['ke', 'dau_gia', 'thu_cac', 'su_kien', 'truyen'], ['ke', 'dau_gia', 'thu_cac']] as BookSource[][])[edition], ...(edition === 1 && need === 1 ? ['xuat_than', 'que'] as BookSource[] : [])],
+    need, cap: [0, need + 1, need + 2, Math.min(TOP, need + 6)][edition], edition, price: Math.round(priceOf(SKILL_PRICE, need, edition) * (s.ult ? 1.5 : 1)), skill: id,
+    src: [...([[], ['ke', 'thu_cac', 'roi', 'su_kien', 'truyen'], ['ke', 'dau_gia', 'thu_cac', 'su_kien', 'truyen'], ['ke', 'dau_gia', 'thu_cac']] as BookSource[][])[edition].filter((x) => x !== 'thu_cac' || edition < 3 || !NO_SECT.includes(id)), ...(edition === 1 && GIFTS.has(id) ? ['xuat_than'] as const : []), ...(edition === 1 && SOLDIER_SKILLS.includes(id) ? ['que'] as const : [])],
   });
 });
 

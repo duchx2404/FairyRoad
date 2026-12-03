@@ -4,7 +4,7 @@ import { giveItem } from './events.ts';
 import { meet } from './npc.ts';
 import { keyed } from './rng.ts';
 import { addLog, PlayerError, type Ctx, type RunState } from './state.ts';
-import { wayOf } from './study.ts';
+import { leanOf } from './study.ts';
 import type { World } from './world.ts';
 import { BOOK_LIST, BOOKS, skillBook, type BookDef } from '../data/books.ts';
 import { HOME_JOBS, SOLDIER_SKILLS, type HomeJob } from '../data/origins.ts';
@@ -13,7 +13,9 @@ import { REALMS } from '../data/realms.ts';
 
 // ---------- Thôn khởi đầu ----------
 
-const owns = (run: RunState, kind: string): boolean => BOOK_LIST.some((b) => b.kind === kind && (run.player.bag[b.id] > 0 || run.player.books[b.id] !== undefined));
+/** Tâm pháp thì phải còn giữ mới tính là có: bán mất thì thầy đồ chép lại cho. */
+const owns = (run: RunState, kind: string): boolean => BOOK_LIST.some((b) => b.kind === kind && (run.player.bag[b.id] > 0 || (kind !== 'tam' && run.player.books[b.id] !== undefined)));
+const done = (run: RunState, j: HomeJob): boolean => !!run.flags[`que:${j.id}`] && (j.gives !== 'tam' || owns(run, 'tam'));
 /** Quyển mà việc ở thôn sẽ cho. */
 export const homeBook = (run: RunState, j: HomeJob): string => (j.gives === 'tam' ? 't_vo' : skillBook(keyed(run.seed, 'lao_binh').pick(SOLDIER_SKILLS)!)!.id);
 
@@ -22,7 +24,7 @@ export interface HomeJobView extends HomeJob { book: string; block?: string }
 export function homeJobs(run: RunState): HomeJobView[] {
   if (run.place !== run.home) return [];
   return HOME_JOBS.map((j): HomeJobView => {
-    const block = run.dead ? 'Kiếp này đã hết.' : run.active ? 'Đang có việc dở.' : run.flags[`que:${j.id}`] ? 'Đã làm.' : owns(run, j.gives) ? (j.gives === 'tam' ? 'Ngươi đã có tâm pháp.' : 'Ngươi đã có sách chiêu.') : undefined;
+    const block = run.dead ? 'Kiếp này đã hết.' : run.active ? 'Đang có việc dở.' : done(run, j) ? 'Đã làm.' : owns(run, j.gives) ? (j.gives === 'tam' ? 'Ngươi đã có tâm pháp.' : 'Ngươi đã có sách chiêu.') : undefined;
     const v = { ...j, book: homeBook(run, j) };
     return block ? { ...v, block } : v;
   });
@@ -55,7 +57,7 @@ export function askedBook(run: RunState, id: string, world: World): BookDef | un
   return keyed(run.seed, 'truyen', id).pick(list.filter((b) => b.need === top));
 }
 export function askBookBlock(run: RunState, id: string, world: World): string | undefined {
-  const n = run.npcs[id], way = wayOf(run.player);
+  const n = run.npcs[id], lean = leanOf(run.player);
   if (run.dead) return 'Kiếp này đã hết.';
   if (run.active) return 'Đang có việc dở.';
   if (!n?.alive || n.place !== run.place) return 'Người này không ở đây.';
@@ -63,7 +65,7 @@ export function askBookBlock(run: RunState, id: string, world: World): string | 
   if (run.flags[`truyen:${id}`]) return 'Người này đã truyền cho ngươi một quyển.';
   if (n.affinity < ASK_AFFINITY) return `Cần hảo cảm ${ASK_AFFINITY}.`;
   if (n.realm < 1) return 'Người này chưa nhập đạo.';
-  if (way && npcPath(run.seed, n, world) !== way) return 'Khác lối, người này không truyền.';
+  if (lean.length && !lean.includes(npcPath(run.seed, n, world))) return 'Khác lối, người này không truyền.';
   if (!askedBook(run, id, world)) return 'Người này không còn gì để truyền.';
   return undefined;
 }

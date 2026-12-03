@@ -184,6 +184,31 @@
     });
   }
 
+  // ---- Đột phá Hoàn Mỹ ----
+  // Game quay phẩm trong lõi, không có móc. Nghe sự kiện breakthrough (báo sau khi đã ghi), phẩm chưa Hoàn Mỹ thì
+  // gọi changeGrade của game: kim đan, dị anh, ô kinh mạch thông thêm đều chỉnh như lần lên phẩm thật.
+  function hoanMyBoot(tt, mod) {
+    mod.addAction('hoan_my', (ctx) => {
+      const nv = ctx.run.nhanVat;
+      const grade = tt.core['progress/grade'];
+      const dotPha = tt.core['progress/dot_pha'];
+      if (!grade?.GRADE_REALMS?.includes(nv.canhGioi)) return 'khong_tick';
+      if (dotPha.phamDotPha(nv) === 'hoan_my') return 'khong_tick';
+      grade.changeGrade(ctx, 'hoan_my', 'duong_pham');
+      return 'khong_tick';
+    });
+  }
+
+  function hoanMyReady(tt, mod) {
+    tt.on('breakthrough', ({ success, grade }) => {
+      if (!success || !grade || grade === 'hoan_my') return;
+      setTimeout(() => {
+        tt.game.modAction(MOD, 'hoan_my');
+        tt.ui.toast('Quà tân thủ: phẩm chất đột phá nâng lên Hoàn Mỹ');
+      }, 0);
+    });
+  }
+
   // ---- Thiên Lý Nhãn ----
   const VONG_SUONG = 100000; // một vòng phủ cả thế giới; vòng game mở sau nằm gọn bên trong nên không ghi thêm
   const THAN_THUC = 40; // từ 40 game hiện tỉ lệ bằng số, dưới 15 là "phó mặc vận may"
@@ -262,6 +287,7 @@
       // Hình kiếm: dùng lại icon gốc của Thanh Vân Tổ Kiếm trong game, không chép file vào gói
       tt.assets.set('item', KIEM, '/img/vat/phap_khi/thanh_van_to_kiem.webp');
       if (mod.options.thien_ly_nhan) thienLyNhanBoot(tt, mod);
+      if (mod.options.hoan_my) hoanMyBoot(tt, mod);
       sucManh(mod);
       danhLanBoot(tt, mod);
       mod.addAction('nhan', (ctx, _args, h) => {
@@ -291,6 +317,7 @@
       boGioiHan(tt, mod);
       danhLanReady(tt, mod);
       if (mod.options.thien_ly_nhan) thienLyNhanReady(tt, mod);
+      if (mod.options.hoan_my) hoanMyReady(tt, mod);
 
       const daNhan = () => (tt.state().run?.modData?.[MOD]?.ban ?? 0) >= BAN_QUA;
       const nhan = () => {

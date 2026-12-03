@@ -8,8 +8,8 @@ import { auctionAct, auctionEnter, auctionInfo, auctionView, buyBook, shelf, sho
 import { meet } from './npc.ts';
 import { syncWorld } from './people.ts';
 import { keyed, Rng } from './rng.ts';
-import { KEY, load, LOST, pack, save, unpack, type Store } from './save.ts';
-import { doSectJob, library, sectJobs, takeBook, type LibraryView, type SectJob, type SectJobId } from './sect.ts';
+import { KEY, load, LOST, openSave, pack, save, type Store } from './save.ts';
+import { doSectJob, examInfo, leaveSect, library, sectJobs, takeBook, takeExam, type ExamInfo, type LibraryView, type SectJob, type SectJobId } from './sect.ts';
 import { equip, equipBlock, inUse, learn, learnBlock, unequip } from './study.ts';
 import { createRun, PlayerError, type Ctx, type NewRun, type Outcome, type RunState } from './state.ts';
 import { discover, travel } from './travel.ts';
@@ -169,8 +169,7 @@ export class Game {
   breakthrough(): boolean {
     return this.act((c) => {
       if (c.run.active) throw new PlayerError('Đang có việc dở.');
-      breakthrough(c);
-      openDue(c);
+      breakthrough(c); // hậu quả tới hạn để việc sau mở, cho kịp xem kết quả xung kích
     });
   }
   explore(): boolean {
@@ -274,6 +273,15 @@ export class Game {
   takeBook(id: string): boolean {
     return this.act((c) => takeBook(c, id));
   }
+  exam(): ExamInfo | undefined {
+    return this.run && examInfo(this.run, this.world);
+  }
+  takeExam(): boolean {
+    return this.act(takeExam);
+  }
+  leaveSect(): boolean {
+    return this.act(leaveSect);
+  }
   sectJobs(): SectJob[] {
     return this.run ? sectJobs(this.run, this.world) : [];
   }
@@ -336,8 +344,9 @@ export class Game {
     if (this.locked) return;
     this.message = undefined;
     try {
-      const run = unpack(text);
-      if (!this.fits(run)) throw new Error('Bản lưu thuộc thế giới khác.');
+      const { run, warning } = openSave(text);
+      if (!run || !this.fits(run)) throw new Error('Bản lưu thuộc thế giới khác.');
+      this.message = warning;
       this.commit(run);
     } catch (e) {
       this.message = e instanceof Error ? e.message : String(e);
