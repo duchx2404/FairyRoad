@@ -1,12 +1,13 @@
 id: qua_tan_thu
 name: Quà Tân Thủ
-version: 1.2.0
+version: 1.3.0
 api_version: 1
 author: duchx
 description: |
   Mỗi kiếp tặng ba món bất diệt cực mạnh: một pháp khí, một công pháp, một tâm pháp.
   Phàm nhân đặt lên kinh mạch được ngay, không cần Trúc Cơ.
   Thiên Lý Nhãn: không còn sương mù, biết thông tin mọi nơi chốn, thần thức dò luôn thành công.
+  Đột phá Hoàn Mỹ: mỗi lần đột phá thành công từ Trúc Cơ trở lên, phẩm chất lên Hoàn Mỹ.
 
 options:
   - key: tu_tang
@@ -17,6 +18,11 @@ options:
   - key: thien_ly_nhan
     label: Thiên Lý Nhãn
     hint: Không sương mù, biết mọi nơi chốn, thần thức dò luôn thành công. Tắt thì sương đã mở trong kiếp này vẫn mở.
+    type: bool
+    default: true
+  - key: hoan_my
+    label: Đột phá Hoàn Mỹ
+    hint: Đột phá thành công từ Trúc Cơ trở lên thì phẩm chất lên Hoàn Mỹ (kim đan, dị anh, ô kinh mạch chỉnh theo).
     type: bool
     default: true
 
