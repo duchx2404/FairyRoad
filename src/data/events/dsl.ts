@@ -21,6 +21,8 @@ interface Opt {
   notFlag?: string;
   inj?: number;
   dem?: number;
+  /** Hồn sư: số khối hồn cốt đã dung hợp ít nhất. */
+  cot?: number;
   one?: boolean;
   cd?: number;
   on?: Where;
@@ -49,6 +51,8 @@ function effect(t: string): Effect {
       default: return { do: 'stat', id: m[1] as Stat, add };
     }
   }
+  if (t === 'cuopcot') return { do: 'boneRob' };
+  if (t === 'nopcot' || t === 'bancot') return { do: 'boneGive', pick: t === 'nopcot' ? 'kem' : 'quy' };
   if ((m = /^vat\.(\w+)([+-]\d+)$/.exec(t))) return { do: 'item', id: m[1], add: Number(m[2]) };
   if ((m = /^hiem\.(\w+):([\d.]+)$/.exec(t))) return { do: 'rare', id: m[1], chance: Number(m[2]), group: m[1] };
   if ((m = /^co\.(\w+)(?:=(.+))?$/.exec(t))) return { do: 'flag', id: m[1], value: m[2] ?? true };
@@ -66,11 +70,13 @@ function out(s: string): Effect[] {
 /** Lựa chọn chắc chắn. */
 export const c = (text: string, res: string, cost = '', need?: Cond): Choice => ({ text, success: out(res), ...(cost && { effects: effects(cost) }), ...(need && { need }) });
 
-/** Đánh thật: 'luc 12 thu' (yêu thú), 'tu' (tu sĩ), 'cuop' (bọn cướp); sau đó tùy ý: x3 số kẻ địch, tha = thua không mất mạng, nam / nu = giới tính, ma = lối ma đạo, chay = thú chạy thành đàn, =Tên_gọi, id loài hoặc lối tu. */
+/** Đánh thật: 'luc 12 thu' (yêu thú), 'tu' (tu sĩ), 'cuop' (bọn cướp); sau đó tùy ý: x3 số kẻ địch, ban3 = ba người đánh cùng phe ngươi, tha = thua không mất mạng, nam / nu = giới tính, ma = lối ma đạo, chay = thú chạy thành đàn, =Tên_gọi, id loài hoặc lối tu. */
 function fight(kind: string, rest: string[]): Pick<Choice, 'fight' | 'foe'> {
   const foe: NonNullable<Choice['foe']> = {};
   for (const w of rest) {
     if (/^x[1-4]$/.test(w)) foe.n = Number(w[1]);
+    else if (/^ban[1-4]$/.test(w)) foe.allies = Number(w[3]);
+    else if (w[0] === '+') foe.allyName = w.slice(1).replaceAll('_', ' ');
     else if (w === 'tha') foe.spare = true;
     else if (w === 'nam' || w === 'nu') foe.gender = w;
     else if (w === 'ma') foe.ma = true;
@@ -103,6 +109,7 @@ export function E(id: string, title: string, o: Opt, text: string, ...choices: C
   if (o.notFlag) when.notFlag = o.notFlag;
   if (o.inj) when.injury = o.inj;
   if (o.dem) when.demon = o.dem;
+  if (o.cot) when.cot = o.cot;
   const d: EventDef = { id, title, text, weight: o.w ?? 10, choices };
   if (Object.keys(when).length) d.when = when;
   if (o.on) d.on = o.on;

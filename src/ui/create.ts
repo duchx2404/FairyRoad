@@ -5,7 +5,8 @@ import { BOOKS, bookLine } from '../data/books.ts';
 import { EL_NAME } from '../data/els.ts';
 import { ITEM } from '../data/items.ts';
 import { ORIGINS, rootName } from '../data/origins.ts';
-import { REALMS } from '../data/realms.ts';
+import { isHonSu, REALMS } from '../data/realms.ts';
+import { awakenHtml } from './hon_su.ts';
 import { elSvg } from './beast-art.ts';
 import { spriteHtml } from './battle.ts';
 import { esc, num } from './html.ts';
@@ -35,6 +36,13 @@ export class CreateBox {
     box.addEventListener('change', (e) => {
       const i = e.target as HTMLInputElement;
       if (i.name === 'gioi') { this.gender = i.value as 'nam' | 'nu'; this.look(); }
+      // Đổi thế giới: tải lại trang ở thế giới kia rồi mở lại hộp này. Mỗi thế giới giữ kiếp riêng.
+      if (i.name === 'the_gioi') {
+        const q = new URLSearchParams(location.search);
+        if (i.value === 'hon_su') q.set('the_gioi', 'hon_su'); else q.delete('the_gioi');
+        q.set('tao', '1');
+        location.search = q.toString();
+      }
     });
     box.addEventListener('click', (e) => {
       const id = (e.target as HTMLElement).closest<HTMLElement>('[data-cr]')?.dataset.cr;
@@ -69,6 +77,11 @@ export class CreateBox {
   }
 
   private fate(): string {
+    if (isHonSu()) {
+      const run = this.preview(), p = run.player;
+      return `<div class="cr-hinh"></div><div class="cr-menh">${awakenHtml(run, this.world)}
+        <dl class="cr-so">${STATS.map(([id, name, use]) => `<div><dt>${id === 'than' ? 'Tinh thần lực' : name} <span class="sub">${id === 'ngo' ? 'tu luyện' : id === 'can' ? 'sức đánh' : use}</span></dt><dd><i style="width:${Math.min(100, ((p.stats[id] - 6) / 10) * 100)}%"></i><b>${p.stats[id]}</b></dd></div>`).join('')}</dl></div>`;
+    }
     const run = this.preview(), p = run.player, from = ORIGINS[p.origin], book = Object.keys(p.bag).map((id) => BOOKS[id]).find((b) => b !== undefined);
     const bag = Object.entries(p.bag).filter(([id]) => !BOOKS[id]).map(([id, n]) => `${n} ${(ITEM.get(id)?.name ?? id).toLowerCase()}`);
     const shop = from.gift === 'duong' ? Object.keys(run.map).find((id) => run.map[id] === 'nghe') : undefined, home = this.world.place(run.place);
@@ -90,13 +103,15 @@ export class CreateBox {
       this.seed = crypto.randomUUID();
       try { localStorage.setItem(SEED, this.seed); } catch { /* chỉ nhớ trong phiên này */ }
     }
-    this.box.innerHTML = `<form><h2 id="crt">Bắt đầu một kiếp</h2>${drop ? '<p class="msg">Kiếp đang chơi sẽ bị bỏ hẳn.</p>' : ''}
+    const hs = isHonSu();
+    this.box.innerHTML = `<form><h2 id="crt">Bắt đầu một kiếp</h2>${drop ? '<p class="msg">Kiếp đang chơi ở thế giới này sẽ bị bỏ hẳn.</p>' : ''}
+      <div class="cr-sex" role="radiogroup" aria-label="Thế giới">${([['tu_tien', 'Tu Tiên Nội Hải'], ['hon_su', 'Hồn Sư']] as const).map(([v, t]) => `<label><input type="radio" name="the_gioi" value="${v}" ${(v === 'hon_su') === hs ? 'checked' : ''}>${t}</label>`).join('')}</div>
       <div class="cr-top"><label>Tên<input type="text" name="ten" maxlength="24" autocomplete="off" placeholder="Để trống thì trời đặt" value="${esc(this.name)}"></label>
         <button type="button" data-cr="rut">Rút tên</button>
         <div class="cr-sex" role="radiogroup" aria-label="Nam nữ">${([['nam', 'Nam'], ['nu', 'Nữ']] as const).map(([v, t]) => `<label><input type="radio" name="gioi" value="${v}" ${v === this.gender ? 'checked' : ''}>${t}</label>`).join('')}</div></div>
       <h3 class="cr-h">Trời gieo <span class="sub">mỗi kiếp một lần, không gieo lại</span></h3>
       <div class="cr-info">${this.fate()}</div>
-      <p class="sub">Lối tu không chọn trước: luyện sách gì thì thành lối ấy. Chiêu chỉ có từ sách.</p>
+      <p class="sub">${hs ? 'Hồn lực đầy cấp 10, 20, 30… là chạm bình cảnh: phải săn hồn thú, hấp thu hồn hoàn mới lên tiếp.' : 'Lối tu không chọn trước: luyện sách gì thì thành lối ấy. Chiêu chỉ có từ sách.'}</p>
       <div class="cr-go"><button type="button" data-cr="thoi">Thôi</button><button class="main">${drop ? 'Bỏ kiếp cũ, bắt đầu' : 'Bắt đầu'}</button></div></form>`;
     this.look();
     this.box.showModal();

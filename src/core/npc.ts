@@ -4,7 +4,7 @@
 //  → cảnh giới cao (thọ hàng tỉ năm) không tốn thêm vòng lặp, vì mốc dài theo cảnh giới.
 import { keyed, type Rng } from './rng.ts';
 import { addLog, type Ctx, type LifeKind, type NpcState, type RunState } from './state.ts';
-import { BREAK_BASE, LAST_STAGE, NPC_MAX_REALM, REALMS, realmName, stageYears } from '../data/realms.ts';
+import { BREAK_BASE, NPC_MAX_REALM, REALMS, realmName, stageYears, topStage } from '../data/realms.ts';
 
 /** Chặn an toàn: không NPC nào cần nhiều mốc tới vậy trong một lần tính bù. */
 const MAX_TICKS = 20000;
@@ -102,7 +102,7 @@ export function syncNpc(ctx: Ctx, n: NpcState): void {
       kill(ctx, n, year, 'bỏ mạng nơi hiểm địa');
       return;
     }
-    if (n.realm > 0 && n.stage < LAST_STAGE) {
+    if (n.realm > 0 && n.stage < topStage(n.realm)) {
       n.stage++;
     } else if (n.realm < cap && !n.stuck) {
       const p = Math.min(0.95, BREAK_BASE[n.realm + 1] * n.talent ** 0.7);

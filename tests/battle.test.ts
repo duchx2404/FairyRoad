@@ -17,7 +17,7 @@ import { k } from '../src/data/events/dsl.ts';
 import { ITEMS } from '../src/data/items.ts';
 import { npcPath, npcSkills, PATH_IDS, PATHS } from '../src/data/paths.ts';
 import { REALMS, unitOf } from '../src/data/realms.ts';
-import { SKILLS } from '../src/data/skills.ts';
+import { HON_KY_RIENG, SKILLS } from '../src/data/skills.ts';
 import { teach } from './bot.ts';
 
 class Mem implements Store {
@@ -80,7 +80,8 @@ test('mọi chiêu, lối, loài hợp lệ', () => {
     if (s.ult) assert.ok(s.fx.startsWith('tk_') && s.cooldown, id);
   }
   assert.equal(SKILLS.thuong.cost, 0);
-  const used = new Set(['thuong', INNATE]);
+  // vo_hon_chan_than: hồn kỹ thứ bảy của thế giới hồn sư (core/hon_ky.ts).
+  const used = new Set(['thuong', INNATE, 'vo_hon_chan_than', 'vo_hon_chan_than_2', ...HON_KY_RIENG.map((s) => s.id)]);
   for (const p of PATH_IDS) {
     assert.equal(PATHS[p].skills.length, 5);
     for (const s of PATHS[p].skills) { assert.ok(SKILLS[s.id], s.id); assert.ok(!used.has(s.id), s.id); used.add(s.id); }

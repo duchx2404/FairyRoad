@@ -1,18 +1,18 @@
 # Danh sách võ hồn của mod Đấu La
 
-Tổng 548 võ hồn. Xuất từ mã mod (bảng VO_HON) cộng phần mod tự sinh từ nội dung game: mọi yêu thú thành thú võ hồn,
+Tổng 542 võ hồn ("Vương" là danh hiệu nên tên võ hồn bỏ chữ này; tên trùng thì gộp). Xuất từ mã mod (bảng VO_HON) cộng phần mod tự sinh từ nội dung game: mọi yêu thú thành thú võ hồn,
 mọi linh dược thành võ hồn cây cỏ (phẩm theo cảnh giới yêu thú / phẩm linh dược; danh sách tự sinh đổi theo bản game).
 Tiên thiên hồn lực theo phẩm: Phế 0–2, Phổ thông 2–4, Ưu tú 4–6, Cực phẩm 6–8, Đỉnh cấp 8–10, Cấp thần 20.
 
-## Võ hồn mod đặt sẵn (94)
+## Võ hồn mod đặt sẵn (92)
 
 | # | Võ hồn | Phẩm | Loại | Hướng hợp | Tiên thiên |
 |---|---|---|---|---|---|
 | 1 | Hắc Ám Thánh Long | Đỉnh cấp · Cấp thần | Thú | Cường công, Độc, Khống chế | 20 |
-| 2 | Kim Long Vương | Đỉnh cấp · Cấp thần | Thú | Cường công, Tự cường | 20 |
-| 3 | Kim Nhãn Hắc Long Vương | Đỉnh cấp · Cấp thần | Thú | Cường công, Khống chế, Tự cường | 20 |
+| 2 | Kim Long | Đỉnh cấp · Cấp thần | Thú | Cường công, Tự cường | 20 |
+| 3 | Kim Nhãn Hắc Long | Đỉnh cấp · Cấp thần | Thú | Cường công, Khống chế, Tự cường | 20 |
 | 4 | Lục Dực Thiên Sứ | Đỉnh cấp · Cấp thần | Thú | Cường công, Phụ trợ | 20 |
-| 5 | Ngân Long Vương | Đỉnh cấp · Cấp thần | Thú | Khống chế, Cường công, Phụ trợ | 20 |
+| 5 | Ngân Long | Đỉnh cấp · Cấp thần | Thú | Khống chế, Cường công, Phụ trợ | 20 |
 | 6 | Quang Minh Thánh Long | Đỉnh cấp · Cấp thần | Thú | Cường công, Trị liệu, Phụ trợ | 20 |
 | 7 | Linh Mâu | Đỉnh cấp | Bản thể | Khống chế, Phụ trợ | 8–10 |
 | 8 | Cửu Tâm Hải Đường | Đỉnh cấp | Cây cỏ | Trị liệu, Phụ trợ | 8–10 |
@@ -27,14 +27,13 @@ Tiên thiên hồn lực theo phẩm: Phế 0–2, Phổ thông 2–4, Ưu tú 4
 | 17 | Thất Sát Kiếm | Đỉnh cấp | Khí | Cường công, Mẫn công | 8–10 |
 | 18 | Bích Lân Xà Hoàng | Đỉnh cấp | Thú | Độc, Khống chế | 8–10 |
 | 19 | Băng Bích Đế Hoàng Hạt | Đỉnh cấp | Thú | Khống chế, Cường công | 8–10 |
-| 20 | Băng Long Vương | Đỉnh cấp | Thú | Khống chế, Cường công, Phòng ngự | 8–10 |
+| 20 | Băng Long | Đỉnh cấp | Thú | Khống chế, Cường công, Phòng ngự | 8–10 |
 | 21 | Băng Phượng Hoàng | Đỉnh cấp | Thú | Khống chế, Cường công | 8–10 |
 | 22 | Cốt Long | Đỉnh cấp | Thú | Cường công, Khống chế | 8–10 |
 | 23 | Cửu Tiêu Long | Đỉnh cấp | Thú | Cường công, Khống chế, Tự cường | 8–10 |
-| 24 | Hắc Ám Long Vương | Đỉnh cấp | Thú | Cường công, Khống chế, Độc | 8–10 |
-| 25 | Hỏa Long Vương | Đỉnh cấp | Thú | Cường công, Tự cường | 8–10 |
+| 24 | Hắc Ám Long | Đỉnh cấp | Thú | Cường công, Khống chế, Độc | 8–10 |
 | 26 | Lam Điện Bá Vương Long | Đỉnh cấp | Thú | Cường công, Khống chế | 8–10 |
-| 27 | Ma Hồn Đại Bạch Sa Vương | Đỉnh cấp | Thú | Mẫn công, Cường công | 8–10 |
+| 27 | Ma Hồn Đại Bạch Sa | Đỉnh cấp | Thú | Mẫn công, Cường công | 8–10 |
 | 28 | Phệ Hồn Chu Hoàng | Đỉnh cấp | Thú | Khống chế, Độc | 8–10 |
 | 29 | Phỉ Thúy Thiên Nga | Đỉnh cấp | Thú | Trị liệu, Phụ trợ | 8–10 |
 | 30 | Quang Minh Nữ Thần Điệp | Đỉnh cấp | Thú | Phụ trợ, Trị liệu | 8–10 |
@@ -43,19 +42,18 @@ Tiên thiên hồn lực theo phẩm: Phế 0–2, Phổ thông 2–4, Ưu tú 4
 | 33 | Thiên Mộng Băng Tàm | Đỉnh cấp | Thú | Khống chế, Phụ trợ, Phòng ngự | 8–10 |
 | 34 | Thiên Thanh Ngưu Mãng | Đỉnh cấp | Thú | Phòng ngự, Cường công, Khống chế | 8–10 |
 | 35 | Thái Thản Cự Viên | Đỉnh cấp | Thú | Cường công, Phòng ngự | 8–10 |
-| 36 | Thái Thản Tuyết Ma Vương | Đỉnh cấp | Thú | Cường công, Phòng ngự, Tự cường | 8–10 |
-| 37 | Thâm Hải Ma Kình Vương | Đỉnh cấp | Thú | Phòng ngự, Cường công, Tự cường | 8–10 |
-| 38 | Tuyết Đế | Đỉnh cấp | Thú | Khống chế, Cường công, Phụ trợ | 8–10 |
+| 37 | Thâm Hải Ma Kình | Đỉnh cấp | Thú | Phòng ngự, Cường công, Tự cường | 8–10 |
+| 38 | Băng Thiên Tuyết Nữ | Đỉnh cấp | Thú | Khống chế, Cường công, Phụ trợ | 8–10 |
 | 39 | Tà Hỏa Phượng Hoàng | Đỉnh cấp | Thú | Cường công, Tự cường | 8–10 |
-| 40 | Tà Ma Hổ Kình Vương | Đỉnh cấp | Thú | Cường công, Mẫn công | 8–10 |
+| 40 | Tà Ma Hổ Kình | Đỉnh cấp | Thú | Cường công, Mẫn công | 8–10 |
 | 41 | Tà Mâu Bạch Hổ | Đỉnh cấp | Thú | Cường công, Tự cường | 8–10 |
 | 42 | Tà Nhãn Bạo Quân | Đỉnh cấp | Thú | Khống chế, Độc, Cường công | 8–10 |
 | 43 | Tử Vong Chu Hoàng | Đỉnh cấp | Thú | Độc, Khống chế | 8–10 |
 | 44 | Xích Vũ Phượng | Đỉnh cấp | Thú | Trị liệu, Cường công, Phụ trợ | 8–10 |
 | 45 | Ám Kim Khủng Trảo Hùng | Đỉnh cấp | Thú | Cường công, Tự cường | 8–10 |
-| 46 | Địa Ngục Ma Long Vương | Đỉnh cấp | Thú | Cường công, Độc, Khống chế | 8–10 |
+| 46 | Địa Ngục Ma Long | Đỉnh cấp | Thú | Cường công, Độc, Khống chế | 8–10 |
 | 47 | Kem Ốc Quế | Đỉnh cấp | Thức ăn | Phụ trợ, Khống chế | 8–10 |
-| 48 | Bách Thảo Vương | Cực phẩm | Cây cỏ | Trị liệu, Độc, Phụ trợ | 6–8 |
+| 48 | Bách Thảo | Cực phẩm | Cây cỏ | Trị liệu, Độc, Phụ trợ | 6–8 |
 | 49 | Lôi Quang Kiếm | Cực phẩm | Khí | Mẫn công, Cường công | 6–8 |
 | 50 | Nguyệt Nhận | Cực phẩm | Khí | Mẫn công, Cường công | 6–8 |
 | 51 | Quang Long Chủy | Cực phẩm | Khí | Mẫn công, Cường công | 6–8 |
@@ -103,16 +101,16 @@ Tiên thiên hồn lực theo phẩm: Phế 0–2, Phổ thông 2–4, Ưu tú 4
 | 93 | La Tam Pháo | Phế võ hồn | Thú | Phụ trợ | 0–2 |
 | 94 | Bánh Mì Khô | Phế võ hồn | Thức ăn | Trị liệu | 0–2 |
 
-## Tự sinh từ yêu thú của game (380)
+## Tự sinh từ yêu thú của game (376)
 
 | # | Võ hồn | Phẩm | Loại | Hướng hợp | Tiên thiên |
 |---|---|---|---|---|---|
-| 1 | Bách Miếu Xà Vương | Đỉnh cấp | Thú | Trị liệu, Độc | 8–10 |
+| 1 | Bách Miếu Xà | Đỉnh cấp | Thú | Trị liệu, Độc | 8–10 |
 | 2 | Bích Lân Mãng | Đỉnh cấp | Thú | Khống chế, Độc | 8–10 |
 | 3 | Bạch Cốt Ma Tướng | Đỉnh cấp | Thú | Mẫn công, Cường công | 8–10 |
 | 4 | Bạch Mi Viên Tôn | Đỉnh cấp | Thú | Cường công, Khống chế | 8–10 |
 | 5 | Bạch Ngạch Hổ | Đỉnh cấp | Thú | Mẫn công, Cường công | 8–10 |
-| 6 | Bạch Sát Hổ Vương | Đỉnh cấp | Thú | Cường công, Mẫn công | 8–10 |
+| 6 | Bạch Sát Hổ | Đỉnh cấp | Thú | Cường công, Mẫn công | 8–10 |
 | 7 | Bạch Trạch | Đỉnh cấp | Thú | Khống chế, Mẫn công | 8–10 |
 | 8 | Bất Hóa Cốt | Đỉnh cấp | Thú | Phòng ngự, Mẫn công | 8–10 |
 | 9 | Bối Sơn Quy | Đỉnh cấp | Thú | Khống chế, Trị liệu | 8–10 |
@@ -141,7 +139,7 @@ Tiên thiên hồn lực theo phẩm: Phế 0–2, Phổ thông 2–4, Ưu tú 4
 | 32 | Huyền Quan Thi | Đỉnh cấp | Thú | Phòng ngự, Mẫn công | 8–10 |
 | 33 | Huyền Quy | Đỉnh cấp | Thú | Trị liệu, Khống chế | 8–10 |
 | 34 | Hàn Sơn Quỷ | Đỉnh cấp | Thú | Phòng ngự, Khống chế | 8–10 |
-| 35 | Hàn Uyên Bằng Vương | Đỉnh cấp | Thú | Phòng ngự, Phụ trợ | 8–10 |
+| 35 | Hàn Uyên Bằng | Đỉnh cấp | Thú | Phòng ngự, Phụ trợ | 8–10 |
 | 36 | Hạn Bạt | Đỉnh cấp | Thú | Phòng ngự, Tự cường | 8–10 |
 | 37 | Hạt Hoàng Thủ Lăng | Đỉnh cấp | Thú | Phòng ngự, Khống chế | 8–10 |
 | 38 | Hải Ca Ngư Cơ | Đỉnh cấp | Thú | Khống chế, Trị liệu | 8–10 |
@@ -153,13 +151,13 @@ Tiên thiên hồn lực theo phẩm: Phế 0–2, Phổ thông 2–4, Ưu tú 4
 | 44 | Hổ Hoàng Tàn Hồn | Đỉnh cấp | Thú | Cường công, Tự cường | 8–10 |
 | 45 | Kim Bối Hùng | Đỉnh cấp | Thú | Phòng ngự, Phụ trợ | 8–10 |
 | 46 | Kim Lân Mãng | Đỉnh cấp | Thú | Khống chế, Trị liệu | 8–10 |
-| 47 | Kim Sí Phong Vương | Đỉnh cấp | Thú | Cường công, Khống chế | 8–10 |
+| 47 | Kim Sí Phong | Đỉnh cấp | Thú | Cường công, Khống chế | 8–10 |
 | 48 | Kim Ô Huyết Duệ | Đỉnh cấp | Thú | Tự cường, Cường công | 8–10 |
 | 49 | Kim Đồng Ưng Tôn | Đỉnh cấp | Thú | Mẫn công, Phụ trợ | 8–10 |
-| 50 | Lang Vương | Đỉnh cấp | Thú | Mẫn công, Tự cường | 8–10 |
+| 50 | Lang | Đỉnh cấp | Thú | Mẫn công, Tự cường | 8–10 |
 | 51 | Liệt Không Ưng | Đỉnh cấp | Thú | Mẫn công, Cường công | 8–10 |
-| 52 | Liệt Địa Tê Vương | Đỉnh cấp | Thú | Phòng ngự, Phụ trợ | 8–10 |
-| 53 | Long Huyết Giao Vương | Đỉnh cấp | Thú | Trị liệu, Khống chế | 8–10 |
+| 52 | Liệt Địa Tê | Đỉnh cấp | Thú | Phòng ngự, Phụ trợ | 8–10 |
+| 53 | Long Huyết Giao | Đỉnh cấp | Thú | Trị liệu, Khống chế | 8–10 |
 | 54 | Ly Long | Đỉnh cấp | Thú | Trị liệu, Khống chế | 8–10 |
 | 55 | Lôi Kích Mộc Linh | Đỉnh cấp | Thú | Mẫn công, Khống chế | 8–10 |
 | 56 | Lôi Văn Báo | Đỉnh cấp | Thú | Phụ trợ, Mẫn công | 8–10 |
@@ -169,33 +167,31 @@ Tiên thiên hồn lực theo phẩm: Phế 0–2, Phổ thông 2–4, Ưu tú 4
 | 60 | Ngô Đồng Thụ Linh | Đỉnh cấp | Thú | Trị liệu, Cường công | 8–10 |
 | 61 | Ngũ Tổ Tàn Trận | Đỉnh cấp | Thú | Mẫn công, Cường công | 8–10 |
 | 62 | Ngũ Vĩ Yêu Hồ | Đỉnh cấp | Thú | Khống chế, Tự cường | 8–10 |
-| 63 | Ngũ Độc Cổ Vương | Đỉnh cấp | Thú | Độc, Khống chế | 8–10 |
 | 64 | Ngọc Diện Hồ Cơ | Đỉnh cấp | Thú | Trị liệu, Cường công | 8–10 |
 | 65 | Phi Cương | Đỉnh cấp | Thú | Tự cường, Phụ trợ | 8–10 |
-| 66 | Phi Hoàng Vương | Đỉnh cấp | Thú | Trị liệu, Cường công | 8–10 |
+| 66 | Phi Hoàng | Đỉnh cấp | Thú | Trị liệu, Cường công | 8–10 |
 | 67 | Phi Liêm | Đỉnh cấp | Thú | Mẫn công, Phụ trợ | 8–10 |
 | 68 | Phiên Sơn Cự Ngưu | Đỉnh cấp | Thú | Phòng ngự, Phụ trợ | 8–10 |
 | 69 | Phong Lôi Linh | Đỉnh cấp | Thú | Phụ trợ, Mẫn công | 8–10 |
 | 70 | Phù Diêu Bằng | Đỉnh cấp | Thú | Phụ trợ, Khống chế | 8–10 |
 | 71 | Phúc Hải Giao | Đỉnh cấp | Thú | Khống chế, Phòng ngự | 8–10 |
 | 72 | Phần Sơn Hổ | Đỉnh cấp | Thú | Tự cường, Cường công | 8–10 |
-| 73 | Phệ Kim Trùng Vương | Đỉnh cấp | Thú | Mẫn công, Cường công | 8–10 |
 | 74 | Phụ Nhạc Quy | Đỉnh cấp | Thú | Trị liệu, Khống chế | 8–10 |
 | 75 | Quỳ Ngưu | Đỉnh cấp | Thú | Mẫn công, Cường công | 8–10 |
-| 76 | Quỷ Vương | Đỉnh cấp | Thú | Trị liệu, Khống chế | 8–10 |
+| 76 | Quỷ | Đỉnh cấp | Thú | Trị liệu, Khống chế | 8–10 |
 | 77 | Thanh Loan | Đỉnh cấp | Thú | Phụ trợ, Trị liệu | 8–10 |
 | 78 | Thanh Ngưu | Đỉnh cấp | Thú | Độc, Trị liệu | 8–10 |
 | 79 | Thanh Đồng Cự Khôi | Đỉnh cấp | Thú | Phòng ngự, Mẫn công | 8–10 |
 | 80 | Thao Thiết Dư Duệ | Đỉnh cấp | Thú | Phụ trợ, Phòng ngự | 8–10 |
-| 81 | Thiên Lang Vương | Đỉnh cấp | Thú | Cường công, Mẫn công | 8–10 |
+| 81 | Thiên Lang | Đỉnh cấp | Thú | Cường công, Mẫn công | 8–10 |
 | 82 | Thiên Tằm Cổ Mẫu | Đỉnh cấp | Thú | Mẫn công, Khống chế | 8–10 |
 | 83 | Thiên Độc Hạt | Đỉnh cấp | Thú | Độc, Phòng ngự | 8–10 |
 | 84 | Thiết Thi Khôi | Đỉnh cấp | Thú | Phụ trợ, Phòng ngự | 8–10 |
 | 85 | Thái Cổ Lôi Linh | Đỉnh cấp | Thú | Cường công, Mẫn công | 8–10 |
 | 86 | Thái Nhạc Hùng | Đỉnh cấp | Thú | Phụ trợ, Khống chế | 8–10 |
 | 87 | Thính Kinh Bạch Viên | Đỉnh cấp | Thú | Mẫn công, Phụ trợ | 8–10 |
-| 88 | Thính Pháp Viên Vương | Đỉnh cấp | Thú | Mẫn công, Cường công | 8–10 |
-| 89 | Thôn Giang Kình Vương | Đỉnh cấp | Thú | Khống chế, Trị liệu | 8–10 |
+| 88 | Thính Pháp Viên | Đỉnh cấp | Thú | Mẫn công, Cường công | 8–10 |
+| 89 | Thôn Giang Kình | Đỉnh cấp | Thú | Khống chế, Trị liệu | 8–10 |
 | 90 | Thôn Kim Thử Tôn | Đỉnh cấp | Thú | Cường công, Phòng ngự | 8–10 |
 | 91 | Thôn Nguyệt Thiềm | Đỉnh cấp | Thú | Trị liệu, Khống chế | 8–10 |
 | 92 | Thôn Sa Cự Trùng | Đỉnh cấp | Thú | Phụ trợ, Phòng ngự | 8–10 |
@@ -209,19 +205,19 @@ Tiên thiên hồn lực theo phẩm: Phế 0–2, Phổ thông 2–4, Ưu tú 4
 | 100 | Tàn Bằng Lão Tổ | Đỉnh cấp | Thú | Khống chế, Phòng ngự | 8–10 |
 | 101 | Tùng Phong Hổ Tôn | Đỉnh cấp | Thú | Cường công, Mẫn công | 8–10 |
 | 102 | Tất Phương | Đỉnh cấp | Thú | Cường công, Tự cường | 8–10 |
-| 103 | Tử Sa Hạt Vương | Đỉnh cấp | Thú | Độc, Khống chế | 8–10 |
-| 104 | Tử Điện Báo Vương | Đỉnh cấp | Thú | Cường công, Mẫn công | 8–10 |
-| 105 | U Hùng Vương | Đỉnh cấp | Thú | Phụ trợ, Cường công | 8–10 |
+| 103 | Tử Sa Hạt | Đỉnh cấp | Thú | Độc, Khống chế | 8–10 |
+| 104 | Tử Điện Báo | Đỉnh cấp | Thú | Cường công, Mẫn công | 8–10 |
+| 105 | U Hùng | Đỉnh cấp | Thú | Phụ trợ, Cường công | 8–10 |
 | 106 | U Minh Quỷ Mẫu | Đỉnh cấp | Thú | Trị liệu, Khống chế | 8–10 |
 | 107 | Viêm Lân Sa Tích | Đỉnh cấp | Thú | Phòng ngự, Cường công | 8–10 |
-| 108 | Vạn Cổ Thụ Vương | Đỉnh cấp | Thú | Khống chế, Phụ trợ | 8–10 |
+| 108 | Vạn Cổ Thụ | Đỉnh cấp | Thú | Khống chế, Phụ trợ | 8–10 |
 | 109 | Vạn Kiếm Oán Hồn | Đỉnh cấp | Thú | Cường công, Khống chế | 8–10 |
 | 110 | Vạn Oán Quỷ | Đỉnh cấp | Thú | Trị liệu, Phòng ngự | 8–10 |
 | 111 | Vạn Ti Chu Mẫu | Đỉnh cấp | Thú | Độc, Khống chế | 8–10 |
-| 112 | Vạn Tướng Hồ Vương | Đỉnh cấp | Thú | Khống chế, Cường công | 8–10 |
+| 112 | Vạn Tướng Hồ | Đỉnh cấp | Thú | Khống chế, Cường công | 8–10 |
 | 113 | Xích Kim Ô | Đỉnh cấp | Thú | Tự cường, Cường công | 8–10 |
 | 114 | Âm Hòe Thụ Ma | Đỉnh cấp | Thú | Trị liệu, Khống chế | 8–10 |
-| 115 | Âm Hỏa Hồn Vương | Đỉnh cấp | Thú | Cường công, Tự cường | 8–10 |
+| 115 | Âm Hỏa Hồn | Đỉnh cấp | Thú | Cường công, Tự cường | 8–10 |
 | 116 | Đoạn Thiên Chiến Hồn | Đỉnh cấp | Thú | Cường công, Mẫn công | 8–10 |
 | 117 | Đào Ngột Dư Duệ | Đỉnh cấp | Thú | Phụ trợ, Phòng ngự | 8–10 |
 | 118 | Đại Thánh Viên | Đỉnh cấp | Thú | Khống chế, Trị liệu | 8–10 |
@@ -266,7 +262,6 @@ Tiên thiên hồn lực theo phẩm: Phế 0–2, Phổ thông 2–4, Ưu tú 4
 | 157 | Ngọc Tủy Tinh | Cực phẩm | Thú | Phụ trợ, Cường công | 6–8 |
 | 158 | Oán Anh | Cực phẩm | Thú | Khống chế, Độc | 6–8 |
 | 159 | Quỷ Diện Kiêu | Cực phẩm | Thú | Mẫn công, Phụ trợ | 6–8 |
-| 160 | Sa Trùng Vương | Cực phẩm | Thú | Phòng ngự, Phụ trợ | 6–8 |
 | 161 | Sa Táng Thi | Cực phẩm | Thú | Phòng ngự, Tự cường | 6–8 |
 | 162 | Sơn Tinh Cự Nhân | Cực phẩm | Thú | Phòng ngự, Phụ trợ | 6–8 |
 | 163 | Tam Túc Kim Thiềm | Cực phẩm | Thú | Cường công, Khống chế | 6–8 |
@@ -357,7 +352,7 @@ Tiên thiên hồn lực theo phẩm: Phế 0–2, Phổ thông 2–4, Ưu tú 4
 | 248 | Xuyên Giáp Kim Trùng | Ưu tú | Thú | Mẫn công, Cường công | 4–6 |
 | 249 | Xích Cốt Khô Lâu | Ưu tú | Thú | Cường công, Mẫn công | 4–6 |
 | 250 | Xích Diễm Câu | Ưu tú | Thú | Tự cường, Cường công | 4–6 |
-| 251 | Xích Vũ Kê Vương | Ưu tú | Thú | Cường công, Tự cường | 4–6 |
+| 251 | Xích Vũ Kê | Ưu tú | Thú | Cường công, Tự cường | 4–6 |
 | 252 | Xích Vũ Nha | Ưu tú | Thú | Tự cường, Cường công | 4–6 |
 | 253 | Âm Binh | Ưu tú | Thú | Mẫn công, Cường công | 4–6 |
 | 254 | Âm Tướng | Ưu tú | Thú | Mẫn công, Cường công | 4–6 |
@@ -410,7 +405,7 @@ Tiên thiên hồn lực theo phẩm: Phế 0–2, Phổ thông 2–4, Ưu tú 4
 | 301 | Hắc Nha | Phổ thông | Thú | Phụ trợ, Mẫn công | 2–4 |
 | 302 | Hắc Phong Báo | Phổ thông | Thú | Phụ trợ, Mẫn công | 2–4 |
 | 303 | Hắc Quả Chu | Phổ thông | Thú | Khống chế, Trị liệu | 2–4 |
-| 304 | Hắc Tông Trư Vương | Phổ thông | Thú | Phòng ngự, Phụ trợ | 2–4 |
+| 304 | Hắc Tông Trư | Phổ thông | Thú | Phòng ngự, Phụ trợ | 2–4 |
 | 305 | Hỏa Loan Ấu Sồ | Phổ thông | Thú | Mẫn công, Cường công | 2–4 |
 | 306 | Hỏa Lân Ấu Tử | Phổ thông | Thú | Phòng ngự, Phụ trợ | 2–4 |
 | 307 | Hỏa Nha | Phổ thông | Thú | Tự cường, Cường công | 2–4 |
@@ -462,7 +457,6 @@ Tiên thiên hồn lực theo phẩm: Phế 0–2, Phổ thông 2–4, Ưu tú 4
 | 353 | Thiết Nha Trư | Phổ thông | Thú | Phụ trợ, Phòng ngự | 2–4 |
 | 354 | Thô Mộc Khôi | Phổ thông | Thú | Độc, Trị liệu | 2–4 |
 | 355 | Thạch Giác Dương | Phổ thông | Thú | Phòng ngự, Phụ trợ | 2–4 |
-| 356 | Thạch Giác Dương Vương | Phổ thông | Thú | Phòng ngự, Phụ trợ | 2–4 |
 | 357 | Thạch Giáp Quy | Phổ thông | Thú | Phụ trợ, Khống chế | 2–4 |
 | 358 | Thạch Quái | Phổ thông | Thú | Phòng ngự, Phụ trợ | 2–4 |
 | 359 | Thảo Nhân Tinh | Phổ thông | Thú | Trị liệu, Khống chế | 2–4 |

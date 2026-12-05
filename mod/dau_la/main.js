@@ -31,7 +31,7 @@ const MOC_BQ_DL = [1 / 12, 0.25, 0.5, 1, 2]; // mốc bế quan: 1 tháng, 3 th�
 const XUNG_KICH_DL = [0, 0.05, 0.1, 0.1, 0.2, 0.25, 0.3, 0.35, 0.4, 0.5, 0.6, 1, 1, 1, 1];
 const HE_TOC_DI = 125; // đi đường: Hồn Sĩ qua cả đại lục mất chừng 1–2 tháng
 const NPC_HE_SO_DL = 0.22; // NPC thường tu chậm hơn người chơi tốc độ 1 chừng 4,5 lần
-// Võ hồn cấp thần (tt20 trong VO_HON: Lục Dực Thiên Sứ, Long Vương, Thánh Long, Kim Nhãn Hắc Long Vương): tiên thiên 20 cấp
+// Võ hồn cấp thần (tt20 trong VO_HON: Lục Dực Thiên Sứ, Kim Long, Ngân Long, Thánh Long, Kim Nhãn Hắc Long): tiên thiên 20 cấp
 const TIEN_THIEN_THAN = 20;
 /** Tốc độ tu luyện thêm (cộng vào Tuệ túc) theo tiên thiên hồn lực: mỗi cấp trên 5 +5% (10 cấp +25%), dưới 5 −5% (trần −20%);
  * hai mươi cấp +50%; song sinh võ hồn thêm +10%. */
@@ -65,7 +65,7 @@ const THU_LON = [
     mo_ta: 'Băng Bích Đế Hoàng Hạt, vua của tộc Băng Bích Hạt, thiên vương thứ hai của Cực Bắc. Đuôi bọ cạp xanh biếc, hàn khí đông cứng cả hồn lực.',
     text: 'Mặt băng dưới chân nứt ra từng đường xanh biếc. Từ khe băng trồi lên một con bọ cạp khổng lồ, giáp xanh như ngọc bích: Băng Bích Đế Hoàng Hạt, Băng Đế của Cực Bắc.',
     thang: 'Băng Đế đổ xuống, giáp ngọc bích vỡ vụn trên mặt băng.' },
-  { k: 'thai_than_tuyet_ma_vuong', ten: 'Thái Thản Tuyết Ma Vương', vh: 'thai_than_tuyet_ma_vuong', nam: 200000, he: ['bang'], vung: 'cuc_bac', suc: { khi_huyet: 1.3 },
+  { k: 'thai_than_tuyet_ma_vuong', ten: 'Thái Thản Tuyết Ma Vương', vh: 'thai_than_tuyet_ma', nam: 200000, he: ['bang'], vung: 'cuc_bac', suc: { khi_huyet: 1.3 },
     mo_ta: 'Vua của tộc Thái Thản Tuyết Ma, thiên vương thứ ba của Cực Bắc. Thân cao như núi tuyết, một quyền đánh sập cả vách băng.',
     text: 'Mặt đất băng rung lên từng nhịp như tiếng trống. Sau dãy núi tuyết, một bóng trắng khổng lồ đứng thẳng dậy, hai mắt đỏ rực nhìn xuống: Thái Thản Tuyết Ma Vương.',
     thang: 'Thái Thản Tuyết Ma Vương ngã xuống, tuyết lở ầm ầm cả một sườn núi.' },
@@ -85,6 +85,11 @@ const THU_LON = [
     mo_ta: 'Kim Nhãn Hắc Long Vương, đứng đầu Thập Đại Hung Thú, thú thần của Tinh Đấu Đại Sâm Lâm, gần chín mươi vạn năm.',
     text: 'Cả khu rừng bỗng im bặt, chim thú nằm rạp xuống đất. Một nam tử áo đen bước ra từ bóng cây, đôi mắt vàng kim như hai vầng mặt trời: Đế Thiên, Kim Nhãn Hắc Long Vương.',
     thang: 'Đế Thiên gục xuống, uy áp đè trên Tinh Đấu Đại Sâm Lâm tan biến.' },
+  // Tà Đế: truyện không nói nơi ở, đặt theo đồng nhân (lõi Tinh Đấu cùng các hung thú khác); bản thể theo tả của Sina.
+  { k: 'ta_de', ten: 'Tà Đế', vh: 'ta_nhan_bao_quan', nam: 790000, he: ['am'], vung: 'tinh_dau', suc: { khi_huyet: 1.3, sat_thuong: 1.2 },
+    mo_ta: 'Tà Nhãn Bạo Quân, hạng hai Thập Đại Hung Thú, chỉ dưới Đế Thiên, gần tám mươi vạn năm.',
+    text: 'Đầm lầy sâu trong rừng sủi bọt. Từ dưới bùn đen trồi lên một khối thịt khổng lồ, xúc tu vươn ra tứ phía, trên thân chi chít những con mắt cùng mở ra nhìn ngươi: Tà Đế, Tà Nhãn Bạo Quân.',
+    thang: 'Những con mắt trên thân Tà Đế lần lượt khép lại, khối thịt chìm dần xuống bùn.' },
   { k: 'bich_co', ten: 'Bích Cơ', vh: 'phi_thuy_thien_nga', nam: 590000, gioi: 'nu', he: ['moc'], vung: 'tinh_dau',
     mo_ta: 'Phỉ Thúy Thiên Nga, hung thú thứ tư, người chữa thương của Tinh Đấu Đại Sâm Lâm.',
     text: 'Một luồng sinh mệnh khí xanh biếc lan qua rừng, cỏ cây héo úa bỗng xanh lại. Trên mặt hồ, một nữ tử áo lục cùng đôi cánh thiên nga phỉ thúy nhìn ngươi: Bích Cơ.',
@@ -117,14 +122,7 @@ const THU_LON = [
     mo_ta: 'Thái Thản Cự Viên mười vạn năm, cùng Đại Minh canh giữ Sinh Mệnh Chi Hồ.',
     text: 'Cây cổ thụ hai người ôm gãy răng rắc. Một con vượn khổng lồ lông đen đấm ngực gầm vang: Nhị Minh, Thái Thản Cự Viên.',
     thang: 'Nhị Minh quỳ sụp xuống, tiếng gầm tắt trong cổ họng.' },
-  { k: 'nhu_cot_tho', dl1: true, ten: 'Nhu Cốt Thố mười vạn năm', vh: 'nhu_cot_tho', nam: 100000, muc: 'tinh_anh', vung: 'tinh_dau', bo_chay: 0.4, danh: 'Ra tay bắt lấy', lui: 'Để nó đi',
-    mo_ta: 'Thỏ hồn thú mười vạn năm, thân mềm như không xương, nhanh như gió.',
-    text: 'Trong bụi cỏ, một con thỏ trắng như tuyết dựng tai nhìn ngươi. Hồn lực tỏa ra từ thân hình bé nhỏ ấy làm ngươi giật mình: mười vạn năm.',
-    thang: 'Con thỏ trắng nằm im trên cỏ.' },
-  { k: 'lam_ngan_hoang', dl1: true, ten: 'Lam Ngân Hoàng mười vạn năm', vh: 'lam_ngan_hoang', nam: 100000, muc: 'tinh_anh', he: ['moc'], vung: 'tinh_dau',
-    mo_ta: 'Hoàng giả của tộc Lam Ngân Thảo, cỏ dại mà mang huyết mạch hoàng giả, mười vạn năm.',
-    text: 'Cả một thảm Lam Ngân Thảo bỗng ánh lên ánh vàng kim, hướng về một gốc cỏ ở giữa: Lam Ngân Hoàng, mười vạn năm.',
-    thang: 'Ánh vàng trên thảm cỏ lam tắt dần.' },
+  // Nhu Cốt Thố, Lam Ngân Hoàng mười vạn năm không có con hoang: đó là Tiểu Vũ và A Ngân (nhân vật hóa hình, xem TONG_HOP.md).
   // Biển quanh Hải Thần Đảo
   { k: 'tham_hai_ma_kinh_vuong', dl1: true, ten: 'Thâm Hải Ma Kình Vương', vh: 'tham_hai_ma_kinh_vuong', nam: 980000, he: ['thuy'], vung: 'bien', suc: { khi_huyet: 1.5 },
     mo_ta: 'Vua cá voi biển sâu, gần trăm vạn năm, đã qua chín lần thiên kiếp.',
@@ -198,7 +196,7 @@ const VO_HON = [
   { id: 'loi_quang_kiem', ten: 'Lôi Quang Kiếm', nhom: 'khi', hop: ['man_cong', 'cuong_cong'], pham: 3 },
   { id: 'xich_hoa_su', ten: 'Xích Hỏa Sư', nhom: 'thu', hop: ['cuong_cong', 'tu_cuong'], pham: 3 },
   { id: 'huyen_thuy_quy', ten: 'Huyền Thủy Quy', nhom: 'thu', hop: ['phong_ngu', 'tri_lieu'], pham: 3 },
-  { id: 'bach_thao_vuong', ten: 'Bách Thảo Vương', nhom: 'thuc', hop: ['tri_lieu', 'doc', 'phu_tro'], pham: 3 },
+  { id: 'bach_thao_vuong', ten: 'Bách Thảo', nhom: 'thuc', hop: ['tri_lieu', 'doc', 'phu_tro'], pham: 3 },
   { id: 'dia_mach_chuy', ten: 'Địa Mạch Chùy', nhom: 'khi', hop: ['cuong_cong', 'phong_ngu'], pham: 3 },
   { id: 'cuu_tieu_long', ten: 'Cửu Tiêu Long', nhom: 'thu', hop: ['cuong_cong', 'khong_che', 'tu_cuong'], pham: 4 },
   { id: 'xich_vu_phuong', ten: 'Xích Vũ Phượng', nhom: 'thu', hop: ['tri_lieu', 'cuong_cong', 'phu_tro'], pham: 4 },
@@ -231,32 +229,34 @@ const VO_HON = [
   // Băng Bích Đế Hoàng Hạt là Băng Đế (vua của tộc); Băng Bích Hạt là bọ cạp băng thường của tộc đó, hai loài khác nhau
   { id: 'bang_bich_de_hoang_hat', ten: 'Băng Bích Đế Hoàng Hạt', nhom: 'thu', hop: ['khong_che', 'cuong_cong'], pham: 4 },
   { id: 'bang_bich_hat', ten: 'Băng Bích Hạt', nhom: 'thu', hop: ['khong_che', 'cuong_cong'], pham: 3 },
-  // Thái Thản Tuyết Ma Vương: vua của tộc Thái Thản Tuyết Ma, một trong ba đại thiên vương Cực Bắc
-  { id: 'thai_than_tuyet_ma_vuong', ten: 'Thái Thản Tuyết Ma Vương', nhom: 'thu', hop: ['cuong_cong', 'phong_ngu', 'tu_cuong'], pham: 4 },
+  // "Vương" là danh hiệu (user chốt 2026-12-04): võ hồn mang tên bản thể. Thái Thản Tuyết Ma Vương là vua của tộc
+  // Thái Thản Tuyết Ma nên võ hồn là Thái Thản Tuyết Ma (id cũ thai_than_tuyet_ma_vuong trỏ về đây qua BI_DANH_VH).
   { id: 'thai_than_tuyet_ma', ten: 'Thái Thản Tuyết Ma', nhom: 'thu', hop: ['cuong_cong', 'phong_ngu'], pham: 3 },
   // Thập Đại Hung Thú (bản thể) và hồn thú mười vạn năm của biển
-  { id: 'kim_nhan_hac_long_vuong', tt20: true, ten: 'Kim Nhãn Hắc Long Vương', nhom: 'thu', hop: ['cuong_cong', 'khong_che', 'tu_cuong'], pham: 4 },
+  { id: 'kim_nhan_hac_long_vuong', tt20: true, ten: 'Kim Nhãn Hắc Long', nhom: 'thu', hop: ['cuong_cong', 'khong_che', 'tu_cuong'], pham: 4 },
   { id: 'ta_nhan_bao_quan', ten: 'Tà Nhãn Bạo Quân', nhom: 'thu', hop: ['khong_che', 'doc', 'cuong_cong'], pham: 4 },
   { id: 'phi_thuy_thien_nga', ten: 'Phỉ Thúy Thiên Nga', nhom: 'thu', hop: ['tri_lieu', 'phu_tro'], pham: 4 },
   { id: 'yeu_nhan_ma_thu', ten: 'Yêu Nhãn Ma Thụ', nhom: 'thuc', hop: ['khong_che', 'doc', 'tri_lieu'], pham: 4 },
   { id: 'am_kim_khung_trao_hung', ten: 'Ám Kim Khủng Trảo Hùng', nhom: 'thu', hop: ['cuong_cong', 'tu_cuong'], pham: 4 },
   { id: 'tam_dau_xich_ma_ngao', ten: 'Tam Đầu Xích Ma Ngao', nhom: 'thu', hop: ['cuong_cong', 'man_cong'], pham: 4 },
-  { id: 'dia_nguc_ma_long_vuong', ten: 'Địa Ngục Ma Long Vương', nhom: 'thu', hop: ['cuong_cong', 'doc', 'khong_che'], pham: 4 },
+  { id: 'dia_nguc_ma_long_vuong', ten: 'Địa Ngục Ma Long', nhom: 'thu', hop: ['cuong_cong', 'doc', 'khong_che'], pham: 4 },
   { id: 'thien_thanh_nguu_mang', ten: 'Thiên Thanh Ngưu Mãng', nhom: 'thu', hop: ['phong_ngu', 'cuong_cong', 'khong_che'], pham: 4 },
-  { id: 'tham_hai_ma_kinh_vuong', ten: 'Thâm Hải Ma Kình Vương', nhom: 'thu', hop: ['phong_ngu', 'cuong_cong', 'tu_cuong'], pham: 4 },
-  { id: 'ma_hon_dai_bach_sa_vuong', ten: 'Ma Hồn Đại Bạch Sa Vương', nhom: 'thu', hop: ['man_cong', 'cuong_cong'], pham: 4 },
-  { id: 'ta_ma_ho_kinh_vuong', ten: 'Tà Ma Hổ Kình Vương', nhom: 'thu', hop: ['cuong_cong', 'man_cong'], pham: 4 },
+  { id: 'tham_hai_ma_kinh_vuong', ten: 'Thâm Hải Ma Kình', nhom: 'thu', hop: ['phong_ngu', 'cuong_cong', 'tu_cuong'], pham: 4 },
+  { id: 'ma_hon_dai_bach_sa_vuong', ten: 'Ma Hồn Đại Bạch Sa', nhom: 'thu', hop: ['man_cong', 'cuong_cong'], pham: 4 },
+  { id: 'ta_ma_ho_kinh_vuong', ten: 'Tà Ma Hổ Kình', nhom: 'thu', hop: ['cuong_cong', 'man_cong'], pham: 4 },
   { id: 'quang_minh_nu_than_diep', ten: 'Quang Minh Nữ Thần Điệp', nhom: 'thu', hop: ['phu_tro', 'tri_lieu'], pham: 4 },
-  { id: 'kim_long_vuong', tt20: true, ten: 'Kim Long Vương', nhom: 'thu', hop: ['cuong_cong', 'tu_cuong'], pham: 4 },
-  { id: 'ngan_long_vuong', tt20: true, ten: 'Ngân Long Vương', nhom: 'thu', hop: ['khong_che', 'cuong_cong', 'phu_tro'], pham: 4 },
-  { id: 'hac_am_long_vuong', ten: 'Hắc Ám Long Vương', nhom: 'thu', hop: ['cuong_cong', 'khong_che', 'doc'], pham: 4 },
+  // Kim Long Vương, Ngân Long Vương là danh hiệu; võ hồn mang tên loài Kim Long, Ngân Long (id giữ cho bản lưu cũ).
+  { id: 'kim_long_vuong', tt20: true, ten: 'Kim Long', nhom: 'thu', hop: ['cuong_cong', 'tu_cuong'], pham: 4 },
+  { id: 'ngan_long_vuong', tt20: true, ten: 'Ngân Long', nhom: 'thu', hop: ['khong_che', 'cuong_cong', 'phu_tro'], pham: 4 },
+  { id: 'hac_am_long_vuong', ten: 'Hắc Ám Long', nhom: 'thu', hop: ['cuong_cong', 'khong_che', 'doc'], pham: 4 },
   { id: 'quang_minh_thanh_long', tt20: true, ten: 'Quang Minh Thánh Long', nhom: 'thu', hop: ['cuong_cong', 'tri_lieu', 'phu_tro'], pham: 4 },
   { id: 'hac_am_thanh_long', tt20: true, ten: 'Hắc Ám Thánh Long', nhom: 'thu', hop: ['cuong_cong', 'doc', 'khong_che'], pham: 4 },
-  { id: 'bang_long_vuong', ten: 'Băng Long Vương', nhom: 'thu', hop: ['khong_che', 'cuong_cong', 'phong_ngu'], pham: 4 },
-  { id: 'hoa_long_vuong', ten: 'Hỏa Long Vương', nhom: 'thu', hop: ['cuong_cong', 'tu_cuong'], pham: 4 },
+  { id: 'bang_long_vuong', ten: 'Băng Long', nhom: 'thu', hop: ['khong_che', 'cuong_cong', 'phong_ngu'], pham: 4 },
+  // Hỏa Long Vương bỏ "Vương" thì trùng Hỏa Long (võ hồn Liễu Nhị Long): gộp, id cũ hoa_long_vuong trỏ về hoa_long.
   // Cực Bắc Chi Địa: Tuyết Đế (bản thể Băng Thiên Tuyết Nữ, băng nguyên lực ngưng thành, không phải thực vật),
   // Thiên Mộng Băng Tàm (trăm vạn năm, hồn thú tinh thần)
-  { id: 'tuyet_de', ten: 'Tuyết Đế', nhom: 'thu', hop: ['khong_che', 'cuong_cong', 'phu_tro'], pham: 4 },
+  // Tuyết Đế là danh hiệu, võ hồn mang tên bản thể; id giữ 'tuyet_de' cho bản lưu cũ (võ hồn định sẵn).
+  { id: 'tuyet_de', ten: 'Băng Thiên Tuyết Nữ', nhom: 'thu', hop: ['khong_che', 'cuong_cong', 'phu_tro'], pham: 4 },
   { id: 'thien_mong_bang_tam', ten: 'Thiên Mộng Băng Tàm', nhom: 'thu', hop: ['khong_che', 'phu_tro', 'phong_ngu'], pham: 4 },
   { id: 'thao_thiet', ten: 'Thao Thiết', nhom: 'thu', hop: ['cuong_cong', 'tu_cuong'], pham: 4 },
   { id: 'thai_than_cu_vien', ten: 'Thái Thản Cự Viên', nhom: 'thu', hop: ['cuong_cong', 'phong_ngu'], pham: 4 },
@@ -280,7 +280,9 @@ const VO_HON = [
   { id: 'kem_oc_que', ten: 'Kem Ốc Quế', nhom: 'thuc_an', hop: ['phu_tro', 'khong_che'], pham: 4 },
   { id: 'thai_son_an', ten: 'Thái Sơn Ấn', nhom: 'khi', hop: ['phong_ngu', 'khong_che', 'cuong_cong'], pham: 4 },
 ];
-const voHonCua = (id) => VO_HON.find((v) => v.id === id);
+// Id võ hồn đã gộp: bản lưu cũ (võ hồn định sẵn, đã thức tỉnh) vẫn tìm ra võ hồn mới.
+const BI_DANH_VH = { hoa_long_vuong: 'hoa_long', thai_than_tuyet_ma_vuong: 'thai_than_tuyet_ma' };
+const voHonCua = (id) => VO_HON.find((v) => v.id === (BI_DANH_VH[id] ?? id));
 /** Tên phẩm để hiện: võ hồn cấp thần (tt20) ghi "Đỉnh cấp · Cấp thần". Nhận võ hồn hoặc mục có id võ hồn. */
 const tenPham = (v) => `${PHAM[v?.pham] ?? '?'}${v?.tt20 || (v?.id && voHonCua(v.id)?.tt20) ? ' · Cấp thần' : ''}`;
 // Truyền thừa võ hồn theo gia thế: con cháu thường kế thừa võ hồn của tộc, có khi biến dị, có khi nhận võ hồn
@@ -565,9 +567,11 @@ function themTuNoiDung(content) {
   const daCo = new Set(VO_HON.map((v) => v.ten));
   for (const e of content.enemies?.values?.() ?? []) {
     // Hồn thú có tên của mod (Đế Thiên, Bích Cơ…) không thành võ hồn riêng: võ hồn là loài bản thể của nó (THU_LON.vh)
-    if (e.loai !== 'yeu_thu' || !e.ten || daCo.has(e.ten) || String(e.id).startsWith('enemy.dau_la_')) continue;
-    daCo.add(e.ten);
-    VO_HON.push({ id: `yt_${String(e.id).replace(/^enemy\./, '')}`, ten: e.ten, nhom: 'thu', hop: [huongCuaThu(e.id, e.he), huongThu2(e.id, e.he)], pham: PHAM_THEO_CG[kep(e.canh_gioi | 0, 0, 5)], sinh: 'yeu_thu' });
+    // "Vương" là danh hiệu: võ hồn mang tên loài (Thôn Giang Kình Vương → Thôn Giang Kình)
+    const ten = String(e.ten ?? '').replace(/ Vương$/, '');
+    if (e.loai !== 'yeu_thu' || !ten || daCo.has(ten) || String(e.id).startsWith('enemy.dau_la_')) continue;
+    daCo.add(ten);
+    VO_HON.push({ id: `yt_${String(e.id).replace(/^enemy\./, '')}`, ten, nhom: 'thu', hop: [huongCuaThu(e.id, e.he), huongThu2(e.id, e.he)], pham: PHAM_THEO_CG[kep(e.canh_gioi | 0, 0, 5)], sinh: 'yeu_thu' });
   }
   for (const it of content.items?.values?.() ?? []) {
     if (it.loai !== 'linh_duoc' || !it.ten || daCo.has(it.ten)) continue;
@@ -698,7 +702,9 @@ const TEN_BAN_DO = {
  "quoc_gia": {
   "luong": "Thiên Đấu Đế Quốc",
   "ung": "Tinh La Đế Quốc",
-  "viem": "Nhật Nguyệt Đế Quốc"
+  "viem": "Nhật Nguyệt Đế Quốc",
+  "minh": "Thiên Hồn Đế Quốc",
+  "thinh": "Đấu Linh Đế Quốc"
  },
  "dia_danh": {
   "azgaar:burg:3": "Thiên Đấu Thành",

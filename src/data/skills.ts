@@ -2,6 +2,7 @@
 // so, pha_giap, cuong = phần trăm; phan_than lấy turns làm số lần né. hoi, khien: mult nhân mức gốc (xem battle.ts).
 import type { SkillDef } from '../core/battle-types.ts';
 import { PATH_IDS, PATHS } from './paths.ts';
+import { KY_LNT } from './hon_su/ky_lam_ngan_thao.ts';
 
 const list: SkillDef[] = [
   { id: 'thuong', name: 'Đòn thường', about: 'Không tốn linh lực, mỗi hiệp một lần.', kind: 'danh', mult: 1, cost: 0, fx: 'chem' },
@@ -64,6 +65,10 @@ const list: SkillDef[] = [
   { id: 'kinh_hoa', name: 'Kính Hoa Thủy Nguyệt', about: 'Hoa trong gương, trăng đáy nước: mê hoặc một lượt, hai bóng phân thân đỡ đòn.', kind: 'danh', mult: 1.4, cost: 12, cooldown: 6, state: { id: 'me', turns: 1, v: 0, chance: 0.5 }, state2: { id: 'phan_than', turns: 2, v: 0, chance: 1, self: true }, ult: true, fx: 'tk_anh' },
   { id: 'phong_loi', name: 'Phong Lôi Song Kích', about: 'Gió dẫn đường cho sét, hai đòn nối nhau.', kind: 'lien', el: 'loi', mult: 0.95, hits: 2, cost: 8, cooldown: 2, fx: 'loi' },
 
+  // Hồn sư: hồn kỹ thứ bảy. Các hồn kỹ khác mượn chiêu ở trên (xem core/hon_ky.ts).
+  { id: 'vo_hon_chan_than', name: 'Võ Hồn Chân Thân', about: 'Hóa thân thành võ hồn: công tăng mạnh bốn lượt, khí huyết dựng thành khiên.', kind: 'trang_thai', mult: 0, cost: 10, cooldown: 5, self: { shield: 0.3 }, state: { id: 'cuong', turns: 4, v: 45, chance: 1, self: true }, ult: true, fx: 'tk_the' },
+  { id: 'vo_hon_chan_than_2', name: 'Song Sinh Chân Thân', about: 'Hóa thân thành võ hồn thứ hai: công tăng mạnh bốn lượt, khí huyết dựng thành khiên.', kind: 'trang_thai', mult: 0, cost: 10, cooldown: 5, self: { shield: 0.3 }, state: { id: 'cuong', turns: 4, v: 45, chance: 1, self: true }, ult: true, fx: 'tk_the' },
+
   // Yêu thú
   { id: 'y_vo', name: 'Vồ Cắn', about: 'Chồm tới cắn xé.', kind: 'danh', mult: 1.5, cost: 3, fx: 'chem' },
   { id: 'y_hong', name: 'Yêu Thú Cuồng Hống', about: 'Gầm vang, máu trong người sôi lên.', kind: 'trang_thai', mult: 0, cost: 4, cooldown: 4, state: { id: 'cuong', turns: 3, v: 30, chance: 1, self: true }, fx: 'no' },
@@ -97,4 +102,6 @@ for (const path of PATH_IDS) PATHS[path].skills.forEach(({ id }, i) => {
   s.mult = Math.round(s.mult * (s.kind === 'hoi' || s.kind === 'khien' ? CARE_K : ATTACK_K[i]) * 1000) / 1000;
 });
 
-export const SKILLS: Record<string, SkillDef> = Object.fromEntries(list.map((s) => [s.id, s]));
+/** Hồn kỹ riêng theo võ hồn (không qua sách nên không nhân hệ số trên). */
+export const HON_KY_RIENG: readonly SkillDef[] = KY_LNT;
+export const SKILLS: Record<string, SkillDef> = Object.fromEntries([...list, ...HON_KY_RIENG].map((s) => [s.id, s]));

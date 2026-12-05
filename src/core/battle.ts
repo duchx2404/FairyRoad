@@ -1,5 +1,5 @@
 // Trận đánh theo hiệp. Toàn bộ trạng thái là JSON ở run.battle; ngẫu nhiên lấy từ ctx.rng nên tải lại giữa trận ra y hệt.
-import { die } from './cultivation.ts';
+import { die, HON_DAN_HOI, hoiK } from './cultivation.ts';
 import { applyEffects, fill, giveItem, type Choice, type Effect } from './events.ts';
 import { addAffinity, meet } from './npc.ts';
 import { addCong } from './sect.ts';
@@ -12,7 +12,15 @@ import { skillBook } from '../data/books.ts';
 import { EL_NAME, elMult, ELS } from '../data/els.ts';
 import { bestOf, gradeId, gradeOf, ITEM, ITEMS, potency } from '../data/items.ts';
 import { CHINH, npcEl, npcPath, npcSkills, PATH_IDS } from '../data/paths.ts';
-import { LAST_STAGE, REALMS, unitOf, WORLD_CAP } from '../data/realms.ts';
+import { isHonSu, LAST_STAGE, REALMS, topStage, unitOf, WORLD_CAP } from '../data/realms.ts';
+import { gapHonThu, hsHuntBlock, hsHuntHint, namToRealm, realmToNam, ringColor, vungOf, type HonThuGap } from './hon_su.ts';
+import type { HonThuCoTen, NhomThu } from '../data/hon_su/kieu.ts';
+import type { Ring } from './thuc_tinh.ts';
+import { dinhVi, hsSkills, npcHonSu, npcHonSuOf, ringBody, rowOf } from './hon_ky.ts';
+import { boneMods, boneName, coCanh, FLEE_CANH, markNamed, NAMED_CHANCE, namedGap, namedHere, npcCot, rollBone, tinhThan, ttlCanh, ttlThu, VI_TRI, type Cot } from './hon_cot.ts';
+import { keyed, type Rng } from './rng.ts';
+import { HON_DAN_K, honDanK } from './hon_dan.ts';
+import { HON_THU_CO_TEN } from '../data/hon_su/hon_thu.ts';
 import { SKILLS } from '../data/skills.ts';
 
 export const MAX_ROUNDS = 30;
@@ -22,7 +30,10 @@ const MAX_BEATS = 400;
 export { EL_NAME, elMult };
 export const STATE_NAME: Record<StateId, string> = {
   doc: 'Trúng độc', chay_mau: 'Chảy máu', choang: 'Choáng', so: 'Hoảng sợ', cam: 'Câm lặng', cham: 'Chậm', me: 'Mê hoặc', pha_giap: 'Phá giáp', cuong: 'Cuồng', hoi: 'Hồi sinh khí', phan_than: 'Phân thân',
+  giap: 'Hộ thể', toc: 'Tăng tốc', phan_don: 'Phản đòn', thon_luc: 'Thôn lực', tai_sinh: 'Tái sinh', ky_sinh: 'Ký sinh',
 };
+/** Trạng thái xấu: gỡ được bằng chiêu tịnh hóa. */
+export const BAD_STATES: readonly StateId[] = ['doc', 'chay_mau', 'choang', 'so', 'cam', 'cham', 'me', 'pha_giap', 'ky_sinh'];
 const round1 = (x: number): number => Math.round(x * 10) / 10;
 const clamp = (x: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, x));
 const standing = (u: Unit): boolean => u.hp > 0 && !u.fled;
@@ -48,7 +59,8 @@ const PATH_SPEED: Partial<Record<PathId, number>> = { anh: 1.2, kiem: 1.05, the:
 interface Base { can: number; ngo: number; speed: number; crit: number }
 /** Chỉ số theo cảnh giới; k = hệ số mạnh. */
 function build(u: Pick<Unit, 'key' | 'side' | 'kind' | 'name' | 'realm' | 'stage' | 'skills'> & Partial<Unit>, k: number, s: Base): Unit {
-  const pow = REALMS[u.realm].pow * (1 + 0.22 * u.stage) * k;
+  // Đỉnh một cảnh giới mạnh hơn đầu cảnh giới 66% (tu tiên: 4 tiểu cảnh giới, mỗi bậc 22%; hồn sư: 10 cấp).
+  const pow = REALMS[u.realm].pow * (1 + (0.66 * u.stage) / LAST_STAGE) * k;
   const maxHp = Math.max(1, Math.round(pow * 8 * (u.kind === 'thu' ? 1.25 : 1)));
   const maxMp = round1(10 + s.ngo * 0.6 + u.realm * 2);
   return {
@@ -58,20 +70,64 @@ function build(u: Pick<Unit, 'key' | 'side' | 'kind' | 'name' | 'realm' | 'stage
   };
 }
 
+/** Tên thứ năng lượng ra chiêu: linh lực (tu tiên), hồn lực (hồn sư). */
+export const MP = (): string => (isHonSu() ? 'hồn lực' : 'linh lực');
+/** Tên chiêu với một người: hồn sư gọi theo hồn kỹ. */
+export const skillName = (u: Pick<Unit, 'names'> | undefined, id: string): string => u?.names?.[id] ?? SKILLS[id]?.name ?? id;
+
 export function playerUnit(run: RunState): Unit {
-  const p = run.player, way = wayOf(p), { skills, power } = battleSkills(p), tam = tamPower(p), pas = tam.book?.pas;
+  const p = run.player, way = wayOf(p), tam = tamPower(p), pas = tam.book?.pas;
+  // Hồn sư: chiêu là hồn kỹ từ hồn hoàn, không từ sách.
+  // Thế giới hồn sư không có hệ ngũ hành: không mang hệ thì không khắc ai, không bị ai khắc.
+  const { skills, power, names, kyVong } = p.hs ? hsSkills(p.realm, p.hs.rings, p.hs.vh, 1, p.hs.vh2, p.hs.rings2, p.hs.cot) : { ...battleSkills(p), names: undefined, kyVong: undefined };
   const u = build(
-    { key: 'ta', side: 'ta', kind: 'nguoi', name: p.name, gender: p.gender, ...(way ? { path: way } : { look: p.path }), player: true, realm: p.realm, stage: p.stage, el: p.el, skills, power }, 1,
+    { key: 'ta', side: 'ta', kind: 'nguoi', name: p.name, gender: p.gender, ...(way ? { path: way } : { look: p.path }), player: true, ...(p.hinh && { hinh: p.hinh }), realm: p.realm, stage: p.stage, ...(!p.hs && { el: p.el }), skills, power, ...(names && { names }),
+      ...(p.hs && { row: rowOf(p.hs.vh, p.hs.rings), vh: p.hs.vh, vong: p.hs.rings.map((r) => r.nam), huong: dinhVi(p.hs.vh, p.hs.rings), kyVong }) }, 1,
     { can: p.stats.can, ngo: p.stats.ngo, speed: (way ? PATH_SPEED[way] ?? 1 : 1) * (1 + (p.stats.than - 10) * 0.02), crit: clamp(0.07 + (p.stats.khi - 10) * 0.008 + critOf(way), 0.01, 0.4) },
   );
   if (pas) {
     u.mp = u.maxMp = round1(u.maxMp + (pas.mp ?? 0) * tam.total);
     u.regen = round1(u.regen + (pas.regen ?? 0) * tam.total);
   }
+  if (p.hs) withBody(u, ringBody(p.hs.rings, p.hs.rings2) * honDanK(p));
+  u.regen = round1(u.regen * hoiK(p)); // có hồn đan: hồi hồn lực nhanh thêm 50%
+  if (p.hs?.cot) withBones(u, p.hs.cot);
+  if (p.hs) u.ttl = tinhThan(p).tong;
   u.hp = Math.max(1, Math.round(u.maxHp * Math.max(0.1, 1 - p.injury / 100)));
   return u;
 }
 const critOf = (path?: PathId): number => (path === 'anh' ? 0.05 : path === 'kiem' ? 0.05 : 0);
+/** Hồn cốt đã dung hợp: tăng chỉ số theo vị trí (người chơi và hồn sư khác như nhau). */
+function withBones(u: Unit, cot: readonly (Cot | null)[]): Unit {
+  const m = boneMods(cot);
+  u.hp = u.maxHp = Math.round(u.maxHp * m.hp);
+  u.def = round1(u.def * m.def);
+  u.atk = round1(u.atk * m.atk);
+  u.speed = round1(u.speed * m.speed);
+  u.mp = u.maxMp = round1(u.maxMp + m.mp);
+  u.regen = round1(u.regen + m.regen);
+  return u;
+}
+/** Hồn hoàn từ 10 vạn năm cải tạo thân thể: khí huyết, công, thủ nhân k. */
+function withBody(u: Unit, k: number): Unit {
+  if (k === 1) return u;
+  u.hp = u.maxHp = Math.round(u.maxHp * k);
+  u.atk = round1(u.atk * k);
+  u.def = round1(u.def * k);
+  return u;
+}
+/** Hồn sư khác: hồn kỹ (kể cả từ hồn cốt), định vị, tinh thần lực, thân thể, hồn cốt trên người. */
+function hsKit(rng: Rng, realm: number, { vh, rings }: { vh: string; rings: Ring[] }, gift: number, lost: readonly number[] = []) {
+  // Khối đã bị cướp thì không còn trên người.
+  const all = npcCot(rng, realm, rings)?.map((c, vi) => (lost.includes(vi) ? null : c));
+  const cot = all?.some(Boolean) ? all : undefined;
+  return { ...hsSkills(realm, rings, vh, NPC_POWER, undefined, undefined, cot), row: rowOf(vh, rings), ttl: gift + ttlCanh(realm) + boneMods(cot).ttl, cot, body: ringBody(rings), vh, vong: rings.map((r) => r.nam), huong: dinhVi(vh, rings) };
+}
+const hsPart = (k: ReturnType<typeof hsKit>): Partial<Unit> => ({ names: k.names, row: k.row, ttl: k.ttl, vh: k.vh, vong: k.vong, huong: k.huong, kyVong: k.kyVong, ...(k.cot && { cot: k.cot }) });
+const boned = (u: Unit, k?: ReturnType<typeof hsKit>): Unit => {
+  if (k) withBody(u, k.body);
+  return u.cot ? withBones(u, u.cot) : u;
+};
 
 /** Đông người thì mỗi kẻ yếu đi. */
 const GROUP = [0, 1, 0.64, 0.5, 0.43];
@@ -101,7 +157,39 @@ export interface FoeOpts {
 }
 const numbered = (name: string, i: number, n: number): string => (n > 1 ? `${name} ${i + 1}` : name);
 
-export function beastFoes({ rng }: Ctx, o: FoeOpts): Unit[] {
+/** Hồn sư cảnh giới cao có nhiều hồn kỹ (mỗi vòng một chiêu), nên hồn thú cảnh giới cao phải dày hơn để trận ngang sức còn khoảng 70–80% thắng. */
+const hsBeastK = (realm: number): number => (realm < 2 ? 1 : 1.06 + HS_BEAST_STEP * (realm - 2));
+const HS_BEAST_STEP = 0.07;
+/** Hồn thú chưa có hình riêng: mượn hình và chiêu của yêu thú cùng dáng. */
+const HINH: Record<NhomThu, string> = { thu: 'vien', dieu: 'tu_dieu', xa: 'thanh_mang', trung: 'ngo_cong', thuy: 'hai_giao', thuc: 'thu_yeu', linh: 'ma_anh' };
+/** Hồn thú của thế giới hồn sư; sức theo niên hạn. */
+function honThuUnits(ctx: Ctx, gap: HonThuGap[], k: number): Unit[] {
+  return gap.map((g, i) => {
+    const def = BEASTS[HINH[g.loai.nhom]], { realm, stage } = namToRealm(g.nam);
+    // Hồn thú có tên: hồn đan (mỗi viên ×1,3), sức đánh riêng (con không giỏi đánh thì thấp), tinh thần lực riêng.
+    const t = g.named ? HON_THU_CO_TEN.find((x) => x.id === g.named) : undefined, rieng = (t?.chien ?? 1) * HON_DAN_K ** (t?.honDan ?? 0);
+    const u = build(
+      { key: `d${i + 1}`, side: 'dich', kind: 'thu', name: numbered(`${g.loai.ten} ${g.nam.toLocaleString('vi-VN')} năm`, i, gap.length), beast: def.id, realm, stage, skills: def.skills.slice(0, 3), hon: { loai: g.loai.id, ten: g.loai.ten, nam: g.nam, huong: g.huong, ...(g.named && { named: g.named }) }, ttl: ttlThu(realm + stage / 10, g.nam) + (t?.ttl ?? 0) },
+      // Trên 10 vạn năm thì sức còn tăng tiếp (bảng cảnh giới chỉ tới Phong Hào): 79 vạn ≈ gấp 2. Con có hồn đan mạnh thêm (rieng).
+      k * group(gap.length, realm) * tune(BEAST_K, realm) * hsBeastK(realm) * Math.max(1, g.nam / 100000) ** 0.35 * rieng, { can: 10, ngo: 10, speed: (def.speed ?? 1) * ctx.rng.range(0.95, 1.05), crit: 0.07 },
+    );
+    if (t?.honDan) u.regen = round1(u.regen * HON_DAN_HOI); // có hồn đan: hồi phục nhanh thêm 50%
+    return u;
+  });
+}
+/** Trận có thú mà không chọn con cụ thể (chặn đường, việc, sự kiện): hồn thú của vùng, niên hạn ngang cảnh giới đã định. */
+function honThuFoes(ctx: Ctx, o: FoeOpts): Unit[] {
+  const v = vungOf(o.place, ctx.world) ?? 'hoang';
+  const gap = Array.from({ length: o.n }, () => {
+    const g = gapHonThu(ctx.rng, v, o.place.danger);
+    return g && { ...g, nam: realmToNam(o.realm + o.stage() / 10) };
+  }).filter((g): g is HonThuGap => !!g);
+  return honThuUnits(ctx, gap, o.k);
+}
+
+export function beastFoes(ctx: Ctx, o: FoeOpts): Unit[] {
+  if (isHonSu()) return honThuFoes(ctx, o);
+  const { rng } = ctx;
   const all = Object.values(BEASTS), fit = (b: (typeof all)[number]) => o.realm >= b.realm[0] && o.realm <= b.realm[1];
   const near = all.filter((b) => b.kinds.includes(o.place.kind));
   // Nơi không có loài riêng thì chỉ có loài đi tới được: cây yêu không rời chỗ.
@@ -122,16 +210,20 @@ export function humanFoes({ rng, world }: Ctx, o: FoeOpts): Unit[] {
     for (let j = 0; j < 8 && taken.has(name); j++) name = any();
     if (taken.has(name)) name += ` ${i + 1}`;
     taken.add(name);
-    const skills = npcSkills(path, o.realm, stage);
-    return build({ key: `d${i + 1}`, side: 'dich', kind: 'nguoi', name, gender, path, el: rng.pick(ELS)!, realm: o.realm, stage, skills, power: npcPower(skills) },
-      o.k * group(o.n, o.realm) * tune(HUMAN_K, o.realm), { can: 10, ngo: 10, speed: (PATH_SPEED[path] ?? 1) * rng.range(0.95, 1.05), crit: 0.07 + critOf(path) });
+    const k = isHonSu() ? hsKit(rng, o.realm, npcHonSu(rng, o.realm), 10) : undefined;
+    const skills = k?.skills ?? npcSkills(path, o.realm, stage);
+    return boned(build({ key: `d${i + 1}`, side: 'dich', kind: 'nguoi', name, gender, path, ...(!k && { el: rng.pick(ELS)! }), realm: o.realm, stage, skills, power: k?.power ?? npcPower(skills), ...(k && hsPart(k)) },
+      o.k * group(o.n, o.realm) * tune(HUMAN_K, o.realm), { can: 10, ngo: 10, speed: (PATH_SPEED[path] ?? 1) * rng.range(0.95, 1.05), crit: 0.07 + critOf(path) }), k);
   });
 }
 /** Người thật, đánh bằng đúng thực lực. */
 function npcFoe(run: RunState, n: NpcState, world: World): Unit {
-  const path = npcPath(run.seed, n, world), gift = 8 + Math.round(n.talent * 4), skills = npcSkills(path, n.realm, n.stage);
-  return build({ key: 'd1', side: 'dich', kind: 'nguoi', name: n.name, gender: n.gender, path, npc: n.id, el: npcEl(run.seed, n, world), realm: n.realm, stage: n.stage, skills, power: npcPower(skills) },
-    tune(HUMAN_K, n.realm), { can: gift, ngo: gift, speed: PATH_SPEED[path] ?? 1, crit: 0.07 + critOf(path) });
+  const path = npcPath(run.seed, n, world), gift = 8 + Math.round(n.talent * 4);
+  // Người thật: hồn cốt cố định theo người (cùng hạt giống), đánh lại vẫn là những khối ấy.
+  const k = isHonSu() ? hsKit(keyed(run.seed, 'hon_cot', n.id), n.realm, npcHonSuOf(run.seed, n.id, n.realm), gift, n.matCot) : undefined;
+  const skills = k?.skills ?? npcSkills(path, n.realm, n.stage);
+  return boned(build({ key: 'd1', side: 'dich', kind: 'nguoi', name: n.name, gender: n.gender, path, npc: n.id, ...(!k && { el: npcEl(run.seed, n, world) }), realm: n.realm, stage: n.stage, skills, power: k?.power ?? npcPower(skills), ...(k && hsPart(k)) },
+    tune(HUMAN_K, n.realm), { can: gift, ngo: gift, speed: PATH_SPEED[path] ?? 1, crit: 0.07 + critOf(path) }), k);
 }
 
 // ---------- Nguồn trận ----------
@@ -140,7 +232,7 @@ export const HUNT_KINDS = ['hang', 'rung', 'nui', 'coc', 'dong', 'dam', 'samac',
 /** Cùng cảnh giới thì tiểu cảnh giới quanh người chơi, khác thì bất kỳ. */
 const stageNear = (ctx: Ctx, realm: number) => (): number => {
   const p = ctx.run.player;
-  return realm === p.realm ? clamp(p.stage + ctx.rng.int(-1, 1), 0, LAST_STAGE) : ctx.rng.int(0, LAST_STAGE);
+  return realm === p.realm ? clamp(p.stage + ctx.rng.int(-1, 1), 0, topStage(realm)) : ctx.rng.int(0, topStage(realm));
 };
 /** Khoảng cảnh giới của địch hoang theo nơi hiểm và người chơi; top = được hơn người chơi mấy cảnh giới. */
 function foeRange(r: number, danger: number, top: number): [number, number] {
@@ -159,7 +251,47 @@ function wildOpts(ctx: Ctx, n: number, top: number): FoeOpts {
 
 /** Săn yêu có thể gặp con hơn người chơi một cảnh giới. */
 const HUNT_TOP = 1;
-export function startHunt(ctx: Ctx): void {
+/** Đánh hồn thú có tên vừa gặp. */
+/** Tinh thần lực của một hồn thú có tên. */
+export const ttlTen = (t: HonThuCoTen): number => (({ realm, stage }) => ttlThu(realm + stage / 10, t.nam) + (t.ttl ?? 0))(namToRealm(t.nam));
+/** Hồn thú giỏi lẩn trốn: xác suất nó mô phỏng khí tức mà lẩn mất khi ngươi định đánh; tinh thần lực ngươi càng cao càng khó lừa. */
+export function tronChance(run: RunState, t: HonThuCoTen): number {
+  return t.tron ? clamp(0.5 + 0.015 * (ttlTen(t) - tinhThan(run.player).tong), 0.15, 0.85) : 0;
+}
+/** Đánh hồn thú có tên. Con giỏi lẩn trốn có thể lẩn mất trước khi trận mở. */
+export function startNamed(ctx: Ctx, id: string): void {
+  const t = HON_THU_CO_TEN.find((x) => x.id === id);
+  if (!t) throw new PlayerError('Không có hồn thú này.');
+  if (t.tron && ctx.rng.chance(tronChance(ctx.run, t))) {
+    // Nó lẩn mất chứ không phải ngươi rút lui: còn gặp lại được (user, 2026-12-05).
+    delete ctx.run.flags[`thu_ten:${t.id}`];
+    ctx.outcome = { title: t.ten, choice: 'Đánh', result: 'failure', text: [`Ngươi vừa động thủ, khí tức của ${t.ten} đã đổi hẳn: chỗ nó đứng chỉ còn một con hồn thú tầm thường, rồi cả con ấy cũng biến mất. Nó lẩn đi rồi, nhưng vẫn còn quanh vùng này.`], changes: [], items: [] };
+    addLog(ctx, `${t.ten} mô phỏng khí tức, lẩn mất.`);
+    return;
+  }
+  startBattle(ctx, { cause: { by: 'san' }, foes: honThuUnits(ctx, [namedGap(ctx.rng, t)], 1) });
+}
+/** cap: hồn sư tìm con không quá niên hạn này (để vừa vòng hồn hoàn kế tiếp); khi đó chỉ gặp một con. */
+export function startHunt(ctx: Ctx, cap?: number): void {
+  if (isHonSu()) {
+    const place = ctx.world.place(ctx.run.place), v = vungOf(place, ctx.world)!;
+    // Hồn thú lớn của truyện: thỉnh thoảng gặp ở đúng vùng, mỗi kiếp mỗi con một lần; gặp thì hỏi đánh hay rút (xem Game.meetNamed).
+    const named = cap ? [] : namedHere(ctx.run, v);
+    if (named.length && ctx.rng.chance(NAMED_CHANCE)) {
+      const t = ctx.rng.pick(named)!;
+      markNamed(ctx.run, t.id, 'gap');
+      ctx.run.thuTen = t.id;
+      addLog(ctx, `Gặp ${t.ten}.`, 'mark');
+      return;
+    }
+    // Hồn thú phần lớn đi lẻ.
+    const n = cap ? 1 : ctx.rng.weighted([1, 2, 3], (x) => [85, 12, 3][x - 1])!;
+    const gap = Array.from({ length: n }, () => gapHonThu(ctx.rng, v, place.danger, cap)).filter((g): g is HonThuGap => !!g);
+    if (!gap.length) throw new PlayerError('Nơi này không có hồn thú.');
+    // Liệp Hồn Sâm Lâm là bãi săn có quân canh: thua thì được cứu ra, chỉ mang thương.
+    startBattle(ctx, { cause: { by: 'san' }, foes: honThuUnits(ctx, gap, 0.75 + place.danger * 0.06), lethal: v !== 'liep_hon' });
+    return;
+  }
   const lair = ctx.world.place(ctx.run.place).kind === 'hang';
   const n = ctx.rng.weighted([1, 2, 3, 4], (x) => (lair ? [0, 50, 35, 15] : [50, 27, 15, 8])[x - 1])!;
   startBattle(ctx, { cause: { by: 'san' }, foes: beastFoes(ctx, wildOpts(ctx, n, HUNT_TOP)) });
@@ -183,11 +315,13 @@ export function startAmbush(ctx: Ctx): void {
 
 /** Lời báo trước khi săn: yêu thú ở đây cỡ nào so với người chơi. */
 export function huntHint(run: RunState, world: World): string {
+  if (isHonSu()) return hsHuntHint(run, world);
   const r = run.player.realm, [lo, hi] = foeRange(r, world.place(run.place).danger, HUNT_TOP);
   return `yêu thú ${REALMS[lo].n}${hi > lo ? ` tới ${REALMS[hi].n}` : ''}, ${lo > r ? 'quá sức' : hi > r ? 'có con quá sức' : hi < r ? 'dưới sức' : 'ngang sức'}`;
 }
 /** Lý do không săn được ở đây. */
 export function huntBlock(run: RunState, world: World): string | undefined {
+  if (isHonSu()) return hsHuntBlock(run, world);
   const here = world.place(run.place);
   if (run.dead) return 'Kiếp này đã hết.';
   if (run.battle) return 'Đang giao chiến.';
@@ -214,15 +348,27 @@ export function startSpar(ctx: Ctx, id: string): void {
 }
 
 /** Độ khó của sự kiện thành hệ số mạnh: 10 = 0,75; 12 = 0,95; 14 = 1,15. */
+/** Mỗi đồng đội gánh chừng này kẻ địch. */
+const ALLY_SHARE = 0.5;
+/** GROUP nội suy cho số kẻ lẻ. */
+const groupAt = (x: number, realm: number): number => {
+  const lo = Math.floor(x), hi = Math.min(4, lo + 1), f = x - lo;
+  return group(lo, realm) * (1 - f) + group(hi, realm) * f;
+};
 const fightK = (c: Choice): number => 0.75 + ((c.check?.diff ?? 12) - 10) * 0.1;
 const fightN = (c: Choice): number => c.foe?.n ?? (c.fight === 'cuop' ? 3 : 1);
 export function startEventFight(ctx: Ctx, def: { id: string }, choice: number, c: Choice, act: Omit<ActiveEvent, 'id'>): void {
   const p = ctx.run.player, f = c.foe ?? {}, realm = Math.min(p.realm, WORLD_CAP);
-  const o: FoeOpts = { realm, stage: stageNear(ctx, realm), k: fightK(c), n: fightN(c), place: ctx.world.place(ctx.run.place), ...(f.beast && { beast: f.beast }), ...(f.path && { path: f.path }), ...(f.gender && { gender: f.gender }), ...(f.ma && { ma: true }), ...(f.run && { run: true }) };
+  // Kẻ địch đông thì mỗi kẻ yếu đi để một người còn đánh nổi; có đồng đội thì mỗi đồng đội (hồn sư thường, yếu hơn người chơi)
+  // gánh khoảng nửa kẻ địch, phần còn lại tính như đánh một mình (nội suy giữa các mức của GROUP).
+  const n = fightN(c), ban = f.allies ?? 0, crowd = ban ? groupAt(Math.max(1, n - ban * ALLY_SHARE), realm) / group(n, realm) : 1;
+  const o: FoeOpts = { realm, stage: stageNear(ctx, realm), k: fightK(c) * crowd, n, place: ctx.world.place(ctx.run.place), ...(f.beast && { beast: f.beast }), ...(f.path && { path: f.path }), ...(f.gender && { gender: f.gender }), ...(f.ma && { ma: true }), ...(f.run && { run: true }) };
   const name = f.name ?? (c.fight === 'cuop' ? 'Tên cướp' : undefined);
   if (name) o.name = name;
   const cause: BattleCause = { by: 'su_kien', event: def.id, choice, ...(act.npc && { npc: act.npc }), ...(act.npc2 && { npc2: act.npc2 }), ...(act.from && { from: act.from }) };
-  startBattle(ctx, { cause, foes: c.fight === 'thu' ? beastFoes(ctx, o) : humanFoes(ctx, o), lethal: !f.spare });
+  const foes = c.fight === 'thu' ? beastFoes(ctx, o) : humanFoes(ctx, o);
+  const allies = f.allies ? allyUnits(ctx, f.allies, realm, f.allyName ?? 'Đồng đội') : undefined;
+  startBattle(ctx, { cause, foes, ...(allies && { allies }), lethal: !f.spare });
 }
 /** Lời báo trước của lựa chọn đánh nhau. */
 export function fightPreview(run: RunState, c: Choice, _world: World): string {
@@ -230,26 +376,36 @@ export function fightPreview(run: RunState, c: Choice, _world: World): string {
   // Đông địch khó hơn một chọi một dù mỗi kẻ đã yếu đi.
   const odds = (fightK(c) * [1, 1, 1.05, 1.15, 1.2][n]) / Math.sqrt(Math.max(0.1, 1 - run.player.injury / 100));
   const how = odds <= 0.8 ? 'dưới sức' : odds <= 1 ? 'ngang sức' : odds <= 1.2 ? 'hơi quá sức' : 'quá sức';
+  const ban = c.foe?.allies ?? 0;
+  if (ban) return `giao chiến cùng ${ban} ${c.foe?.allyName?.toLowerCase() ?? 'đồng đội'}, đối đầu ${n} kẻ${c.foe?.spare ? ', không mất mạng' : ''}`;
   return `giao chiến${n > 1 ? ` một chọi ${['', '', 'hai', 'ba', 'bốn'][n]}` : ''}, ${how}${c.foe?.spare ? ', không mất mạng' : ''}`;
 }
 
 export interface BattleOpts {
   cause: BattleCause;
   foes: Unit[];
+  /** Người đánh cùng phe ngươi, máy điều khiển (vd hồn sư cả thành giữ thành trong thú triều). */
+  allies?: Unit[];
   lethal?: boolean;
   noFlee?: boolean;
+}
+/** Đồng đội: người khác cùng đánh phe ta, sức ngang cảnh giới đã định, tên chung. */
+export function allyUnits(ctx: Ctx, n: number, realm: number, name: string): Unit[] {
+  const place = ctx.world.place(ctx.run.place), stage = stageNear(ctx, realm);
+  return humanFoes(ctx, { realm, stage, k: 0.9, n, place, name }).map((u, i) => ({ ...u, key: `a${i + 1}`, side: 'ta' as const }));
 }
 export function startBattle(ctx: Ctx, o: BattleOpts): void {
   const { run } = ctx;
   if (run.battle) throw new PlayerError('Đang giao chiến.');
   const p = playerUnit(run);
   const b: BattleState = {
-    cause: o.cause, place: run.place, lethal: o.lethal ?? true, round: 0, units: [p, ...o.foes], used: [], burns: 0, burnYears: 0,
+    cause: o.cause, place: run.place, lethal: o.lethal ?? true, round: 0, units: [p, ...(o.allies ?? []), ...o.foes], used: [], burns: 0, burnYears: 0,
     uy: Math.max(...o.foes.map((f) => f.realm)) - p.realm, beats: [], base: 0, acted: [],
   };
   if (o.noFlee) b.noFlee = true;
   run.battle = b;
   beat(b, { t: 'loi', text: `${o.foes.map((f) => f.name).join(', ')} ${{ luan: 'ôm quyền vào thế.', duong: 'chặn trước mặt ngươi.', san: 'ở ngay trước mặt ngươi.', su_kien: 'ở ngay trước mặt ngươi.', tong: 'ở ngay trước mặt ngươi.' }[o.cause.by]}` });
+  if (o.allies?.length) beat(b, { t: 'loi', text: `Cùng ngươi có ${o.allies.length} người: ${o.allies.map((a) => a.name).join(', ')}.` });
   if (b.uy > 0) beat(b, { t: 'loi', text: `Uy áp ${REALMS[p.realm + b.uy].n} đè xuống, đòn của ngươi nhẹ đi.` });
   beginRound(ctx, b);
   if (!b.end && stateOf(p, 'choang')) endTurn(ctx, b);
@@ -269,19 +425,38 @@ function rawHit(b: BattleState, u: Unit, t: Unit, s: SkillDef): { d: number; em:
   else if (t.player) d *= (1 + 0.15 * Math.max(0, u.realm - t.realm)) * (b.guard ? 0.6 : 1);
   return { d, em };
 }
-const defOf = (t: Unit, s: SkillDef): number => t.def * (1 - (s.pierce ?? 0)) * (1 - (stateOf(t, 'pha_giap')?.v ?? 0) / 100);
+const defOf = (t: Unit, s: SkillDef): number => t.def * (1 - (s.pierce ?? 0)) * (1 - (stateOf(t, 'pha_giap')?.v ?? 0) / 100) * (1 + (stateOf(t, 'giap')?.v ?? 0) / 100);
 const pastDef = (d: number, def: number): number => Math.max(d * 0.15, d - def / 2);
-const healOf = (u: Unit, s: SkillDef): number => Math.round(u.maxHp * 0.18 * s.mult * powerOf(u, s));
-const shieldOf = (u: Unit, s: SkillDef): number => Math.round((u.def * 2 + u.maxHp * 0.08) * s.mult * powerOf(u, s));
-const dodge = (u: Unit): number => (stateOf(u, 'cham') ? 0 : u.path === 'anh' ? 0.08 : u.kind === 'thu' && (BEASTS[u.beast ?? '']?.speed ?? 1) > 1.2 ? 0.08 : 0.03);
+/** Hồi và khiên tính theo khí huyết tối đa của người nhận t (mặc định chính người ra chiêu); m = hệ số, mặc định s.mult. */
+const healOf = (u: Unit, s: SkillDef, t = u, m = s.mult): number => Math.round(t.maxHp * 0.18 * m * powerOf(u, s));
+const shieldOf = (u: Unit, s: SkillDef, t = u, m = s.mult): number => Math.round((u.def * 2 + t.maxHp * 0.08) * m * powerOf(u, s));
+const dodge = (u: Unit): number => (stateOf(u, 'cham') ? 0 : (u.path === 'anh' ? 0.08 : u.kind === 'thu' && (BEASTS[u.beast ?? '']?.speed ?? 1) > 1.2 ? 0.08 : 0.03) + Math.min(0.1, (stateOf(u, 'toc')?.v ?? 0) / 500));
+/** Tốc độ đang có (kể tăng tốc). */
+const spd = (u: Unit): number => u.speed * (1 + (stateOf(u, 'toc')?.v ?? 0) / 100);
 
 function fall(b: BattleState, u: Unit): void {
   u.hp = 0;
-  delete u.intent;
   beat(b, { t: 'guc', to: u.key, text: `${label(u)} ${b.lethal ? 'gục xuống' : 'không trụ nổi nữa'}.` });
+  // Tái sinh: đứng dậy ngay, trạng thái xấu tan hết.
+  const rise = stateOf(u, 'tai_sinh');
+  if (rise) {
+    u.states = u.states.filter((x) => x !== rise && !BAD_STATES.includes(x.id));
+    u.hp = Math.max(1, Math.round(u.maxHp * rise.v / 100));
+    beat(b, { t: 'hoi', to: u.key, v: u.hp, text: `${label(u)} được sinh cơ nâng dậy, hồi ${u.hp} khí huyết.` });
+    return;
+  }
+  delete u.intent;
 }
 /** Trừ máu sau khiên; trả lượng khí huyết thật sự mất. */
 function hurt(b: BattleState, u: Unit | undefined, t: Unit, dmg: number, x: Partial<BattleBeat>): number {
+  // Thôn lực: nuốt một phần sức đòn, mỗi đòn hứng vào thêm 10% công (tới 60%).
+  const thon = u && u !== t ? stateOf(t, 'thon_luc') : undefined;
+  if (thon) {
+    dmg = Math.max(1, Math.round(dmg * (1 - thon.v / 100)));
+    const c = stateOf(t, 'cuong');
+    if (c) { c.v = Math.min(60, c.v + 10); c.turns = Math.max(c.turns, 2); } else t.states.push({ id: 'cuong', turns: 2, v: 10 });
+    beat(b, { t: 'trang_thai', to: t.key, state: 'cuong', v: stateOf(t, 'cuong')!.v, text: `${label(t)} nuốt sức đòn, khí thế dâng lên.` });
+  }
   const block = Math.min(t.shield, dmg), loss = Math.min(t.hp, dmg - block);
   if (block > 0) {
     t.shield -= block;
@@ -300,6 +475,14 @@ function hurt(b: BattleState, u: Unit | undefined, t: Unit, dmg: number, x: Part
     beat(b, { t: 'mat', who: t.key, to: u.key, v: lost, text: `Kình lực dội lại, ${you(u)} mất ${lost} khí huyết.` });
     if (u.hp <= 0) fall(b, u);
   }
+  // Phản đòn: dội lại một phần sức đòn (cả phần khiên đỡ) cho kẻ đánh.
+  const ref = u && u !== t ? stateOf(t, 'phan_don') : undefined;
+  if (u && ref && standing(u) && loss + block > 0) {
+    const lost = Math.min(u.hp, Math.max(1, Math.round((loss + block) * ref.v / 100)));
+    u.hp -= lost;
+    beat(b, { t: 'mat', who: t.key, to: u.key, v: lost, text: `Gai nhọn dội lại, ${you(u)} mất ${lost} khí huyết.` });
+    if (u.hp <= 0) fall(b, u);
+  }
   return loss;
 }
 function heal(b: BattleState, u: Unit, v: number, who = u): void {
@@ -308,36 +491,52 @@ function heal(b: BattleState, u: Unit, v: number, who = u): void {
   u.hp += got;
   beat(b, { t: 'hoi', who: who.key, to: u.key, v: got, text: `${label(u)} hồi ${got} khí huyết.` });
 }
-function shield(b: BattleState, u: Unit, v: number): void {
+function shield(b: BattleState, u: Unit, v: number, who = u): void {
   const got = Math.min(Math.round(v), Math.round(u.maxHp * 0.6) - u.shield);
   if (got <= 0) return;
   u.shield += got;
-  beat(b, { t: 'khien', who: u.key, to: u.key, v: got, text: `${label(u)} dựng khiên ${got}.` });
+  beat(b, { t: 'khien', who: who.key, to: u.key, v: got, text: `${label(u)} dựng khiên ${got}.` });
 }
+/** Người phe mình nhận chiêu chăm sóc: chính mình, người yếu máu nhất, hoặc cả phe. */
+function careTargets(b: BattleState, u: Unit, s: SkillDef): Unit[] {
+  if (!s.target) return [u];
+  const side = b.units.filter((x) => x.side === u.side && standing(x));
+  return s.target === 'team' ? side : [side.sort((x, y) => x.hp / x.maxHp - y.hp / y.maxHp)[0] ?? u];
+}
+/** Đồng đội đã gục, còn cứu được (người chơi gục là thua luôn nên không tính). */
+const downOf = (b: BattleState, u: Unit): Unit[] => b.units.filter((x) => x.side === u.side && x.hp <= 0 && !x.fled && !x.player);
 
 const STATE_TEXT: Record<StateId, string> = {
   doc: 'trúng độc', chay_mau: 'chảy máu không ngừng', choang: 'choáng váng', so: 'hoảng sợ, đòn yếu đi', cam: 'bị phong ấn, không vận được chiêu', cham: 'chậm lại', me: 'rơi vào mê cảnh',
   pha_giap: 'bị phá hộ thể', cuong: 'khí thế bùng lên', hoi: 'được sinh khí nuôi dưỡng', phan_than: 'tách ra phân thân',
+  giap: 'hộ thể vững thêm', toc: 'thân pháp nhanh hẳn', phan_don: 'mọc gai phản đòn', thon_luc: 'vào thế thôn lực', tai_sinh: 'được sinh cơ che chở', ky_sinh: 'bị dây ký sinh bám vào',
 };
+/** Chiêu đánh vào tinh thần: mê hoặc, hoảng sợ, phong ấn. Hồn sư giới: đọ tinh thần lực hai bên, mỗi điểm chênh 5%. */
+const MIND: readonly StateId[] = ['me', 'so', 'cam'];
+export const mindK = (u: Pick<Unit, 'ttl'>, t: Pick<Unit, 'ttl'>, id: StateId): number =>
+  u.ttl === undefined || t.ttl === undefined || !MIND.includes(id) ? 1 : clamp(1 + 0.05 * (u.ttl - t.ttl), 0.4, 1.6);
 /** Choáng và mê xong thì có hai hiệp không dính lại; nhớ trong cd. */
 const IMMUNE = 'khong';
-function addState(ctx: Ctx, b: BattleState, u: Unit, t: Unit, st: SkillState, pw: number): void {
+function addState(ctx: Ctx, b: BattleState, u: Unit, t: Unit, st: SkillState, pw: number, quiet = false): void {
   if (!standing(t)) return;
   const own = !!st.self, hard = st.id === 'choang' || st.id === 'me';
-  if (!own && !ctx.rng.chance(st.chance * clamp(1 - 0.2 * (t.realm - u.realm), 0.2, 1.2))) return;
+  if (!own && !ctx.rng.chance(st.chance * clamp(1 - 0.2 * (t.realm - u.realm), 0.2, 1.2) * mindK(u, t, st.id))) return;
   if (hard && t.cd[IMMUNE]) {
     beat(b, { t: 'loi', to: t.key, text: `${label(t)} giữ vững tâm thần.` });
     return;
   }
   if (hard) t.cd[IMMUNE] = st.turns + 2;
-  const v = st.id === 'doc' || st.id === 'chay_mau' ? Math.max(1, Math.round(u.atk * st.v * pw)) : st.id === 'hoi' ? Math.max(1, Math.round(t.maxHp * st.v * pw)) : st.v;
+  const v = st.id === 'doc' || st.id === 'chay_mau' || st.id === 'ky_sinh' ? Math.max(1, Math.round(u.atk * st.v * pw)) : st.id === 'hoi' ? Math.max(1, Math.round(t.maxHp * st.v * pw)) : st.v;
   // Cuồng tự lên thân: lượt đang đánh không tính.
   const turns = st.turns + (own && st.id === 'cuong' ? 1 : 0);
   const old = stateOf(t, st.id);
   if (old) {
     old.turns = Math.max(old.turns, turns);
     old.v = Math.max(old.v, st.id === 'doc' ? Math.min(old.v + v, Math.round(u.atk * 1.5)) : v);
-  } else t.states.push({ id: st.id, turns, v });
+    if (st.id === 'ky_sinh') old.by = u.key;
+    // Lĩnh vực gieo lại trạng thái còn trên người: chỉ nối hạn, không báo.
+    if (quiet) return;
+  } else t.states.push({ id: st.id, turns, v, ...(st.id === 'ky_sinh' && { by: u.key }) });
   beat(b, { t: 'trang_thai', who: u.key, to: t.key, state: st.id, v, text: `${label(t)} ${STATE_TEXT[st.id]}.` });
 }
 
@@ -345,10 +544,12 @@ function addState(ctx: Ctx, b: BattleState, u: Unit, t: Unit, st: SkillState, pw
 function cast(ctx: Ctx, b: BattleState, u: Unit, id: string, target?: Unit): void {
   const s = SKILLS[id], { rng } = ctx, pw = powerOf(u, s);
   if (id !== 'thuong') u.last = id;
-  u.mp = round1(Math.max(0, u.mp - s.cost));
+  u.mp = s.allMp ? 0 : round1(Math.max(0, u.mp - s.cost));
   if (s.cooldown) u.cd[id] = s.cooldown + 1;
-  const self = s.kind === 'hoi' || s.kind === 'khien' || (s.kind === 'trang_thai' && s.state?.self);
-  beat(b, { t: 'chieu', who: u.key, to: self ? u.key : target?.key ?? u.key, skill: id, text: self || !target ? `${label(u)} thi triển ${s.name}.` : id === 'thuong' ? `${label(u)} đánh ${you(target)}.` : `${label(u)} thi triển ${s.name}${s.aoe ? '' : ` về phía ${you(target)}`}.` });
+  const states = [s.state, s.state2].filter((x) => x !== undefined);
+  // Không đánh, không gieo gì lên địch: chiêu lên phe mình (hồi, khiên, tăng phúc, hồi sinh, lĩnh vực).
+  const self = !isAttack(s) && !states.some((x) => !x.self);
+  beat(b,{ t: 'chieu', who: u.key, to: self ? u.key : target?.key ?? u.key, skill: id, text: self || !target ? `${label(u)} thi triển ${skillName(u, id)}.` : id === 'thuong' ? `${label(u)} đánh ${you(target)}.` : `${label(u)} thi triển ${skillName(u, id)}${s.aoe ? '' : ` về phía ${you(target)}`}.` });
   if (s.self?.pay) {
     const v = Math.min(u.hp - 1, Math.round(u.maxHp * s.self.pay));
     if (v > 0) { u.hp -= v; beat(b, { t: 'mat', who: u.key, to: u.key, v, text: `${label(u)} trả ${v} khí huyết.` }); }
@@ -357,7 +558,6 @@ function cast(ctx: Ctx, b: BattleState, u: Unit, id: string, target?: Unit): voi
     beat(b, { t: 'ne', who: u.key, to: target?.key ?? u.key, text: 'Trước mắt ngươi chỉ là ảo ảnh, chiêu rơi vào khoảng không.' });
     return;
   }
-  const states = [s.state, s.state2].filter((x) => x !== undefined);
   let dealt = 0;
   if (!self && target) {
     const side = b.units.filter((x) => x.side === target.side && standing(x));
@@ -385,21 +585,78 @@ function cast(ctx: Ctx, b: BattleState, u: Unit, id: string, target?: Unit): voi
   }
   if (u.hp <= 0) return;
   if (s.leech && dealt) heal(b, u, dealt * s.leech);
-  if (s.kind === 'hoi') heal(b, u, healOf(u, s));
-  if (s.kind === 'khien') shield(b, u, shieldOf(u, s));
+  const mine = careTargets(b, u, s);
+  if (s.kind === 'hoi') for (const t of mine) heal(b, t, healOf(u, s, t), u);
+  if (s.kind === 'khien') for (const t of mine) shield(b, t, shieldOf(u, s, t), u);
+  if (s.cleanse) for (const t of mine) {
+    const bad = t.states.filter((x) => BAD_STATES.includes(x.id));
+    if (!bad.length) continue;
+    t.states = t.states.filter((x) => !bad.includes(x));
+    beat(b, { t: 'loi', to: t.key, text: `${label(t)} được tịnh hóa, ${bad.map((x) => STATE_NAME[x.id].toLowerCase()).join(', ')} tan biến.` });
+  }
+  if (s.mp) for (const t of mine) {
+    const got = round1(Math.min(t.maxMp - t.mp, t.maxMp * s.mp * pw));
+    if (got <= 0) continue;
+    t.mp = round1(t.mp + got);
+    beat(b, { t: 'loi', to: t.key, text: `${label(t)} hồi ${got} ${MP()}.` });
+  }
   if (s.self?.heal) heal(b, u, u.maxHp * s.self.heal * pw);
   if (s.self?.shield) shield(b, u, u.maxHp * s.self.shield * pw);
-  for (const st of states) if (st.self) addState(ctx, b, u, u, st, pw);
+  for (const st of states) if (st.self) for (const t of mine) addState(ctx, b, u, t, st, pw);
+  if (s.revive) {
+    // Ưu tiên cứu đồng đội đã gục (người khỏe nhất); không ai gục thì che chở người yếu máu nhất.
+    const down = downOf(b, u).sort((x, y) => y.maxHp - x.maxHp)[0];
+    if (down) {
+      down.hp = Math.max(1, Math.round(down.maxHp * s.revive));
+      down.shield = 0;
+      down.states = [];
+      beat(b, { t: 'hoi', who: u.key, to: down.key, v: down.hp, text: `${label(down)} được hồi sinh, đứng dậy với ${down.hp} khí huyết.` });
+    } else addState(ctx, b, u, careTargets(b, u, { ...s, target: 'ally' })[0], { id: 'tai_sinh', turns: 3, v: Math.round(s.revive * 100), chance: 1, self: true }, pw);
+  }
+  if (s.field) {
+    b.fields = [...(b.fields ?? []).filter((f) => f.who !== u.key), { who: u.key, skill: id, turns: s.field.turns - 1 }];
+    beat(b, { t: 'loi', who: u.key, text: `Lĩnh vực ${skillName(u, id)} mở ra.` });
+    fieldPulse(ctx, b, u, s);
+  }
+}
+/** Một nhịp lĩnh vực: gieo trạng thái lên từng bên, dựng khiên / hồi cho phe mình. */
+function fieldPulse(ctx: Ctx, b: BattleState, u: Unit, s: SkillDef, quiet = false): void {
+  const f = s.field!, pw = powerOf(u, s);
+  for (const t of b.units.filter(standing)) {
+    const own = t.side === u.side, list = t === u ? f.own ?? f.ally : own ? f.ally : f.foe;
+    for (const st of list ?? []) addState(ctx, b, u, t, own ? { ...st, self: true } : st, pw, quiet);
+    if (own && f.shield) shield(b, t, shieldOf(u, s, t, f.shield), u);
+    if (own && f.heal) heal(b, t, healOf(u, s, t, f.heal), u);
+  }
+}
+/** Đầu hiệp: lĩnh vực còn hạn thì đập thêm một nhịp; người mở gục hoặc hết hạn thì tan. */
+function fieldsTick(ctx: Ctx, b: BattleState): void {
+  if (!b.fields?.length) return;
+  const gone = new Set<string>();
+  for (const f of b.fields) {
+    const u = byKey(b, f.who);
+    if (!u || !standing(u) || f.turns <= 0) {
+      gone.add(f.who);
+      beat(b, { t: 'loi', text: `Lĩnh vực ${skillName(u, f.skill)} tan đi.` });
+      continue;
+    }
+    f.turns--;
+    fieldPulse(ctx, b, u, SKILLS[f.skill], true);
+  }
+  b.fields = b.fields.filter((f) => !gone.has(f.who));
+  if (!b.fields.length) delete b.fields;
 }
 
 /** Cuối lượt: độc, chảy máu, hồi; trạng thái bớt một lượt. */
 function tick(b: BattleState, u: Unit): void {
   for (const s of [...u.states]) {
     if (!standing(u)) return;
-    if (s.id === 'doc' || s.id === 'chay_mau') {
+    if (s.id === 'doc' || s.id === 'chay_mau' || s.id === 'ky_sinh') {
       const v = Math.min(u.hp, s.v);
       u.hp -= v;
-      beat(b, { t: 'mat', to: u.key, v, state: s.id, text: `${label(u)} ${s.id === 'doc' ? 'bị độc ăn mòn' : 'mất máu'}, mất ${v} khí huyết.` });
+      beat(b, { t: 'mat', to: u.key, v, state: s.id === 'ky_sinh' ? 'chay_mau' : s.id, text: `${label(u)} ${s.id === 'doc' ? 'bị độc ăn mòn' : s.id === 'ky_sinh' ? 'bị dây ký sinh hút' : 'mất máu'}, mất ${v} khí huyết.` });
+      const by = s.id === 'ky_sinh' ? byKey(b, s.by) : undefined;
+      if (by && standing(by)) heal(b, by, v);
       if (u.hp <= 0) fall(b, u);
     } else if (s.id === 'hoi') heal(b, u, s.v);
     if (s.id !== 'phan_than') s.turns--;
@@ -427,9 +684,9 @@ function finish(ctx: Ctx, b: BattleState, end: BattleEnd): void {
 /** Địch ra tay trước người chơi: nhanh hơn 1,5 lần, hoặc người chơi bị chậm. */
 function early(b: BattleState): Unit[] {
   const p = me(b), slow = !!stateOf(p, 'cham');
-  return foesOf(b).filter((f) => !stateOf(f, 'cham') && (slow || f.speed > p.speed * 1.5)).sort(faster);
+  return foesOf(b).filter((f) => !stateOf(f, 'cham') && (slow || spd(f) > spd(p) * 1.5)).sort(faster);
 }
-const faster = (a: Unit, b: Unit): number => Number(!!stateOf(a, 'cham')) - Number(!!stateOf(b, 'cham')) || b.speed - a.speed || (a.key < b.key ? -1 : 1);
+const faster = (a: Unit, b: Unit): number => Number(!!stateOf(a, 'cham')) - Number(!!stateOf(b, 'cham')) || spd(b) - spd(a) || (a.key < b.key ? -1 : 1);
 
 function beginRound(ctx: Ctx, b: BattleState): void {
   if (b.round >= MAX_ROUNDS) { finish(ctx, b, 'hoa'); return; }
@@ -443,6 +700,8 @@ function beginRound(ctx: Ctx, b: BattleState): void {
     for (const k of Object.keys(u.cd)) if (--u.cd[k] <= 0) delete u.cd[k];
   }
   beat(b, { t: 'hiep', v: b.round, text: `Hiệp ${b.round}.` });
+  fieldsTick(ctx, b);
+  if (checkEnd(ctx, b)) return;
   for (const f of foesOf(b)) f.intent = pickIntent(ctx, b, f);
   for (const f of early(b)) {
     if (!standing(f)) continue;
@@ -458,6 +717,11 @@ function endTurn(ctx: Ctx, b: BattleState): void {
     if (stateOf(p, 'choang')) beat(b, { t: 'loi', to: p.key, text: 'Ngươi choáng váng, không ra tay được.' });
     tick(b, p);
     if (checkEnd(ctx, b)) return;
+    // Đồng đội ra tay ngay sau người chơi, rồi tới địch.
+    for (const a of alliesOf(b).sort(faster)) {
+      allyTurn(ctx, b, a);
+      if (checkEnd(ctx, b)) return;
+    }
     for (const f of foesOf(b).sort(faster)) {
       if (b.acted.includes(f.key) || !standing(f)) continue;
       foeTurn(ctx, b, f);
@@ -467,19 +731,46 @@ function endTurn(ctx: Ctx, b: BattleState): void {
   } while (!b.end && stateOf(p, 'choang'));
 }
 
+/** Đồng đội còn đứng (phe ta, không phải người chơi). */
+const alliesOf = (b: BattleState): Unit[] => b.units.filter((u) => u.side === 'ta' && !u.player && standing(u));
+/** Mục tiêu của địch theo định vị: hàng trước còn đứng hứng phần lớn đòn, hàng sau chỉ lộ ra khi hàng trên đã gục. */
+function foeTarget(ctx: Ctx, b: BattleState): Unit {
+  const list = b.units.filter((u) => u.side === 'ta' && standing(u)), top = Math.min(...list.map((u) => u.row ?? 1));
+  return ctx.rng.weighted(list, (u) => [6, 2, 1][Math.min(2, (u.row ?? 1) - top)]) ?? me(b);
+}
+/** Lượt của đồng đội: chọn chiêu như địch, đánh kẻ địch yếu máu nhất. */
+function allyTurn(ctx: Ctx, b: BattleState, u: Unit): void {
+  if (stateOf(u, 'choang')) beat(b, { t: 'loi', to: u.key, text: `${u.name} choáng váng, không ra tay được.` });
+  else {
+    const t = [...foesOf(b)].sort((x, y) => x.hp / x.maxHp - y.hp / y.maxHp)[0];
+    if (t) cast(ctx, b, u, pickSkill(ctx, b, u, t), t);
+  }
+  if (standing(u)) tick(b, u);
+}
+
 const foeCan = (u: Unit, id: string): boolean => id === 'thuong' || (u.mp >= SKILLS[id].cost && !u.cd[id] && !stateOf(u, 'cam') && !(SKILLS[id].self?.pay && u.hp <= u.maxHp * SKILLS[id].self!.pay! * 2));
 
-function pickIntent(ctx: Ctx, b: BattleState, u: Unit): { skill: string; target: string } {
-  const p = me(b), low = u.hp / u.maxHp;
-  const id = ctx.rng.weighted(['thuong', ...u.skills.filter((x) => foeCan(u, x))], (x) => {
-    const s = SKILLS[x];
+/** Chọn chiêu cho người do máy điều khiển (địch, đồng đội) khi đánh mục tiêu t. */
+function pickSkill(ctx: Ctx, b: BattleState, u: Unit, t: Unit): string {
+  return ctx.rng.weighted(['thuong', ...u.skills.filter((x) => foeCan(u, x))], (x) => {
+    const s = SKILLS[x], group = careTargets(b, u, s), low = Math.min(...group.map((g) => g.hp / g.maxHp));
     if (x === 'thuong') return 0.6;
     if (s.kind === 'hoi') return low < 0.5 ? 6 : 0;
-    if (s.kind === 'khien') return u.shield > 0 ? 0 : low < 0.6 ? 2.5 : 1;
-    if (s.kind === 'trang_thai') return stateOf(s.state!.self ? u : p, s.state!.id) ? 0 : 1.2;
-    return s.ult ? 4 : s.mult * (s.hits ?? 1) + (s.state && !stateOf(p, s.state.id) ? 0.4 : 0);
+    if (s.kind === 'khien') return group.every((g) => g.shield > 0) ? 0 : low < 0.6 ? 2.5 : 1;
+    if (s.kind === 'linh_vuc') return b.fields?.some((f) => f.who === u.key) ? 0 : 3;
+    if (s.kind === 'ho_tro') {
+      if (s.revive) return downOf(b, u).length ? 8 : low < 0.4 && !group.some((g) => stateOf(g, 'tai_sinh')) ? 3 : 0;
+      if (s.cleanse) return group.some((g) => g.states.some((y) => BAD_STATES.includes(y.id))) ? 3 : 0;
+      return s.mp && u.mp < u.maxMp * 0.4 ? 2 : 0;
+    }
+    if (s.kind === 'trang_thai') return stateOf(s.state!.self ? u : t, s.state!.id) ? 0 : 1.2;
+    return s.ult ? 4 : s.mult * (s.hits ?? 1) + (s.state && !stateOf(t, s.state.id) ? 0.4 : 0);
   })!;
-  return { skill: id, target: p.key };
+}
+function pickIntent(ctx: Ctx, b: BattleState, u: Unit): { skill: string; target: string } {
+  // Không có đồng đội thì không gieo thêm: trận một người giữ đúng dãy ngẫu nhiên như trước.
+  const t = alliesOf(b).length ? foeTarget(ctx, b) : me(b);
+  return { skill: pickSkill(ctx, b, u, t), target: t.key };
 }
 
 function foeTurn(ctx: Ctx, b: BattleState, u: Unit): void {
@@ -492,7 +783,11 @@ function foeTurn(ctx: Ctx, b: BattleState, u: Unit): void {
     const lost = stateOf(u, 'me') ? rng.next() : 1;
     if (others.length && lost < 0.5) cast(ctx, b, u, 'thuong', rng.pick(others)!);
     else if (lost < 0.7) beat(b, { t: 'loi', to: u.key, text: `${u.name} lạc trong ảo cảnh, vung tay vào hư không.` });
-    else cast(ctx, b, u, intent && foeCan(u, intent.skill) ? intent.skill : 'thuong', p);
+    else {
+      // Mục tiêu đã định mà gục rồi thì đổi sang người khác còn đứng bên phe ta.
+      const t = byKey(b, intent?.target);
+      cast(ctx, b, u, intent && foeCan(u, intent.skill) ? intent.skill : 'thuong', t && t.side === 'ta' && standing(t) ? t : alliesOf(b).length ? foeTarget(ctx, b) : p);
+    }
   }
   if (standing(u)) tick(b, u);
 }
@@ -509,7 +804,7 @@ export function canUse(run: RunState, id: string): string | undefined {
   if (b.used.includes(id)) return 'Đã dùng trong hiệp này.';
   if (id !== 'thuong' && stateOf(p, 'cam')) return 'Đang bị câm lặng.';
   if (p.cd[id]) return `Còn nghỉ ${p.cd[id]} hiệp.`;
-  if (p.mp < s.cost) return 'Không đủ linh lực.';
+  if (p.mp < s.cost) return `Không đủ ${MP()}.`;
   if (s.self?.pay && p.hp <= Math.round(p.maxHp * s.self.pay)) return 'Không đủ khí huyết.';
   return undefined;
 }
@@ -529,7 +824,7 @@ const mainFoe = (b: BattleState): Unit | undefined => foesOf(b).sort((x, y) => y
 export function fleeChance(run: RunState): number {
   const b = need(run), f = mainFoe(b);
   if (b.noFlee) return 0;
-  return clamp(0.45 + (run.player.stats.khi - 10) * 0.02 - 0.1 * ((f?.realm ?? 0) - run.player.realm) + (f && f.hp / f.maxHp < 0.3 ? 0.1 : 0), 0.05, 0.95);
+  return clamp(0.45 + (run.player.stats.khi - 10) * 0.02 - 0.1 * ((f?.realm ?? 0) - run.player.realm) + (f && f.hp / f.maxHp < 0.3 ? 0.1 : 0) + (coCanh(run.player) ? FLEE_CANH : 0), 0.05, 0.95);
 }
 /** Công dụng trong trận, đã tính dược lực theo cảnh giới. */
 function fightUse(run: RunState, id: string): NonNullable<(typeof ITEMS)[number]['fight']> | undefined {
@@ -555,7 +850,7 @@ export function intentView(run: RunState, u: Unit, _world?: World): { known: boo
   const gap = u.realm - run.player.realm;
   if (gap >= 2) return { known: false };
   const id = foeCan(u, u.intent.skill) ? u.intent.skill : 'thuong', e = estimate(run, u, id);
-  return { known: true, name: SKILLS[id].name, kind: e.kind, ...(u.intent.target && { target: u.intent.target }), ...(run.player.stats.than >= 9 + gap * 3 && isAttack(SKILLS[id]) && { dmg: e.v }) };
+  return { known: true, name: skillName(u, id), kind: e.kind, ...(u.intent.target && { target: u.intent.target }), ...(run.player.stats.than >= 9 + gap * 3 && isAttack(SKILLS[id]) && { dmg: e.v }) };
 }
 /** Thứ tự ra tay trong hiệp: địch đã đi trước, người chơi, địch còn lại. */
 export function order(run: RunState): string[] {
@@ -599,7 +894,7 @@ export function battleAct(ctx: Ctx, act: BattleAct): void {
       if (b.used.length) throw new PlayerError('Đã ra chiêu, không điều tức được nữa.');
       p.mp = round1(Math.min(p.maxMp, p.mp + p.maxMp * 0.35));
       b.guard = true;
-      beat(b, { t: 'loi', who: p.key, skill: 'dieu_tuc', text: 'Ngươi thủ thế điều tức, linh lực dâng lại, đòn tới bớt nặng.' });
+      beat(b, { t: 'loi', who: p.key, skill: 'dieu_tuc', text: `Ngươi thủ thế điều tức, ${MP()} dâng lại, đòn tới bớt nặng.` });
       endTurn(ctx, b);
       break;
     case 'dot_tho': {
@@ -684,18 +979,29 @@ export function autoAct(run: RunState): BattleAct {
       if (low < 0.4 && thao) return { do: 'vat', id: thao };
       if (tinh && (stateOf(p, 'cam') || stateOf(p, 'me'))) return { do: 'vat', id: tinh };
     }
-    const cure = by('hoi').find((id) => p.hp + estimate(run, p, id).v * 0.8 <= p.maxHp && low < 0.65);
+    const help = by('ho_tro'), mates = b.units.filter((x) => x.side === 'ta' && standing(x));
+    const raise = help.find((id) => SKILLS[id].revive && (downOf(b, p).length || (low < 0.35 && danger && !stateOf(p, 'tai_sinh'))));
+    if (raise) return { do: 'chieu', id: raise };
+    const cure = by('hoi').find((id) => (p.hp + estimate(run, p, id).v * 0.8 <= p.maxHp && low < 0.65) || (SKILLS[id].target && mates.some((x) => x.hp / x.maxHp < 0.45)));
     if (cure) return { do: 'chieu', id: cure };
     const wall = by('khien').find((id) => net > p.maxHp * 0.1 && p.shield < estimate(run, p, id).v);
     if (wall) return { do: 'chieu', id: wall };
+    const clean = help.find((id) => SKILLS[id].cleanse && mates.some((x) => x.states.some((y) => BAD_STATES.includes(y.id) && y.id !== 'cham')));
+    if (clean) return { do: 'chieu', id: clean };
+    const refill = help.find((id) => SKILLS[id].mp && p.mp < p.maxMp * 0.3);
+    if (refill) return { do: 'chieu', id: refill };
+    const field = by('linh_vuc').find(() => !b.fields?.some((f) => f.who === p.key));
+    if (field) return { do: 'chieu', id: field };
     const clone = [...usable].sort((x, y) => +!!SKILLS[y].ult - +!!SKILLS[x].ult)
       .find((id) => [SKILLS[id].state, SKILLS[id].state2].some((x) => x?.id === 'phan_than') && (SKILLS[id].ult || !stateOf(p, 'phan_than')) && net > p.maxHp * 0.1);
     if (clone) return { do: 'chieu', id: clone, target: mainFoe(b)!.key };
     if (free && (weak || hopeless)) return { do: 'thoat' };
     if (!b.used.length && !attacks.length && p.skills.length && p.mp < p.maxMp * 0.35 && left > estimate(run, p, 'thuong', foes[0]).v * 1.5) return { do: 'dieu_tuc' };
     const boost = by('trang_thai').find((id) => {
-      const s = SKILLS[id].state!;
-      return s.id !== 'phan_than' && !stateOf(s.self ? p : mainFoe(b)!, s.id) && (!SKILLS[id].self?.pay || low > 0.35);
+      const s = SKILLS[id].state!, had = stateOf(s.self ? p : mainFoe(b)!, s.id);
+      // Đã có trạng thái ấy nhưng chiêu này mạnh hơn hẳn, hoặc kèm khiên lúc khiên đã mỏng (chân thân), thì vẫn đáng dùng.
+      const better = !had || (s.self && s.v >= had.v + 10) || (!!SKILLS[id].self?.shield && p.shield < p.maxHp * SKILLS[id].self!.shield! * 0.3);
+      return s.id !== 'phan_than' && better && (!SKILLS[id].self?.pay || low > 0.35);
     });
     if (boost) return { do: 'chieu', id: boost, target: mainFoe(b)!.key };
   }
@@ -753,11 +1059,14 @@ function spoilsOf(ctx: Ctx, b: BattleState): NonNullable<BattleState['spoils']> 
     if (b.lethal) books();
     return { stones: 0, exp: 0.02, items: Object.entries(items) };
   }
+  // Hồn thú chỉ để lại hồn hoàn (settle), không linh thạch, nguyên liệu, tu vi.
+  if (foes.every((f) => f.hon)) return { stones: 0, exp: 0, items: [] };
   if (!b.lethal) return { stones: 0, exp: sparExp(run, foes[0].realm - run.player.realm), items: [] };
   const hunt = b.cause.by === 'san' || b.cause.by === 'tong';
   let stones = 0, exp = 0;
   for (const f of foes) {
-    if (f.fled) continue;
+    // Hồn thú không rơi linh thạch, nguyên liệu, tu vi: thứ quý là hồn hoàn (xem settle).
+    if (f.fled || f.hon) continue;
     const d = f.realm - run.player.realm, gap = clamp(1 + d * 0.6, 0.2, 2), grade = gradeOf(f.realm), low = LOW_LOOT ** Math.max(0, -d);
     // Linh thạch theo cỡ kẻ địch, không theo cảnh giới người chơi.
     stones += (f.kind === 'thu' ? rng.range(4, 7) : rng.range(6, 11)) * unitOf(f.realm) * share * low;
@@ -781,7 +1090,7 @@ function failEffects(b: BattleState, end: BattleEnd, c: Choice): Effect[] {
       case 'say': case 'log': case 'reveal': case 'rare': case 'book': case 'scar': return false;
       case 'demon': return e.add > 0;
       case 'flag': case 'later': return !won(e);
-      case 'time': case 'die': return true;
+      case 'time': case 'die': case 'boneRob': case 'boneGive': return true;
       case 'pay': return e.add < 0 && end !== 'thua';
       default: return e.add < 0;
     }
@@ -798,7 +1107,7 @@ function settle(ctx: Ctx, b: BattleState): void {
   const result = end === 'thang' ? (hp < 0.35 && c?.partial ? 'partial' : 'success') : 'failure';
   const act = cause.by === 'su_kien' ? { npc: cause.npc, npc2: cause.npc2, from: cause.from } : {};
   ctx.outcome = {
-    title: def ? fill(ctx, def.title, act) : { san: 'Săn yêu', duong: 'Bị chặn đường', luan: 'Luận bàn', su_kien: 'Giao chiến', tong: 'Việc tông' }[cause.by],
+    title: def ? fill(ctx, def.title, act) : { san: p.hs ? 'Săn hồn thú' : 'Săn yêu', duong: 'Bị chặn đường', luan: 'Luận bàn', su_kien: 'Giao chiến', tong: 'Việc tông' }[cause.by],
     choice: c?.text ?? foe, result, text: [], changes: [...(b.paid?.changes ?? [])], items: [...(b.paid?.items ?? [])],
   };
   const note = (s: string) => ctx.outcome!.changes.push(s);
@@ -810,8 +1119,10 @@ function settle(ctx: Ctx, b: BattleState): void {
   const before = p.injury;
   p.injury = Math.max(p.injury, Math.round((1 - hp) * (b.lethal ? 75 : 35)));
   if (end === 'thua') {
-    if (!b.lethal) p.injury = Math.max(p.injury, 35);
-    else if (ctx.rng.chance(0.35 + (p.stats.khi - 10) * 0.02)) {
+    if (!b.lethal) {
+      p.injury = Math.max(p.injury, 35);
+      if (cause.by === 'san') ctx.outcome.text.push('Ngươi gục xuống. Quân canh bãi săn kịp kéo ngươi ra, nhặt lại được cái mạng.');
+    } else if (ctx.rng.chance(0.35 + (p.stats.khi - 10) * 0.02)) {
       const lost = Math.floor(p.stones * 0.4);
       p.injury = Math.max(p.injury, 92);
       p.stones -= lost;
@@ -831,6 +1142,39 @@ function settle(ctx: Ctx, b: BattleState): void {
     for (const [id, n] of b.spoils.items) giveItem(ctx, id, n);
   }
   if (cause.by === 'tong' && end === 'thang') addCong(ctx, cause.place, cause.cong);
+  // Hồn thú gục thì để lại hồn hoàn: con niên hạn cao nhất trong những con đã hạ. Phải hấp thu ngay, không thì tan.
+  const slain = b.units.filter((x) => x.side === 'dich' && x.hon && x.hp <= 0).sort((x, y) => y.hon!.nam - x.hon!.nam)[0];
+  if (end === 'thang' && slain && p.hs) {
+    const h = slain.hon!;
+    run.vong = { loai: h.loai, ten: h.ten, nam: h.nam, huong: h.huong as Ring['huong'] };
+    ctx.outcome.text.push(`${h.ten} gục xuống. Một vòng hồn hoàn ${ringColor(h.nam)} ${h.nam.toLocaleString('vi-VN')} năm bay lên từ xác nó.`);
+  }
+  // Hồn cốt: mỗi con đã hạ có thể để lại một khối, theo niên hạn (từ 10 vạn năm thì chắc chắn). Cất vào túi, dung hợp lúc nào cũng được.
+  if (end === 'thang' && p.hs) for (const x of b.units) {
+    if (x.side !== 'dich' || !x.hon || x.hp > 0) continue;
+    const ring: Ring = { loai: x.hon.loai, ten: x.hon.ten, nam: x.hon.nam, huong: x.hon.huong as Ring['huong'] };
+    if (x.hon.named) markNamed(run, x.hon.named, 'chet');
+    const bone = rollBone(ctx.rng, ring);
+    if (!bone) continue;
+    (p.hs.cotTui ??= []).push(bone);
+    ctx.outcome.text.push(`Trong xác ${x.hon.ten} còn lại một khối hồn cốt: ${boneName(bone)}.`);
+    addLog(ctx, `Được hồn cốt: ${boneName(bone)}.`, 'mark');
+  }
+  // Hạ chết hồn sư thì thu được mọi khối hồn cốt người ấy đã hấp thu.
+  if (end === 'thang' && b.lethal && p.hs) for (const x of b.units) {
+    if (x.side !== 'dich' || !x.cot || x.hp > 0) continue;
+    for (const c of x.cot) {
+      if (!c) continue;
+      (p.hs.cotTui ??= []).push(c);
+      ctx.outcome.text.push(`Trên thi thể ${x.name} có ${VI_TRI[c.vi].toLowerCase()}: ${boneName(c)}.`);
+      addLog(ctx, `Lấy hồn cốt của ${x.name}: ${boneName(c)}.`, 'mark');
+    }
+  }
+  // Trận không sinh tử: kẻ thua còn sống, hồn cốt vẫn trên người; hỏi cướp hay thôi.
+  if (end === 'thang' && !b.lethal && p.hs) {
+    const list = b.units.filter((x) => x.side === 'dich' && x.cot).flatMap((x) => x.cot!.filter((c): c is Cot => !!c).map((c) => ({ ten: x.name, ...(x.npc && { npc: x.npc }), cot: c })));
+    if (list.length) run.cuopCot = list;
+  }
   if (cause.by === 'luan') {
     const n = run.npcs[cause.npc];
     if (n && end !== 'thoat') {

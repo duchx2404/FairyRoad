@@ -4,8 +4,11 @@ import { syncWorld } from './people.ts';
 import type { World } from './world.ts';
 import { addLog, age, lifespan, PlayerError, type Ctx, type Outcome, type Player, type RunState } from './state.ts';
 import { grow, INNATE, slotsOf, tamPower, type Part } from './study.ts';
-import { BREAK_BASE, LAST_STAGE, REALMS, realmName, stageYears, WORLD_CAP } from '../data/realms.ts';
+import { BREAK_BASE, hsLevel, LAST_STAGE, REALMS, realmName, stageYears, topStage, WORLD_CAP } from '../data/realms.ts';
 import { SKILLS } from '../data/skills.ts';
+
+/** Tiền tháng: cờ, số kim hồn tệ mỗi tháng, cờ ghi số tháng đã trả. */
+const PAY: [string, number, string][] = [['huy_chuong', 1, 'tro_cap'], ['vo_hon_dien', 5, 'bong_loc']];
 
 /** Thời gian trôi: thế giới tính bù; hết thọ thì dừng đúng năm hết thọ. Trả số năm thật sự trôi. */
 export function passTime(ctx: Ctx, years: number): number {
@@ -13,8 +16,16 @@ export function passTime(ctx: Ctx, years: number): number {
   if (!(years >= 0) || !Number.isFinite(years)) throw new Error(`Số năm không hợp lệ: ${years}`);
   const left = run.player.born + lifespan(run.player) - run.year;
   const real = Math.max(0, Math.min(years, left));
+  // Tiền tháng của hồn sư (cờ = năm bắt đầu): huy chương Võ Hồn Điện một đồng, người của Võ Hồn Điện năm đồng bổng lộc.
+  for (const [flag] of PAY) if (run.flags[flag] === true) run.flags[flag] = run.year;
   run.year += real;
-  run.player.injury = Math.max(0, run.player.injury - real * HEAL);
+  for (const [flag, per, paidKey] of PAY) {
+    const since = run.flags[flag];
+    if (typeof since !== 'number') continue;
+    const due = Math.floor((run.year - since) * 12 + 1e-9), paid = Number(run.flags[paidKey] ?? 0);
+    if (due > paid) { run.player.stones += (due - paid) * per; run.flags[paidKey] = due; }
+  }
+  run.player.injury = Math.max(0, run.player.injury - real * HEAL * hoiK(run.player));
   grow(ctx, real);
   syncWorld(ctx);
   flushNews(ctx);
@@ -32,6 +43,17 @@ export function die(ctx: Ctx, cause: string): void {
 /** Tốc độ tu luyện, kèm từng nguồn để giao diện giải thích. */
 export function speedSources(run: RunState, world: World): { label: string; mult: number }[] {
   const p = run.player;
+  if (p.hs) {
+    // Hồn sư: tiên thiên trên 5 cấp thì mỗi cấp nhanh thêm 5%, cấp thần thêm 50%; song sinh thêm 10%.
+    const tt = p.hs.tt >= 20 ? 1.5 : 1 + Math.max(0, p.hs.tt - 5) * 0.05;
+    return [
+      { label: 'Tiên thiên hồn lực', mult: tt },
+      ...(p.hs.vh2 ? [{ label: 'Song sinh võ hồn', mult: 1.1 }] : []),
+      { label: 'Hồn lực nơi này', mult: world.place(run.place).qi },
+      { label: 'Ngộ tính', mult: 1 + (p.stats.ngo - 10) * 0.04 },
+      { label: 'Thương thế', mult: 1 - p.injury / 200 },
+    ];
+  }
   return [
     { label: 'Linh căn', mult: p.root },
     { label: 'Tâm pháp', mult: tamPower(p).total },
@@ -42,16 +64,57 @@ export function speedSources(run: RunState, world: World): { label: string; mult
 }
 export const speed = (run: RunState, world: World): number => Math.max(0.02, speedSources(run, world).reduce((x, s) => x * s.mult, 1));
 
+/** Tu tiên: viên mãn, chờ đột phá. Hồn sư: đứng ở bình cảnh (cấp 10, 20…), chờ hồn hoàn. */
 export const atPeak = (run: RunState): boolean => {
   const p = run.player;
+  if (p.hs) return p.progress >= 1 && p.realm > 0 && p.stage >= topStage(p.realm);
   return p.progress >= 1 && (p.realm === 0 || p.stage >= LAST_STAGE);
 };
+
+/** Hồn sư không có chút hồn lực nào: sống như phàm nhân, phải có cơ duyên mới tu được. */
+export const noHonLuc = (p: Player): boolean => !!p.hs && p.realm === 0 && p.progress <= 0;
+
+/** Bế quan hồn sư: tu từng cấp, cấp 1 tới thẳng không cần hồn hoàn, dừng ở bình cảnh. */
+function cultivateHonSu(ctx: Ctx, years: number): number {
+  const { run } = ctx, p = run.player, v = speed(run, ctx.world);
+  if (noHonLuc(p)) throw new PlayerError('Tiên thiên hồn lực bằng không: không tu luyện được. Phải có cơ duyên mới có hồn lực.');
+  if (p.realm >= WORLD_CAP && atPeak(run)) throw new PlayerError(`Đã tới cực hạn của người: cấp ${hsLevel(p.realm, p.stage)}.`);
+  if (atPeak(run)) throw new PlayerError(`Đã tới bình cảnh cấp ${hsLevel(p.realm, p.stage)}: cần hấp thu hồn hoàn mới lên tiếp được.`);
+  // Số năm tới bình cảnh, để không phí thọ.
+  const top = topStage(p.realm);
+  let need = (1 - p.progress) * stageYears(p.realm);
+  if (p.realm === 0) need += LAST_STAGE * stageYears(1) + stageYears(1);
+  else need += (top - p.stage) * stageYears(p.realm);
+  const real = passTime(ctx, Math.min(years, need / v));
+  if (run.dead) return real;
+  let left = real * v + 1e-9; // năm tu ở tốc độ ×1
+  while (left > 0 && !atPeak(run)) {
+    const per = stageYears(p.realm), step = Math.min(left, (1 - p.progress) * per);
+    p.progress += step / per;
+    left -= step;
+    if (p.progress < 1 - 1e-9) break;
+    if (p.realm === 0) {
+      Object.assign(p, { realm: 1, stage: 0, progress: 0 });
+      addLog(ctx, 'Hồn lực đạt cấp 1: thành Hồn Sĩ.', 'good');
+    } else if (p.stage < top) {
+      p.stage++;
+      p.progress = 0;
+      addLog(ctx, `Hồn lực lên cấp ${hsLevel(p.realm, p.stage)}.`, 'good');
+    } else {
+      p.progress = 1;
+      addLog(ctx, p.realm >= WORLD_CAP ? `Hồn lực đầy cấp ${hsLevel(p.realm, p.stage)}: cực hạn của người. Từ đây chỉ còn ngưng tụ hồn đan.` : `Hồn lực đầy cấp ${hsLevel(p.realm, p.stage)}, chạm bình cảnh: cần hồn hoàn thứ ${(p.hs?.rings.length ?? 0) + 1}.`, 'mark');
+    }
+  }
+  p.progress = Math.min(1, p.progress);
+  return real;
+}
 
 /** Bế quan. Dừng sớm khi chạm đỉnh cảnh giới để khỏi phí thọ. */
 export function cultivate(ctx: Ctx, years: number): number {
   const { run } = ctx;
   const p = run.player;
   if (years <= 0) throw new PlayerError('Phải chọn số năm bế quan.');
+  if (p.hs) return cultivateHonSu(ctx, years);
   if (atPeak(run)) throw new PlayerError('Đã chạm đỉnh cảnh giới, cần đột phá.');
   const v = speed(run, ctx.world);
   let need = (1 - p.progress) * stageYears(p.realm);
@@ -72,8 +135,11 @@ export function cultivate(ctx: Ctx, years: number): number {
 /** Thương thế tự lành mỗi năm; tĩnh dưỡng thêm chừng này mỗi nhịp cảnh giới. */
 const HEAL = 2, REST_HEAL = 8;
 export const restHeal = (realm: number): number => HEAL + REST_HEAL / REALMS[realm].turn;
+/** Hồn sư có hồn đan: hồi phục nhanh thêm 50% (lành thương, hồi hồn lực trong trận). */
+export const HON_DAN_HOI = 1.5;
+export const hoiK = (p: Player): number => (p.hs?.honDan ? HON_DAN_HOI : 1);
 /** Số năm tĩnh dưỡng để lành hẳn thương thế. */
-export const healYears = (p: Player): number => p.injury / restHeal(p.realm);
+export const healYears = (p: Player): number => p.injury / (restHeal(p.realm) * hoiK(p));
 /** Vết tổn lành trong một nhịp cảnh giới tĩnh dưỡng. */
 export const SCAR_HEAL = 12.5;
 /** Tĩnh dưỡng: lúc nào cũng làm được, nên không thể kẹt (đỉnh cảnh giới mà thương nặng, hoặc chạm trần giới). */
@@ -81,7 +147,7 @@ export function rest(ctx: Ctx, years: number): number {
   if (years <= 0) throw new PlayerError('Phải chọn số năm tĩnh dưỡng.');
   const p = ctx.run.player;
   const real = passTime(ctx, years);
-  p.injury = Math.max(0, p.injury - real * (restHeal(p.realm) - HEAL));
+  p.injury = Math.max(0, p.injury - real * (restHeal(p.realm) - HEAL) * hoiK(p));
   p.demon = Math.max(0, p.demon - real);
   p.scar = Math.max(0, p.scar - (real / REALMS[p.realm].turn) * SCAR_HEAL);
   return real;
@@ -110,6 +176,7 @@ export function breakPlan(run: RunState): BreakPlan {
   const p = run.player;
   const target = p.realm + 1;
   const plan: BreakPlan = { target, sources: [], chance: 0, failInjury: 30 + p.realm * 3, failScar: Math.min(SCAR_ADD, SCAR_MAX - p.scar) };
+  if (p.hs) return { ...plan, block: 'Hồn sư qua bình cảnh bằng cách hấp thu hồn hoàn, không xung kích.' };
   if (target >= REALMS.length || p.realm >= WORLD_CAP) return { ...plan, block: 'Cần phi thăng mới lên tiếp được.' };
   if (!atPeak(run)) plan.block = `Chưa viên mãn ${REALMS[p.realm].n}.`;
   else if (p.injury > 50) plan.block = 'Thương thế quá nặng.';

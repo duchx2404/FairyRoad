@@ -2,6 +2,7 @@
 import { startEventFight } from './battle.ts';
 import type { PathId } from './battle-types.ts';
 import { die, passTime } from './cultivation.ts';
+import { biCuop, boneMods, coCanh, nopCot } from './hon_cot.ts';
 import { addAffinity, meet } from './npc.ts';
 import { keyed, type Rng } from './rng.ts';
 import { addLog, age, PlayerError, type Ctx, type LifeKind, type NpcState, type Pending, type RunState, type Stat } from './state.ts';
@@ -11,7 +12,10 @@ import { BEASTS } from '../data/beasts.ts';
 import { BOOKS, type BookKind, type Edition } from '../data/books.ts';
 import { BASE_IDS, bestOf, gradeId, gradeOf, ITEM, potency } from '../data/items.ts';
 import { npcPath, PATHS } from '../data/paths.ts';
-import { REALMS, unitOf } from '../data/realms.ts';
+import { LAST_STAGE, REALMS, unitOf } from '../data/realms.ts';
+
+/** Thế giới hồn sư: học viện và Võ Hồn Điện cũng là nơi loại tông, nhưng không phải tông môn. */
+const NOT_SECT = ['hoc_vien', 'vo_hon_dien'];
 
 export interface Cond {
   realm?: [number, number];
@@ -29,6 +33,10 @@ export interface Cond {
   notFlag?: string;
   injury?: number; // thương thế ít nhất
   demon?: number; // tâm ma ít nhất
+  /** Hồn sư: số khối hồn cốt đã dung hợp ít nhất. */
+  cot?: number;
+  /** Hồn sư: có ngoại phụ hồn cốt dạng cánh, bay được. */
+  canh?: boolean;
 }
 
 export type Effect =
@@ -52,6 +60,10 @@ export type Effect =
   | { do: 'say'; text: string } // kể kết quả
   | { do: 'log'; text: string; tone?: 'good' | 'bad' | 'mark' }
   | { do: 'die'; cause: string }
+  /** Hồn sư: bị cướp khối hồn cốt quý nhất, thương thế theo vị trí (không có hồn cốt thì thôi). */
+  | { do: 'boneRob' }
+  /** Hồn sư: tự tách một khối giao đi (kem = khối thấp nhất, quy = khối cao nhất), bị thương như tự tách. */
+  | { do: 'boneGive'; pick: 'kem' | 'quy' }
   /** Món hiếm có bảo hiểm xui theo nhóm. */
   | { do: 'rare'; id: string; chance: number; group: string };
 
@@ -63,7 +75,7 @@ export interface Choice {
   check?: { stat: CheckStat; diff: number };
   /** Đánh thật thay vì gieo: yêu thú, tu sĩ, bọn cướp. check.diff thành hệ số mạnh. */
   fight?: 'thu' | 'tu' | 'cuop';
-  foe?: { beast?: string; path?: PathId; name?: string; gender?: 'nam' | 'nu'; ma?: boolean; n?: number; spare?: boolean; run?: boolean }; // ma: lối ma đạo; spare: thua không mất mạng; run: thú chạy thành đàn
+  foe?: { beast?: string; path?: PathId; name?: string; gender?: 'nam' | 'nu'; ma?: boolean; n?: number; spare?: boolean; run?: boolean; allies?: number; allyName?: string }; // ma: lối ma đạo; spare: thua không mất mạng; run: thú chạy thành đàn; allies, allyName: số người đánh cùng phe ta và tên chung của họ
   effects?: Effect[]; // luôn chạy; phần âm là giá phải trả
   success?: Effect[];
   partial?: Effect[];
@@ -137,7 +149,7 @@ export function failReason(run: RunState, c: Cond | undefined, world: World): st
   if (c.place && !c.place.includes(run.place)) return 'Không ở đúng nơi.';
   if (c.kind && !c.kind.includes(here.kind)) return 'Không ở đúng nơi.';
   if (c.danger && (here.danger < c.danger[0] || here.danger > c.danger[1])) return 'Không ở đúng nơi.';
-  if (c.fac && !(world.def.factions ?? []).some((f) => f.kind === c.fac && f.seat === here.id)) return 'Không ở đúng nơi.';
+  if (c.fac && !(world.def.factions ?? []).some((f) => f.kind === c.fac && f.seat === here.id && !(c.fac === 'tong' && NOT_SECT.includes(f.el)))) return 'Không ở đúng nơi.';
   if (c.el && !c.el.some((e) => here.els?.[e] !== undefined)) return 'Không ở đúng nơi.';
   if (c.stones && p.stones < c.stones) return `Cần ${c.stones} linh thạch.`;
   if (c.item && !countItem(run, world, c.item)) return lack(run, world, c.item, 1);
@@ -145,6 +157,8 @@ export function failReason(run: RunState, c: Cond | undefined, world: World): st
   if (c.notFlag && run.flags[c.notFlag]) return 'Việc này đã qua.';
   if (c.injury && p.injury < c.injury) return 'Không hợp lúc này.';
   if (c.demon && p.demon < c.demon) return 'Không hợp lúc này.';
+  if (c.cot && (p.hs?.cot ?? []).filter(Boolean).length < c.cot) return 'Cần có hồn cốt trên người.';
+  if (c.canh && !coCanh(p)) return 'Cần bay được (ngoại phụ hồn cốt dạng cánh).';
   return undefined;
 }
 
@@ -255,8 +269,10 @@ export function afterSeclusion(ctx: Ctx, years: number): void {
 /** Chỉ số dùng để kiểm: cảnh giới giúp mọi thứ một chút; lực gần như hoàn toàn theo cảnh giới. */
 export function checkValue(run: RunState, stat: CheckStat): number {
   const p = run.player;
-  if (stat === 'luc') return 9 + p.realm * 2.2 + p.stage * 0.55 + (p.stats.can - 10) * 0.4 - p.injury / 25;
-  return p.stats[stat] + p.realm * 0.5;
+  // Trọn một cảnh giới cộng 1,65 dù chia 4 tiểu cảnh giới (tu tiên) hay 10 cấp (hồn sư).
+  if (stat === 'luc') return 9 + p.realm * 2.2 + p.stage * (LAST_STAGE === 3 ? 0.55 : 1.65 / LAST_STAGE) + (p.stats.can - 10) * 0.4 - p.injury / 25;
+  // Hồn sư: tinh thần lực còn được hồn cốt (đầu cốt) cộng thêm.
+  return p.stats[stat] + p.realm * 0.5 + (stat === 'than' && p.hs?.cot ? boneMods(p.hs.cot).ttl : 0);
 }
 /** Tỉ lệ thành: đường cong logistic, 5 điểm chênh là rất rõ. Đánh nhau ở nơi hiểm thì khó hơn. */
 export function checkChance(run: RunState, check: NonNullable<Choice['check']>, world: World): number {
@@ -333,7 +349,7 @@ export function applyEffects(ctx: Ctx, effects: readonly Effect[] | undefined, a
         break;
       }
       case 'scar': p.scar = Math.max(0, p.scar + e.add); break;
-      case 'stat': p.stats[e.id] = Math.max(1, p.stats[e.id] + e.add); note(`${STAT_NAME[e.id]} ${signed(e.add)}`); break;
+      case 'stat': p.stats[e.id] = Math.max(1, p.stats[e.id] + e.add); note(`${e.id === 'than' && p.hs ? 'Tinh thần lực' : STAT_NAME[e.id]} ${signed(e.add)}`); break;
       case 'injury': {
         let add = e.add;
         const ward = add >= 15 ? bestOf(p.bag, 'bua', p.realm) : undefined;
@@ -344,7 +360,12 @@ export function applyEffects(ctx: Ctx, effects: readonly Effect[] | undefined, a
         break;
       }
       case 'demon': p.demon = Math.max(0, Math.min(100, p.demon + e.add)); note(`Tâm ma ${signed(e.add)}`); break;
-      case 'exp': p.progress = Math.max(0, Math.min(1, p.progress + e.add)); note(`Tu vi ${e.add > 0 ? '+' : '-'}${String(Math.round(Math.abs(e.add) * 1000) / 10).replace('.', ',')}%`); break;
+      case 'exp':
+        // Hồn sư chưa có chút hồn lực nào thì sự kiện thường không cho được; chỉ cơ duyên riêng mới cho.
+        if (p.hs && p.realm === 0 && p.progress <= 0) break;
+        p.progress = Math.max(0, Math.min(1, p.progress + e.add));
+        note(`${p.hs ? 'Hồn lực' : 'Tu vi'} ${e.add > 0 ? '+' : '-'}${String(Math.round(Math.abs(e.add) * 1000) / 10).replace('.', ',')}%`);
+        break;
       case 'life': { const y = Math.round((REALMS[p.realm].life * e.add) / 100); p.lifeBonus += y; note(`Thọ nguyên ${signed(y)}`); break; }
       case 'affinity': {
         const n = run.npcs[(e.who === 2 ? act.npc2 : act.npc) ?? ''];
@@ -363,6 +384,8 @@ export function applyEffects(ctx: Ctx, effects: readonly Effect[] | undefined, a
       case 'say': { const s = fill(ctx, e.text, act); ctx.outcome?.text.push(s); addLog(ctx, s); break; }
       case 'log': addLog(ctx, fill(ctx, e.text, act), e.tone); break;
       case 'die': die(ctx, e.cause); break;
+      case 'boneRob': biCuop(ctx); break;
+      case 'boneGive': nopCot(ctx, e.pick); break;
       case 'rare': {
         const points = run.pity[e.group] ?? 0;
         if (ctx.rng.chance(pityChance(e.chance, points))) {
@@ -397,7 +420,8 @@ export function fill(ctx: Pick<Ctx, 'run' | 'world'>, text: string, act: { npc?:
   const { run, world } = ctx;
   if (!text.includes('{')) return text;
   const here = world.place(run.place), name = (id?: string) => (id ? run.npcs[id]?.name : undefined) ?? 'người ấy';
-  const great = (world.def.factions ?? []).find((f) => f.kind === 'tong' && f.tier === 3 && world.place(f.seat).region === here.region)?.name ?? 'đại tông';
+  const bigs = (world.def.factions ?? []).filter((f) => f.kind === 'tong' && f.tier === 3 && world.place(f.seat).region === here.region);
+  const great = (bigs.find((f) => !NOT_SECT.includes(f.el)) ?? bigs[0])?.name ?? 'đại tông';
   const toc = (world.def.factions ?? []).find((f) => f.kind === 'toc' && f.seat === here.id);
   return text.replaceAll('{npc}', name(act.npc)).replaceAll('{npc2}', name(act.npc2)).replaceAll('{ta}', run.player.name)
     .replaceAll('{noi}', here.name).replaceAll('{o}', here.id).replaceAll('{cu}', act.from ? world.place(act.from).name : here.name)

@@ -1,13 +1,15 @@
 // Trạng thái một kiếp. Chỉ chứa dữ liệu JSON: không hàm, không Map/Set, không undefined trong mảng.
 import { fromSeed, keyed, type Rng, type RngState } from './rng.ts';
 import type { BattleState, El, PathId } from './battle-types.ts';
+import type { Cot } from './hon_cot.ts';
 import type { EventDef } from './events.ts';
 import type { World } from './world.ts';
 import { skillBook } from '../data/books.ts';
 import { EL_NAME } from '../data/els.ts';
 import { ORIGIN_IDS, ORIGIN_LOOK, ORIGINS, rootName } from '../data/origins.ts';
 import { playerEl } from '../data/paths.ts';
-import { REALMS } from '../data/realms.ts';
+import { isHonSu, REALMS } from '../data/realms.ts';
+import { thucTinh, voHon, xuatThanName, type HonSu, type Ring } from './thuc_tinh.ts';
 
 export const SAVE_VERSION = 5;
 
@@ -35,6 +37,10 @@ export interface Player {
   scar: number; // vết tổn do xung kích hỏng 0..75, trừ tỉ lệ đột phá, chữa được
   books: Record<string, number>; // sách đã học → độ thuần 0,5..1
   mach: Mach; // sách đang vận hành
+  /** Thế giới hồn sư: võ hồn, tiên thiên, hồn hoàn. Thế giới tu tiên không có. */
+  hs?: HonSu;
+  /** Bộ hình anime riêng (src/data/art_hon_su.ts), chỉ nhân vật truyện có; không có thì vẽ hình pixel theo lối. */
+  hinh?: string;
 }
 
 export interface Mach {
@@ -98,6 +104,8 @@ export interface NpcState {
   known?: Known;
   /** Bộ đếm trần hảo cảm: nguồn → [kỳ, đã nhận]. */
   caps: Record<string, [number, number]>;
+  /** Hồn sư: vị trí hồn cốt đã bị người chơi cướp (không còn trên người). */
+  matCot?: number[];
 }
 
 export interface LogLine {
@@ -170,6 +178,12 @@ export interface RunState {
   /** Sách đã đổi ở Tàng Kinh Các: nơi → mã sách. */
   lent: Record<string, string[]>;
   later?: Pending[];
+  /** Hồn hoàn vừa rơi sau trận, chờ hấp thu; làm việc khác là tan. */
+  vong?: Ring;
+  /** Hồn thú có tên vừa gặp khi săn (id trong HON_THU_CO_TEN), chờ chọn đánh hay rút; làm việc khác là nó bỏ đi. */
+  thuTen?: string;
+  /** Hồn cốt trên người kẻ vừa thua mà còn sống, chờ chọn cướp hay thôi; làm việc khác là bỏ qua. */
+  cuopCot?: { ten: string; npc?: string; cot: Cot }[];
   log: LogLine[];
   dead?: { year: number; cause: string };
 }
@@ -223,7 +237,32 @@ export function giftOf(origin: string, el: El): string | undefined {
   return gift === 'tam' ? `t_${el}` : gift && skillBook(gift)?.id;
 }
 
+/** Vị trí (cảnh giới, bậc, tu vi) của một mức hồn lực. Mức chẵn chục là đứng ở bình cảnh, chờ hồn hoàn. */
+export function hsPos(level: number): { realm: number; stage: number; progress: number } {
+  if (level < 1) return { realm: 0, stage: 0, progress: Math.max(0, level) };
+  if (Number.isInteger(level) && level % 10 === 0) return { realm: level / 10, stage: 9, progress: 1 };
+  const realm = Math.floor(level / 10) + 1;
+  return { realm, stage: Math.floor(level) - (realm - 1) * 10 - 1, progress: level - Math.floor(level) };
+}
+
+/** Kiếp hồn sư: 6 tuổi năm 1000 (cùng tuổi Đường Tam), làm lễ thức tỉnh ngay. */
+function createHonSuRun(o: NewRun, world: World): RunState {
+  const { el, stats, rng } = birthOf(o.seed), t = thucTinh(o.seed, world), pos = hsPos(t.hs.tt), v = voHon(t.hs.vh)!;
+  const v2 = t.hs.vh2 ? voHon(t.hs.vh2) : undefined;
+  const tt = String(t.hs.tt).replace('.', ',');
+  return {
+    version: SAVE_VERSION, seed: o.seed, rng, worldId: world.def.id, began: 1000, year: 1000, place: t.home, home: t.home, map: {}, slots: {},
+    player: {
+      name: o.name, gender: o.gender, origin: `hs:${t.xt}`, path: t.look, el, born: 1000 - 6, lifeBonus: 0, stats, root: 1,
+      ...pos, injury: 0, demon: 0, stones: t.stones, bag: {}, scar: 0, books: {}, mach: { chieu: [] }, hs: t.hs,
+    },
+    npcs: {}, flags: {}, seen: {}, pity: {}, draws: 0, bought: {}, bids: {}, cong: {}, exams: {}, jobs: {}, lent: {},
+    log: [{ year: 1000, text: `Một kiếp mới bắt đầu: ${xuatThanName(t.xt, t.hs.toc).toLowerCase()}. Lễ thức tỉnh: võ hồn ${v.ten}${v2 ? `, song sinh ${v2.ten}` : ''}, tiên thiên hồn lực ${tt} cấp.`, tone: 'mark' }],
+  };
+}
+
 export function createRun(o: NewRun, world: World): RunState {
+  if (isHonSu()) return createHonSuRun(o, world);
   const { origin, el, root, stats, rng } = birthOf(o.seed), from = ORIGINS[origin], gift = giftOf(origin, el);
   const home = keyed(o.seed, 'start').pick(world.def.starts ?? []) ?? world.def.start;
   const map: RunState['map'] = {};

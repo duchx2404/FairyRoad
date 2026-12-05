@@ -4,6 +4,7 @@ import { addNpc, syncNpc } from './npc.ts';
 import { keyed } from './rng.ts';
 import type { Ctx, NpcState, RunState } from './state.ts';
 import type { Seat, World } from './world.ts';
+import { isHonSu } from '../data/realms.ts';
 
 /** Số năm giữa hai đời ở một chỗ. */
 export const GENERATION = 80;
@@ -22,7 +23,8 @@ function spawn(run: RunState, world: World, place: string, seat: Seat, slot: num
     id: `${place}#${slot}.${gen}`,
     name: `${seat.faction?.family ?? rng.pick(names.family)} ${rng.pick(gender === 'nam' ? names.nam : names.nu)}`,
     gender, realm, at: year, place, faction: seat.faction?.id,
-    age: gen === 0 ? rng.int(16, 45) + realm * 25 : 16,
+    // Hồn sư thọ ngắn (70–200 năm), lên cấp nhanh: tuổi theo cảnh giới thấp hơn nhiều.
+    age: gen === 0 ? (isHonSu() ? rng.int(12, 40) + realm * 6 : rng.int(16, 45) + realm * 25) : 16,
     talent: Math.round((0.3 + rng.next() * rng.next() * 1.7) * 100) / 100,
   });
 }

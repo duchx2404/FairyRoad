@@ -1,11 +1,14 @@
 // Màn trận. Luật nằm ở core/battle.ts; ở đây chỉ hiện trạng thái và phát lại từng BattleBeat mới theo thứ tự.
 // Khung dựng một lần lúc vào trận; sau đó chỉ vá đúng phần đổi.
-import { battleItems, burnBlock, burnCost, canUse, canUy, EL_NAME, estimate, fleeChance, intentView, me as meOf, order, STATE_NAME } from '../core/battle.ts';
+import { battleItems, burnBlock, burnCost, canUse, canUy, EL_NAME, estimate, fleeChance, intentView, me as meOf, MP, order, skillName, STATE_NAME } from '../core/battle.ts';
+import { describe } from '../core/hon_ky.ts';
 import type { BattleAct, BattleBeat, BattleState, SkillDef, StateId, Unit, UnitState } from '../core/battle-types.ts';
 import type { Game } from '../core/game.ts';
 import type { RunState } from '../core/state.ts';
-import { FX, PORTRAITS, SPRITES, type Fx, type LookId, type PoseId } from '../data/art.ts';
-import { realmName } from '../data/realms.ts';
+import { FX, PORTRAITS, SPRITES, type Fx, type LookId, type PoseId, type Sprite } from '../data/art.ts';
+import { HINH_HS } from '../data/art_hon_su.ts';
+import { VO_HON_HINH, type VoHonHinh } from '../data/vo_hon_hinh.ts';
+import { isHonSu, realmName } from '../data/realms.ts';
 import { BEAST_IMG } from '../data/beast-img.ts';
 import { SKILLS } from '../data/skills.ts';
 import { paintBackdrop } from './backdrop.ts';
@@ -18,7 +21,9 @@ interface Shown { hp: number; shield: number; states: UnitState[]; down: boolean
 interface Spot { x: number; y: number; k: number; h: number } // chân (px), cỡ sprite, chiều cao người
 
 const PX = 3; // một điểm ảnh hiệu ứng = 3 px màn
-const BODY = [44, 72] as const; // cỡ thân người trong khung sprite
+const BODY = [44, 72] as const; // cỡ thân người trong khung sprite pixel
+/** Cỡ thân trong khung: hình anime tự mang, hình pixel dùng BODY. */
+const bodyOf = (sp: Sprite): readonly [number, number] => ('body' in sp ? (sp as { body: [number, number] }).body : BODY);
 const KEY = 'tienlo2.tran';
 const HIT = ['mat', 'ne', 'khien', 'trang_thai', 'hoi', 'guc'];
 const MELEE = ['chem', 'kim', 'tho', 'no'];
@@ -42,18 +47,52 @@ const STATE_D: Record<StateId, string> = {
   cuong: 'M8.500 1c.5 3 4 4.500 4 8.500a4.500 4.500 0 0 1-9 0C3.500 7 5 6 6 4.500c.3 1.500 1 2 1.500 2.200C7 4.500 7.500 2.500 8.500 1z',
   hoi: 'M6 2h4v4h4v4h-4v4H6v-4H2V6h4z',
   phan_than: 'M5 2a2.300 2.300 0 1 1 0 4.600A2.300 2.300 0 0 1 5 2zM1.500 14c0-4 1-6.500 3.500-6.500S8.500 10 8.500 14zM11 2a2.300 2.300 0 1 1 0 4.600A2.300 2.300 0 0 1 11 2zM9.800 14c0-2.500-.3-4.500-1-6 .6-.4 1.300-.5 2.200-.5 2.500 0 3.500 2.500 3.500 6.500z',
+  giap: 'M8 1l6 2.200V8c0 3.600-2.600 6.100-6 7-3.400-.9-6-3.400-6-7V3.200zm0 2.300L4 4.800V8c0 2.400 1.600 4.200 4 5z',
+  toc: 'M9 1L3 9h4l-1 6 7-9H9z',
+  phan_don: 'M8 1l1.500 3.500L13 2l-1 4 3 1.500-3 1.500 1 4-3.500-2.500L8 15l-1.500-3.500L3 14l1-4-3-1.500L4 7 3 3l3.500 2.500zm0 4.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5z',
+  thon_luc: 'M8 1a7 7 0 1 1 0 14A7 7 0 0 1 8 1zm0 2.500a4.500 4.500 0 1 0 0 9 4.500 4.500 0 0 0 0-9zM8 6a2 2 0 1 1 0 4 2 2 0 0 1 0-4z',
+  tai_sinh: 'M8 15c-.5-3-3.500-3.500-5-6.500C1.800 6 3.200 3 6 3.500 7 3.700 7.700 4.500 8 5.500 8.300 4.500 9 3.700 10 3.500c2.800-.5 4.200 2.500 3 5C11.500 11.500 8.500 12 8 15zM8 1v2.500',
+  ky_sinh: 'M3 14c0-5 2-8 6-9.500C7.500 6 7 8 7.200 10 8.500 7.500 11 6 14 6c-2 1.500-3.500 3.500-4 6.500-1.800-.5-3.300.2-4.200 1.500z',
 };
-const GOOD: StateId[] = ['cuong', 'hoi', 'phan_than'];
+const GOOD: StateId[] = ['cuong', 'hoi', 'phan_than', 'giap', 'toc', 'phan_don', 'thon_luc', 'tai_sinh'];
 const chip = (s: UnitState): string => `<i class="chip ${GOOD.includes(s.id) ? 'tot' : ''}" title="${STATE_NAME[s.id]}, còn ${s.turns} lượt"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="${STATE_D[s.id]}" fill-rule="evenodd"/></svg>${s.turns}</i>`;
-const kindName = (s: SkillDef): string => ({ danh: 'một đòn', lien: `${s.hits ?? 1} đòn liên tiếp`, doc: 'độc', hoi: 'hồi khí huyết', khien: 'dựng khiên', trang_thai: 'gây trạng thái' })[s.kind];
+const kindName = (s: SkillDef): string => ({ danh: 'một đòn', lien: `${s.hits ?? 1} đòn liên tiếp`, doc: 'độc', hoi: 'hồi khí huyết', khien: 'dựng khiên', trang_thai: 'gây trạng thái', ho_tro: 'hỗ trợ', linh_vuc: 'lĩnh vực' })[s.kind];
+
+/** Màu hồn hoàn trong trận: trắng (10 năm), vàng (trăm), tím (nghìn), đen (vạn), đỏ (10 vạn trở lên). */
+const VONG_MAU = ['#f6f1e1', '#f2c232', '#9a4fd8', '#1e1726', '#d9302a'];
+const vongMau = (nam: number): string => VONG_MAU[nam >= 1e5 ? 4 : nam >= 1e4 ? 3 : nam >= 1e3 ? 2 : nam >= 100 ? 1 : 0];
+/** Vòng hồn hoàn quanh thân, xếp từ chân lên đầu; nửa sau (sau lưng người) và nửa trước (đè lên người) vẽ ở hai lớp. */
+function vongSvg(svg: SVGSVGElement, list: readonly number[], h: number, front: boolean): void {
+  const n = list.length, rx = h * 0.3, ry = rx * 0.2, sw = Math.max(2, h * 0.02), W = rx * 2 + sw * 4, H = h + ry * 2 + sw * 2, cx = W / 2;
+  svg.setAttribute('viewBox', `0 0 ${W.toFixed(1)} ${H.toFixed(1)}`);
+  svg.setAttribute('width', W.toFixed(1));
+  svg.setAttribute('height', H.toFixed(1));
+  svg.innerHTML = list.map((nam, i) => {
+    const t = n > 1 ? i / (n - 1) : 0.45, cy = H - ry - sw - h * (0.06 + 0.82 * t), c = vongMau(nam);
+    const d = `M${(cx - rx).toFixed(1)} ${cy.toFixed(1)} A${rx.toFixed(1)} ${ry.toFixed(1)} 0 0 ${front ? 0 : 1} ${(cx + rx).toFixed(1)} ${cy.toFixed(1)}`;
+    return `<g data-n="${i + 1}" style="--i:${i};color:${c}"><path d="${d}" class="hao"/><path d="${d}" stroke="${c}" stroke-width="${sw.toFixed(1)}"/></g>`;
+  }).join('');
+}
+
+/** Hình võ hồn theo hướng phát triển và bậc (1–3 vòng, 4–6, 7–9); hướng chưa có hình thì mượn hướng khác của cùng võ hồn. */
+const VH_CAO = [0.85, 1.15, 1.5]; // cao so với người theo bậc
+function vhHinh(u: Pick<Unit, 'vh' | 'vong' | 'huong'>): { img: VoHonHinh; bac: number } | undefined {
+  const n = u.vong?.length ?? 0, bo = u.vh ? VO_HON_HINH[u.vh] : undefined;
+  if (!n || !bo) return undefined;
+  const bac = Math.min(3, Math.ceil(n / 3)), list = (u.huong && bo[u.huong]) || Object.values(bo)[0];
+  const img = list?.[bac - 1];
+  return img && { img, bac };
+}
 
 /** Hình yêu thú nét mực; thiếu ảnh thì dùng ấn SVG. */
 function beastHtml(id = ''): string {
   return BEAST_IMG[id] ? `<img class="muc" src="thu/${id}.webp" data-thu="${id}" alt="" draggable="false">` : beastSvg(id);
 }
 /** Mặt người hoặc yêu thú, cho cột nhịp trận. */
-export function faceHtml(u: Pick<Unit, 'kind' | 'beast' | 'path' | 'look' | 'gender' | 'realm'>): string {
+export function faceHtml(u: Pick<Unit, 'kind' | 'beast' | 'path' | 'look' | 'gender' | 'realm' | 'hinh'>): string {
   if (u.kind === 'thu') return beastHtml(u.beast);
+  const a = u.hinh ? HINH_HS[u.hinh] : undefined;
+  if (a) return `<span class="mat anime" style="background-image:url(${a.mat})"></span>`;
   return portraitHtml(u.path ?? u.look, u.gender, u.realm) || '<span class="mat"></span>';
 }
 export function portraitHtml(path?: string, gender = 'nam', realm = 0): string {
@@ -172,7 +211,7 @@ export class BattleView {
       <div class="bt-end" hidden></div>`;
     this.el('.bt-units').innerHTML = b.units.map((u) => `<${u.side === 'dich' ? 'button type="button"' : 'div'} class="bu ${u.side} ${u.kind}" data-key="${u.key}" ${u.side === 'dich' ? `data-id="t${u.key}"` : ''}>
       <span class="bu-top"><span class="bu-bong"></span><span class="bu-chips"></span><span class="bu-ten">${u.el ? elSvg(u.el, 13) : ''}${esc(u.name).replace(/^(.*?)( \d+)?$/, '<span class="t">$1</span><span class="so">$2</span>')}</span><span class="bu-hp"><i class="sau"></i><i class="nay"></i><i class="khien"></i></span></span>
-      <span class="bu-hinh"><span class="bu-bongto"></span><span class="bu-nguoi">${u.kind === 'thu' ? beastHtml(u.beast) : '<span class="bu-sp"></span>'}</span></span></${u.side === 'dich' ? 'button' : 'div'}>`).join('');
+      <span class="bu-hinh"><span class="bu-bongto"></span>${((v) => (v ? `<img class="bu-vh bac${v.bac}" src="${v.img.src}" alt="" draggable="false">` : ''))(vhHinh(u))}${u.vong?.length ? '<svg class="bu-vong sau" aria-hidden="true"></svg>' : ''}<span class="bu-nguoi">${u.kind === 'thu' ? beastHtml(u.beast) : '<span class="bu-sp"></span>'}</span>${u.vong?.length ? '<svg class="bu-vong truoc" aria-hidden="true"></svg>' : ''}</span></${u.side === 'dich' ? 'button' : 'div'}>`).join('');
     if (!fresh) for (const x of b.beats) this.log(x, false);
     for (const el of document.querySelectorAll<HTMLElement>('main')) el.inert = true;
     this.watch ??= new ResizeObserver(() => this.layout());
@@ -224,32 +263,52 @@ export class BattleView {
       ? [[[0.7, 0.66]], [[0.52, 0.56], [0.8, 0.84]], [[0.45, 0.54], [0.83, 0.57], [0.66, 0.91]], [[0.43, 0.54], [0.82, 0.54], [0.52, 0.83], [0.84, 0.92]]]
       : [[[0.71, 0.84]], [[0.6, 0.62], [0.79, 0.88]], [[0.56, 0.58], [0.83, 0.64], [0.69, 0.91]], [[0.58, 0.56], [0.79, 0.58], [0.67, 0.87], [0.89, 0.89]]];
     const want = Math.min(h * 0.37, w * (slim ? 0.36 : 0.2)), step = Math.min(dpr, 2), snap = (k: number) => Math.max(1, Math.floor(k * step + 0.6) / step);
+    // Có đồng đội thì phe ta đứng theo định vị: hàng trước (cường công, phòng ngự) gần địch nhất, hàng sau (phụ trợ, trị liệu) xa nhất.
+    // Người chơi cũng đứng theo định vị của mình. Trong một hàng, người xếp dọc từ sau ra trước.
+    const mine = this.b.units.filter((u) => u.side === 'ta'), ours = new Map<string, [number, number]>();
+    if (mine.length > 1) {
+      const COL = slim ? [0.36, 0.24, 0.12] : [0.4, 0.28, 0.16], YS = [[0.82], [0.66, 0.9], [0.6, 0.76, 0.92], [0.58, 0.7, 0.82, 0.94]];
+      for (const r of [0, 1, 2]) {
+        const row = mine.filter((u) => (u.row ?? 1) === r);
+        // So le trong cùng hàng cho tên khỏi đè nhau.
+        row.forEach((u, n) => ours.set(u.key, [COL[r] + (n % 2 ? 0.05 : 0), YS[Math.min(3, row.length - 1)][Math.min(n, 3)]]));
+      }
+    }
     for (const u of this.b.units) {
-      const i = foes.indexOf(u), [fx2, at] = i < 0 ? (slim ? [0.22, 0.9] : [0.27, 0.86]) : table[Math.min(3, foes.length - 1)][i % 4];
+      const i = foes.indexOf(u), mineAt = ours.get(u.key);
+      const [fx2, at] = mineAt ?? (i < 0 ? (slim ? [0.22, 0.9] : [0.27, 0.86]) : table[Math.min(3, foes.length - 1)][i % 4]);
       const fy = at + (!slim && h < 420 && at < 0.7 ? 0.04 : 0); // sân thấp: hạ hàng sau cho bong bóng khỏi chạm mép trên
-      const far = i < 0 ? 1 : (0.62 + 0.38 * Math.min(1, Math.max(0, (fy - 0.48) / 0.36))) * (slim ? [1, 1, 1, 0.8, 0.72][Math.min(4, foes.length)] : 1);
+      const many = mineAt ? mine.length : foes.length;
+      const far = i < 0 && !mineAt ? 1 : (0.62 + 0.38 * Math.min(1, Math.max(0, (fy - 0.48) / 0.36))) * (slim ? [1, 1, 1, 0.8, 0.72][Math.min(4, many)] : 1);
       const sp = this.sheet(u), el = this.unitEl(u.key)!, body = el.querySelector<HTMLElement>('.bu-hinh')!;
       let bw: number, bh: number, k = 1;
       if (sp) {
-        k = snap((want * far) / BODY[1]);
-        bw = BODY[0] * k; bh = BODY[1] * k;
+        // Hình pixel phóng theo bậc cho nét khỏi nhoè; hình anime phóng liên tục.
+        const bd = bodyOf(sp);
+        k = 'body' in sp ? (want * far) / bd[1] : snap((want * far) / bd[1]);
+        bw = bd[0] * k; bh = bd[1] * k;
       } else if (BEAST_IMG[u.beast ?? '']) {
         // Cùng cỡ thân dù dáng cao hay dài: giữ diện tích, chặn bề cao và bề ngang.
         const [iw, ih] = BEAST_IMG[u.beast!], s = Math.min((want * far * 1.02) / Math.sqrt(iw * ih), (want * far * 1.2) / ih, (want * far * 1.45) / iw);
         bw = Math.round(iw * s); bh = Math.round(ih * s);
       } else bw = bh = Math.round(want * far * 0.7);
-      const x = Math.min(w * fx2, w - bw / 2 - (slim ? 10 : 24)); // không lấn ra ngoài trục gỗ
+      const x = Math.max(bw / 2 + (slim ? 10 : 24), Math.min(w * fx2, w - bw / 2 - (slim ? 10 : 24))); // không lấn ra ngoài trục gỗ hai bên
       this.spots.set(u.key, { x, y: h * fy, k, h: bh });
       el.style.left = `${x}px`;
       el.style.top = `${h * fy}px`;
       el.style.zIndex = String(Math.round(fy * 100));
       body.style.width = `${bw}px`; body.style.height = `${bh}px`;
+      if (u.vong?.length) for (const svg of el.querySelectorAll<SVGSVGElement>('.bu-vong')) vongSvg(svg, u.vong, bh, svg.classList.contains('truoc'));
+      const vh = vhHinh(u), img = el.querySelector<HTMLElement>('.bu-vh');
+      // Canh theo cạnh dài nhất: hình nằm ngang (dây thòng lọng) không bị kéo rộng quá người.
+      if (vh && img) { const s = (bh * VH_CAO[vh.bac - 1]) / Math.max(vh.img.w, vh.img.h); img.style.width = `${Math.round(vh.img.w * s)}px`; img.style.height = `${Math.round(vh.img.h * s)}px`; }
       if (sp) this.pose(u.key, (el.dataset.pose as Pose) || 'dung');
     }
     this.place();
   }
-  private sheet(u: Unit) {
-    return u.kind === 'nguoi' ? SPRITES[`${u.path ?? u.look ?? 'kiem'}_${u.gender ?? 'nam'}` as LookId] : undefined;
+  private sheet(u: Unit): Sprite | undefined {
+    if (u.kind !== 'nguoi') return undefined;
+    return (u.hinh && HINH_HS[u.hinh]) || SPRITES[`${u.path ?? u.look ?? 'kiem'}_${u.gender ?? 'nam'}` as LookId];
   }
   private unit(key: string): Unit | undefined { return this.b.units.find((u) => u.key === key); }
   private pose(key: string, p: Pose): void {
@@ -257,7 +316,8 @@ export class BattleView {
     if (!sp || !el) return;
     el.dataset.pose = p;
     const k = this.spots.get(key)!.k, [x, y, w, h] = sp.poses[p], n = el.querySelector<HTMLElement>('.bu-sp')!;
-    n.style.cssText = `width:${w * k}px;height:${h * k}px;left:${(BODY[0] / 2 - sp.foot[0]) * k}px;bottom:${(sp.foot[1] - h) * k}px;background:url(${sp.src}) ${-x * k}px ${-y * k}px/${sp.w * k}px auto no-repeat`;
+    n.classList.toggle('anime', 'body' in sp);
+    n.style.cssText = `width:${w * k}px;height:${h * k}px;left:${(bodyOf(sp)[0] / 2 - sp.foot[0]) * k}px;bottom:${(sp.foot[1] - h) * k}px;background:url(${sp.src}) ${-x * k}px ${-y * k}px/${sp.w * k}px auto no-repeat`;
   }
   /** Điểm giữa thân một người. */
   private mid(key: string): [number, number] {
@@ -302,19 +362,19 @@ export class BattleView {
     if (!live) this.el('.bt-silk b').textContent = `Hiệp ${Math.max(1, b.round)}`;
     if (!b.end) this.flee = fleeChance(run);
     this.set(this.el('.bt-hand'), ids.map((id, i) => {
-      const s = SKILLS[id], el = s.el ?? me.el, why = b.end && !lock ? undefined : canUse(run, id), used = b.used.includes(id), poor = me.mp < s.cost, cd = me.cd[id] ?? 0;
+      const s = SKILLS[id], el = isHonSu() ? undefined : s.el ?? me.el, why = b.end && !lock ? undefined : canUse(run, id), used = b.used.includes(id), poor = me.mp < s.cost, cd = me.cd[id] ?? 0;
       const e = lock ? undefined : estimate(run, me, id, this.target || undefined);
       const what = !e || !e.v ? (s.state ? STATE_NAME[s.state.id] : '') : e.kind === 'hoi' ? `+${short(e.v)}` : short(e.v);
       const cls = ['the', s.ult ? 'tk' : '', used ? 'xong' : poor && !lock ? 'up' : why ? 'nghi' : ''].join(' ');
       return `<button type="button" class="${cls}" data-id="s${id}" data-skill="${id}" aria-disabled="${!!why}" style="--a:${((i - mid) * Math.min(3.2, 6 / Math.max(1, mid))).toFixed(1)}deg;--y:${((i - mid) ** 2 * Math.min(2, 9 / Math.max(1, mid * mid))).toFixed(1)}px;--he:${el ? EL[el].color : '#6a5a43'}">
-        <span class="nan"><kbd>${i + 1}</kbd><b>${esc(s.name)}</b><span class="luc${e?.v ? '' : ' chu'}">${!e?.v || e.kind === 'hoi' ? '' : e.kind === 'khien' ? SHIELD : '<small>ước</small> '}${esc(what)}</span>
+        <span class="nan"><kbd>${i + 1}</kbd><b>${esc(skillName(me, id))}</b><span class="luc${e?.v ? '' : ' chu'}">${!e?.v || e.kind === 'hoi' ? '' : e.kind === 'khien' ? SHIELD : '<small>ước</small> '}${esc(what)}</span>
         <span class="nhan">${used ? '<i>đã ra</i>' : cd ? `<i class="bk">nghỉ ${cd}<span class="dai"> hiệp</span></i>` : `${e && e.em > 1 ? '<i class="kh">khắc</i>' : e && e.em < 1 ? '<i class="bk">bị khắc</i>' : ''}${s.aoe ? '<i>cả bọn</i>' : s.hits ? `<i>${s.hits} đòn</i>` : ''}`}</span>
         <span class="chan">${el ? elSvg(el, 17) : ''}<span class="gia"><u></u>${s.cost}</span></span></span></button>`;
     }).join(''));
     const burn = b.end && !lock ? undefined : burnBlock(run), items = battleItems(run);
     const go = (id: string, text: string, sub: string, k: string, off = false, cls = '') => `<button type="button" class="${cls}" data-id="${id}" data-do="${id}" ${off || lock ? 'disabled' : ''}><b>${text}</b>${sub ? `<small>${sub}</small>` : ''}<kbd>${k}</kbd></button>`;
     this.set(this.el('.bt-acts'), `<div class="bt-go">${go('het_luot', 'Hết lượt', 'hoặc phím cách', 'Enter', false, 'chinh')}
-      ${go('dieu_tuc', 'Điều tức', b.used.length ? 'đã ra chiêu' : 'hồi 35% linh lực, đỡ đòn', 'T', b.used.length > 0)}
+      ${go('dieu_tuc', 'Điều tức', b.used.length ? 'đã ra chiêu' : `hồi 35% ${MP()}, đỡ đòn`, 'T', b.used.length > 0)}
       ${go('dot_tho', 'Đốt thọ', burn && !b.end ? esc(burn) : `mất ${burnCost(run)} năm, công ×1,5`, 'D', !!burn, 'mau')}
       ${go('thoat', 'Thoát thân', b.noFlee ? 'không có đường' : b.end && !this.flee ? 'trận đã xong' : `${Math.round(this.flee * 100)}% thành`, 'R', !!b.noFlee, canUy(run) ? '' : 'rong')}
       ${canUy(run) ? go('uy_ap', 'Uy áp', 'địch bỏ chạy hết', 'U') : ''}</div>
@@ -327,7 +387,7 @@ export class BattleView {
     for (const u of this.b.units) {
       if (u.side !== 'dich') continue;
       const v = this.playing ? undefined : intentView(this.run, u, this.game.world), el = this.unitEl(u.key)!.querySelector<HTMLElement>('.bu-bong')!;
-      const heal = v?.kind === 'hoi' || v?.kind === 'khien' || v?.kind === 'trang_thai';
+      const heal = v?.kind === 'hoi' || v?.kind === 'khien' || v?.kind === 'trang_thai' || v?.kind === 'ho_tro' || v?.kind === 'linh_vuc';
       this.set(el, !v ? '' : !v.known ? '<b>Không dò được</b><small class="tat">?</small>' : `<b>${esc(v.name ?? '')}</b>${v.dmg ? `<i>${num(v.dmg)}</i>` : heal ? `<small>${v.kind === 'hoi' ? 'hồi máu' : v.kind === 'khien' ? 'dựng khiên' : 'thi thuật'}</small>` : '<small class="tat">đánh</small>'}`);
       el.classList.toggle('co', !!v);
       el.classList.toggle('gon', many && u.key !== this.target);
@@ -374,7 +434,8 @@ export class BattleView {
     if (!this.on) return;
     const id = el?.closest<HTMLElement>('[data-skill]')?.dataset.skill, vat = el?.closest<HTMLElement>('[data-vat]')?.dataset.vat;
     const s = id ? SKILLS[id] : undefined, why = id && !(this.b.end && this.playing) ? canUse(this.run, id) : undefined;
-    const tip = s ? `<b>${esc(s.name)}</b>: ${esc(s.about)} <span class="sub">${kindName(s)}${s.aoe ? ', mọi kẻ địch' : ''}${s.cooldown ? `, nghỉ ${s.cooldown} hiệp` : ''}${s.cost ? `, ${s.cost} linh lực` : ''}${(this.me.power?.[s.id] ?? 1) !== 1 ? `, uy ×${String(Math.round(this.me.power![s.id] * 100) / 100).replace('.', ',')}` : ''}.</span>${why ? ` <span class="loi">${esc(why)}</span>` : ''}` : vat ? `<b>${esc(this.game.items.get(vat)?.name ?? '')}</b>: mỗi hiệp dùng một vật. ${esc(this.game.items.get(vat)?.about ?? '')}` : '';
+    // Hồn sư: hồn kỹ không có lời tả riêng, tả theo tác dụng thật của chiêu.
+    const tip = s ? `<b>${esc(skillName(this.me, s.id))}</b>: ${esc(this.me.names?.[s.id] ? describe(s) : s.about)} <span class="sub">${kindName(s)}${s.aoe ? ', mọi kẻ địch' : ''}${s.cooldown ? `, nghỉ ${s.cooldown} hiệp` : ''}${s.cost ? `, ${s.cost} ${MP()}` : ''}${(this.me.power?.[s.id] ?? 1) !== 1 ? `, uy ×${String(Math.round(this.me.power![s.id] * 100) / 100).replace('.', ',')}` : ''}.</span>${why ? ` <span class="loi">${esc(why)}</span>` : ''}` : vat ? `<b>${esc(this.game.items.get(vat)?.name ?? '')}</b>: mỗi hiệp dùng một vật. ${esc(this.game.items.get(vat)?.about ?? '')}` : '';
     if (tip !== this.tip) { this.tip = tip; this.hint(); }
     const cost = s && !why ? s.cost : 0, beads = this.root.querySelectorAll<HTMLElement>('.bt-mp > i'), each = this.me.maxMp / (beads.length || 1), lo = this.me.mp - cost;
     beads.forEach((x, i) => x.classList.toggle('mat', cost > 0 && (i + 0.5) * each > lo && (i + 0.1) * each < this.me.mp));
@@ -592,7 +653,7 @@ export class BattleView {
         await this.sleep(next && HIT.includes(next.t) ? (next.to === x.to ? 190 : 130) : 420);
         break;
       }
-      case 'hoi': if (s) s.hp += x.v ?? 0; this.fly(x.to!, `+${num(x.v ?? 0)}`, 'hoi'); this.spark(x.to!, 'hoi'); this.paintUnit(x.to!); await this.sleep(420); break;
+      case 'hoi': if (s) { s.hp += x.v ?? 0; if (s.down && s.hp > 0) s.down = false; } this.fly(x.to!, `+${num(x.v ?? 0)}`, 'hoi'); this.spark(x.to!, 'hoi'); this.paintUnit(x.to!); await this.sleep(420); break;
       case 'khien':
         if (s) s.shield = Math.max(0, s.shield + (x.v ?? 0));
         this.fly(x.to!, (x.v ?? 0) < 0 ? `đỡ ${num(-x.v!)}` : `khiên ${num(x.v ?? 0)}`, 'khien');
@@ -638,6 +699,13 @@ export class BattleView {
     this.orderList(who);
     el?.querySelector('.bu-bong')?.classList.remove('co');
     if (!u || !el) return;
+    // Hồn kỹ: vòng hồn hoàn của chiêu ấy bừng sáng.
+    const n = x.skill ? u.kyVong?.[x.skill] : undefined;
+    if (n) {
+      const gs = el.querySelectorAll(`.bu-vong g[data-n="${n}"]`);
+      gs.forEach((g) => g.classList.add('sang'));
+      setTimeout(() => gs.forEach((g) => g.classList.remove('sang')), 1100 / this.speed);
+    }
     if (s.ult) { await this.ultimate(x, s, u); return; }
     const aim = x.to && x.to !== who ? x.to : '';
     if (aim && MELEE.includes(s.fx)) {
@@ -745,7 +813,7 @@ export class BattleView {
     this.away = u.key;
     this.root.classList.add('toi');
     el.classList.add('vao');
-    cut.innerHTML = `<div class="phuong ${u.side}" style="--he:${u.el ? EL[u.el].deep : '#5a1712'}"><small>${esc(u.player ? 'Ngươi thi triển' : u.name)}</small><b>${s.name.split(' ').map((w) => `<span>${esc(w)}</span>`).join(' ')}</b></div>`;
+    cut.innerHTML = `<div class="phuong ${u.side}" style="--he:${u.el ? EL[u.el].deep : '#5a1712'}"><small>${esc(u.player ? 'Ngươi thi triển' : u.name)}</small><b>${skillName(u, s.id).split(' ').map((w) => `<span>${esc(w)}</span>`).join(' ')}</b></div>`;
     await this.sleep(760);
     if (gen !== this.gen) return;
     const keys = this.victims(x);

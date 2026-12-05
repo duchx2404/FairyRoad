@@ -1,5 +1,8 @@
 // Cửa duy nhất để đổi trạng thái. Mỗi hành động chạy trên bản sao; lỗi thì bỏ bản sao, coi như chưa xảy ra.
-import { battleAct, huntBlock, sparBlock, startHunt, startSpar } from './battle.ts';
+import { battleAct, huntBlock, sparBlock, startHunt, startNamed, startSpar } from './battle.ts';
+import { cuopNguoi, fuse, tachCot } from './hon_cot.ts';
+import { ngungDan } from './hon_dan.ts';
+import { HON_THU_CO_TEN } from '../data/hon_su/hon_thu.ts';
 import type { BattleAct } from './battle-types.ts';
 import { breakthrough, cultivate, passTime, rest } from './cultivation.ts';
 import { afterSeclusion, applyEffects, choose, eventItem, explore, giveItem, openDue, unit, validateEvents, type Effect, type EventDef } from './events.ts';
@@ -11,7 +14,8 @@ import { keyed, Rng } from './rng.ts';
 import { KEY, load, LOST, openSave, pack, save, type Store } from './save.ts';
 import { doSectJob, examInfo, leaveSect, library, sectJobs, takeBook, takeExam, type ExamInfo, type LibraryView, type SectJob, type SectJobId } from './sect.ts';
 import { equip, equipBlock, inUse, learn, learnBlock, unequip } from './study.ts';
-import { createRun, PlayerError, type Ctx, type NewRun, type Outcome, type RunState } from './state.ts';
+import { addLog, createRun, PlayerError, type Ctx, type NewRun, type Outcome, type RunState } from './state.ts';
+import { absorb, absorbPlan, fitBlock, fitCap, ringColor, type AbsorbPlan, type Day } from './hon_su.ts';
 import { discover, travel } from './travel.ts';
 import type { World } from './world.ts';
 import { potency } from '../data/items.ts';
@@ -111,7 +115,7 @@ export class Game {
     this.emit();
   }
 
-  private act(fn: (ctx: Ctx) => void, fighting = false, bidding = false): boolean {
+  private act(fn: (ctx: Ctx) => void, fighting = false, bidding = false, ring = false): boolean {
     if (this.locked) return false;
     this.message = undefined;
     this.outcome = undefined;
@@ -123,6 +127,13 @@ export class Game {
       if (this.run.auction && !bidding) throw new PlayerError('Đang dự đấu giá.');
       const run = structuredClone(this.run);
       const ctx = this.ctx(run);
+      // Hồn hoàn chỉ chờ tới việc kế tiếp: làm việc khác là để nó tan. Hồn thú có tên vừa gặp cũng bỏ đi.
+      if (run.vong && !ring) {
+        addLog(ctx, `Hồn hoàn ${ringColor(run.vong.nam)} của ${run.vong.ten} tan mất.`);
+        delete run.vong;
+      }
+      if (run.thuTen && !ring) delete run.thuTen;
+      if (run.cuopCot && !ring) delete run.cuopCot;
       fn(ctx);
       this.commit(run);
       this.outcome = ctx.outcome;
@@ -175,6 +186,56 @@ export class Game {
   explore(): boolean {
     return this.act(explore);
   }
+  /** Hồn hoàn đang chờ: hấp thu hay để tan. */
+  absorbPlan(day: Day = 1): AbsorbPlan | undefined {
+    return this.run?.vong && absorbPlan(this.run, this.run.vong, day);
+  }
+  /** Hồn thú có tên vừa gặp: đánh, hay lặng lẽ rút (mỗi kiếp mỗi con chỉ gặp một lần). */
+  meetNamed(fight: boolean): boolean {
+    return this.act((c) => {
+      const id = c.run.thuTen;
+      if (!id) throw new PlayerError('Không có hồn thú nào trước mặt.');
+      delete c.run.thuTen;
+      const t = HON_THU_CO_TEN.find((x) => x.id === id)!;
+      if (fight) startNamed(c, id);
+      else addLog(c, `Lặng lẽ rút khỏi lãnh địa của ${t.ten}.`);
+    }, false, false, true);
+  }
+  /** Dung hợp khối hồn cốt thứ i trong túi. */
+  fuseBone(i: number): boolean {
+    return this.act((c) => {
+      if (c.run.active) throw new PlayerError('Đang có việc dở.');
+      fuse(c, i);
+    });
+  }
+  /** Đầy cấp 99: bế quan ngưng tụ một viên hồn đan (có thể hỏng). */
+  condense(): boolean {
+    return this.act((c) => {
+      if (c.run.active) throw new PlayerError('Đang có việc dở.');
+      ngungDan(c);
+    });
+  }
+  /** Kẻ vừa thua còn mang hồn cốt: cướp khối thứ i, hoặc (không có i) thôi. */
+  robBone(i?: number): boolean {
+    return this.act((c) => {
+      if (!c.run.cuopCot) throw new PlayerError('Không có ai để cướp.');
+      if (i === undefined) {
+        addLog(c, 'Ngươi bỏ đi, không đụng tới hồn cốt của kẻ thua.');
+        delete c.run.cuopCot;
+      } else cuopNguoi(c, i);
+    }, false, false, true);
+  }
+  /** Tự tách khối hồn cốt ở vị trí vi, cất lại vào túi; bị thương theo vị trí. */
+  detachBone(vi: number): boolean {
+    return this.act((c) => {
+      if (c.run.active) throw new PlayerError('Đang có việc dở.');
+      tachCot(c, vi, 'tu');
+    });
+  }
+  /** day: 1 = võ hồn chính, 2 = võ hồn song sinh. */
+  absorb(take: boolean, day: Day = 1): boolean {
+    return this.act((c) => absorb(c, take, day), false, false, true);
+  }
   choose(index: number): boolean {
     return this.act((c) => choose(c, index));
   }
@@ -197,13 +258,24 @@ export class Game {
   huntBlock(): string | undefined {
     return this.run ? huntBlock(this.run, this.world) : 'Chưa có kiếp nào.';
   }
-  hunt(): boolean {
+  /** fit: hồn sư tìm con vừa vòng hồn hoàn kế tiếp, mất gấp ba thời gian. */
+  hunt(fit = false): boolean {
     return this.act((c) => {
       const why = huntBlock(c.run, c.world);
       if (why) throw new PlayerError(why);
-      passTime(c, huntYears(c.run.player.realm));
-      if (!c.run.dead) startHunt(c);
+      const cap = fit ? fitCap(c.run) : undefined;
+      if (fit && !cap) throw new PlayerError('Chỉ tìm con vừa vòng kế khi đã tới bình cảnh.');
+      if (cap && fitBlock(c.run, c.world)) throw new PlayerError(fitBlock(c.run, c.world)!);
+      passTime(c, huntYears(c.run.player.realm) * (fit ? 3 : 1));
+      if (!c.run.dead) startHunt(c, cap);
     });
+  }
+  /** Niên hạn an toàn của vòng kế tiếp nếu đang ở bình cảnh. */
+  fitCap(): number | undefined {
+    return this.run && fitCap(this.run);
+  }
+  fitBlock(): string | undefined {
+    return this.run ? fitBlock(this.run, this.world) : 'Chưa có kiếp nào.';
   }
   sparBlock(id: string): string | undefined {
     return this.run ? sparBlock(this.run, id) : 'Chưa có kiếp nào.';
