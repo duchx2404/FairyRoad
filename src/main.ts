@@ -33,6 +33,8 @@ import type { ViecId } from './core/tong_hs.ts';
 import type { ANganViec } from './core/hoa_hinh.ts';
 import { bienCoNote } from './core/bien_co.ts';
 import type { LaSatViec } from './core/la_sat.ts';
+import { hieuLenh, lamViec, MAU, taViec } from './core/lenh.ts';
+import { hoiOllama, tenGoiY } from './core/lenh_ai.ts';
 import { dangMac } from './core/cho.ts';
 import { tien } from './core/tien.ts';
 import worldJson from './data/world.json';
@@ -107,8 +109,46 @@ function head(run: RunState): string {
     <p class="sub">${tv} ${pct(p.progress)}${HON_SU ? ` tới cấp kế, ${p.hs?.rings.length ?? 0} hồn hoàn` : ''}. Thương thế ${Math.round(p.injury)}${HON_SU ? '' : `. Tâm ma ${Math.round(p.demon)}`}${p.scar >= 0.5 ? `. Vết tổn ${Math.round(p.scar)}` : ''}</p>
     ${run.dead ? `<p class="mark">Kiếp này đã hết: ${esc(run.dead.cause)}.</p>` : ''}
     ${game.message ? `<p class="msg" role="status">${esc(game.message)}</p>` : ''}
+    ${run.dead ? '' : lenhHtml()}
     <nav>${(Object.keys(TAB_NAME) as Tab[]).map((t) => `<button data-act="tab" data-arg="${t}" aria-pressed="${t === tab}">${TAB_NAME[t]}${t === 'phap' && ready ? `<span class="dem" title="Có sách học được ngay">${ready}</span>` : ''}</button>`).join('')}</nav></section>`;
 }
+
+// ---------- Nhập hành động bằng chữ (core/lenh.ts) ----------
+let lenhKq: string[] = [], lenhBan = false;
+function lenhHtml(): string {
+  return `<div class="lenh"><input id="lenh" type="text" maxlength="200" autocomplete="off" aria-label="Nhập hành động" placeholder="Gõ việc muốn làm, Enter: Đi đến Nặc Đinh Thành; Tìm Tiểu Vũ và làm quen…" ${lenhBan ? 'disabled' : ''}>${btn('lenh', lenhBan ? 'Đang hiểu…' : 'Làm', lenhBan)}</div>
+    ${lenhKq.length ? `<div class="lenh-kq">${lenhKq.map((l) => `<p>${esc(l)}</p>`).join('')}</div>` : ''}`;
+}
+async function chayLenh(): Promise<void> {
+  const o = document.getElementById('lenh') as HTMLInputElement | null, text = o?.value.trim() ?? '';
+  if (!text || !game.run || lenhBan) return;
+  let h = hieuLenh(text, game.run, world);
+  const kq: string[] = [];
+  if (h.khong.length) {
+    lenhBan = true;
+    lenhKq = ['Chưa hiểu hết câu này, đang hỏi Ollama trên máy…'];
+    render();
+    const viet = await hoiOllama(text, tenGoiY(game.run, world));
+    lenhBan = false;
+    const h2 = viet?.length && game.run ? hieuLenh(viet.join('. '), game.run, world) : undefined;
+    if (h2?.viec.length) { kq.push(`Ollama hiểu thành: ${viet!.join('; ')}`); h = h2; }
+  }
+  if (!h.viec.length) {
+    lenhKq = [`Chưa hiểu: "${text}".`, `Thử gõ: ${MAU.slice(0, 5).join('; ')}.`];
+    render();
+    return;
+  }
+  if (h.khong.length) kq.push(`Bỏ qua phần chưa hiểu: ${h.khong.join('; ')}.`);
+  kq.push(`Hiểu: ${h.viec.map(taViec).join(' → ')}.`);
+  kq.push(...lamViec(game, h.viec));
+  lenhKq = kq;
+  const now = document.getElementById('lenh') as HTMLInputElement | null;
+  if (now) now.value = '';
+  lenhGo = '';
+  render();
+}
+/** Giữ chữ đang gõ và con trỏ qua mỗi lần vẽ lại bảng bên phải. */
+let lenhGo = '';
 
 /** Một người trong danh sách: mặt nhỏ, tên, dòng phụ. */
 const person = (run: RunState, n: NpcState, sub: string, why = ''): string => {
@@ -240,10 +280,17 @@ function render(): void {
   }
   const top = panel.scrollTop;
   if (tab !== 'noi') map.route = [];
+  const cu = document.getElementById('lenh') as HTMLInputElement | null, dangGo = !!cu && document.activeElement === cu, cho = cu?.selectionStart ?? null;
+  if (cu) lenhGo = cu.value;
   panel.innerHTML = head(run) + (HON_SU
     ? { noi: placeTab, phap: (r: RunState) => voHonTab(r) + honCotHtml(r), tu: (r: RunState) => hsCultTab(r, world), tui: bagTab, nhatky: logTab }
     : { noi: placeTab, phap: (r: RunState) => soHocTab(game, r), tu: cultTab, tui: bagTab, nhatky: logTab })[tab](run);
   panel.scrollTop = top;
+  const moi = document.getElementById('lenh') as HTMLInputElement | null;
+  if (moi) {
+    moi.value = lenhGo;
+    if (dangGo && !moi.disabled) { moi.focus({ preventScroll: true }); if (cho !== null) moi.setSelectionRange(cho, cho); }
+  }
   // ?xem=toan: chỉ để duyệt bản đồ, bản đồ vẽ như đã tới mọi nơi; kiếp thật không đổi.
   map.show(XEM_TOAN ? { ...run, map: Object.fromEntries(world.def.places.map((p) => [p.id, 'den'])) } as RunState : run);
   battle.render();
@@ -331,6 +378,7 @@ const acts: Record<string, (arg: string) => void> = {
   tach: (vi) => void game.detachBone(Number(vi)),
   cuop: (i) => void game.robBone(i === '' ? undefined : Number(i)),
   dan: () => void game.condense(),
+  lenh: () => void chayLenh(),
   thangoi: (t) => { ($('than_ten') as HTMLInputElement).value = t; },
   thancach: () => void game.ngungThanCach(($('than_ten') as HTMLInputElement).value, ($('than_thao') as HTMLSelectElement | null)?.value || undefined),
   use: (id) => void game.useItem(id),
@@ -401,6 +449,10 @@ const acts: Record<string, (arg: string) => void> = {
   zoomin: () => map.zoomBy(1.5),
   zoomout: () => map.zoomBy(1 / 1.5),
 };
+// Ô nhập hành động: Enter là làm.
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && (e.target as HTMLElement).id === 'lenh' && !e.isComposing) { e.preventDefault(); void chayLenh(); }
+});
 document.addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-act]');
   if (!b || b.disabled) return;

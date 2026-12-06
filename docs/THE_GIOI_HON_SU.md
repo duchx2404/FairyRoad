@@ -461,6 +461,19 @@ User chốt: đầy cấp 99 và ít nhất một hồn đan; ngưng tụ thần
 | Thành | Thần cấp 100 với tên tự đặt; thần vị cấp theo hồn đan (1 viên cấp 3, 2 viên cấp 2, 3 viên cấp 1, như luật phi thăng đã chốt). Thần lực khí huyết, công, thủ +11,5% / +23% / +34,5% theo cấp 3 / 2 / 1 (cấp 1 ngang người kế thừa Hải Thần đủ thân hòa). Thọ không giới hạn. Không ngưng thêm hồn đan. Cờ `than_vi = tu_sang`, tin lớn |
 | Kế thừa | Qua khảo 9 Hải Thần cũng thành Thần (thần vị Hải Thần cấp 1, thọ không giới hạn); sức mạnh thần lực đã nằm ở Hải Thần chi quang |
 | Chưa làm | Phi thăng Thần giới, tranh chức Thần Vương (H8) |
+| Tên thần vị | Người chơi tự gõ; có 5 gợi ý bấm để điền (theo võ hồn chính, võ hồn song sinh, định vị, hồn thú của hồn hoàn mạnh nhất, nhóm võ hồn; không trùng thần vị trong truyện) |
+
+**Nhập hành động bằng chữ (đã làm 2026-12-07; `src/core/lenh.ts`, `src/core/lenh_ai.ts`, test `tests/lenh.test.ts`; dùng cho cả hai thế giới):**
+
+User chốt: giữ các nút, thêm ô nhập; game tự hiểu lệnh, câu không hiểu thì hỏi Ollama trên máy nếu đang bật.
+
+| Phần | Luật |
+|---|---|
+| Ô nhập | Dưới thanh tu vi / hồn lực ở bảng bên phải, Enter hoặc nút Làm. Chữ đang gõ giữ qua mỗi lần trang vẽ lại. Dưới ô hiện "Hiểu: …" và kết quả từng việc |
+| Hiểu câu | Bỏ dấu khi so (gõ không dấu vẫn hiểu). Tách việc theo "và", "rồi", "sau đó", "xong", dấu phẩy. Động từ đứng sớm nhất trong câu quyết định việc: đi đến, tìm/gặp, làm quen, luận bàn, tặng quà, mời vào đội, kết đạo lữ, giải độc, tu luyện/bế quan/ngồi thiền, tĩnh dưỡng, săn (vừa vòng), dò xét, nhập học, gia nhập, hấp thu / để tan hồn hoàn, mua, dùng. Tên nơi (kể cả tên học viện, tông môn và tên gọi tắt như "Nặc Đinh học viện"), tên người (đã quen, hoặc nhân vật truyện đang lộ diện), tên vật. Số năm: "2 năm", "3 tháng", "nửa năm", "ba năm". Việc thiếu người thì dùng người vừa nhắc ("tìm Tiểu Vũ và làm quen"). Chỉ gõ tên nơi là đi tới, tên người là đi tìm |
+| Làm | Gọi đúng lệnh của nút tương ứng (cùng luật, cùng thời gian). Việc với người ở nơi khác thì tự đi tới chỗ người ấy trước. Dừng khi một việc không làm được (báo lý do), khi vào trận, hoặc khi có chuyện cần chọn; báo các việc còn lại chưa làm |
+| Chưa biết đường | Luật khám phá giữ nguyên (chỉ đi qua nơi đã tới): đi tới nơi đã biết gần đích nhất rồi báo dò xét tìm đường tiếp |
+| Ollama | Còn phần chưa hiểu thì hỏi Ollama ở localhost:11434 (ưu tiên model Qwen, không có thì model đầu tiên; chờ tối đa 90 giây): viết lại thành câu lệnh mẫu với tên nơi, tên người lấy đúng trong danh sách, rồi hiểu lại. Không có Ollama thì gợi ý câu mẫu. Chơi từ link GitHub Pages thì Ollama phải cho phép nguồn ấy: biến môi trường `OLLAMA_ORIGINS=https://duchx2404.github.io` rồi khởi động lại Ollama |
 | Song Thần | Ở Gia Lăng Quan khi Võ Hồn Đế Quốc còn, đã qua trọn Cửu Khảo. Trận 1: Thiên Nhận Tuyết (nàng theo người chơi thì Thiên Đạo Lưu). Trận 2: người ngồi ghế Giáo Hoàng (Bỉ Bỉ Đông; bà theo người chơi thì người kế ghế; trùng người trận 1 thì người kế tiếp: Kim Ngạc, Nguyệt Quan, Quỷ Mị, Thiên Đạo Lưu). Chiến đội và đạo lữ vào trận được. Thua là chết |
 | Thần vị | Thiên Nhận Tuyết (Thiên Sứ Thần) và Bỉ Bỉ Đông (La Sát Thần) mang thần lực ngang Hải Thần chi quang đủ thân hòa 115% (+34,5%); người đánh thay không có thần vị thì không. Đo (một mình, có Tam Xoa Kích, chưa tính hồn hoàn +5 vạn năm): cấp 85 thắng trận 1 10/10, trận 2 3/10; cấp 90 trận 2 8/10; cấp 95 10/10 |
 | Thắng | Giáo Hoàng tử trận, Võ Hồn Đế Quốc tan (cờ `de_quoc_tan`, bản đồ đổi lại), cờ `than_vi = hai_than` để H8 dùng, tin lớn |
