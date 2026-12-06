@@ -144,13 +144,14 @@ export function boneKy(cot: readonly (Cot | null)[] | undefined, used: Set<strin
 }
 
 /** Chiêu trong trận của một hồn sư: đòn võ hồn (từ cấp 1), hồn kỹ của cả hai dãy hồn hoàn và của hồn cốt. */
-export function hsSkills(realm: number, rings: readonly Ring[], vhId: string, scale = 1, vh2?: string, rings2?: readonly Ring[], cot?: readonly (Cot | null)[]): { skills: string[]; power: Record<string, number>; names: Record<string, string>; kyVong: Record<string, number> } {
+export function hsSkills(realm: number, rings: readonly Ring[], vhId: string, scale = 1, vh2?: string, rings2?: readonly Ring[], cot?: readonly (Cot | null)[], boost?: (r: Ring) => number): { skills: string[]; power: Record<string, number>; names: Record<string, string>; kyVong: Record<string, number> } {
   const skills: string[] = realm >= 1 ? [DON_VO_HON] : [], power: Record<string, number> = {}, names: Record<string, string> = { [DON_VO_HON]: 'Đòn võ hồn' };
   const { chinh, song } = honKyAll({ vh: vhId, rings, vh2, rings2 });
   const used = new Set([...chinh, ...song].map((k) => k.id));
   for (const k of [...chinh, ...song, ...boneKy(cot, used)]) {
     skills.push(k.id);
-    power[k.id] = Math.round(k.power * scale * 1000) / 1000;
+    // boost: tiên thảo làm mạnh hồn kỹ theo hướng của hồn hoàn (tien_thao.ts).
+    power[k.id] = Math.round(k.power * scale * (boost && k.ring ? boost(k.ring) : 1) * 1000) / 1000;
     names[k.id] = k.ten;
   }
   // Hồn kỹ của dãy chính thuộc vòng nào (để vòng ấy sáng lên khi ra chiêu).
@@ -178,20 +179,21 @@ export const rowOf = (vhId: string, rings: readonly Ring[]): 0 | 1 | 2 => ROW[di
 const NAM_VONG = [200, 500, 1200, 3000, 8000, 15000, 30000, 60000, 90000];
 const POOL_NPC = VO_HON_DU.filter((v) => !v.tt20);
 /** Võ hồn và hồn hoàn của người khác: tất định theo khóa; số vòng theo cảnh giới (Hồn Sư có một vòng). */
-export function npcHonSu(rng: Rng, realm: number): { vh: string; rings: Ring[] } {
-  const vh = rng.pick(POOL_NPC)!;
+export function npcHonSu(rng: Rng, realm: number, vhId?: string): { vh: string; rings: Ring[] } {
+  // Nhân vật truyện mang võ hồn cố định; hồn hoàn vẫn gieo ngẫu nhiên hướng và niên hạn (user chốt 2026-12-06).
+  const vh = (vhId ? voHon(vhId) : undefined) ?? rng.pick(POOL_NPC)!;
   const rings = Array.from({ length: Math.max(0, Math.min(9, realm - 1)) }, (_, i): Ring => {
     const huong = rng.pick(rng.chance(0.7) ? vh.hop : (Object.keys(POOL) as Huong[]))!;
     return { loai: '', ten: '', nam: Math.round(NAM_VONG[i] * rng.range(0.5, 1.2)), huong };
   });
   return { vh: vh.id, rings };
 }
-export const npcHonSuOf = (seed: string, npcId: string, realm: number) => npcHonSu(keyed(seed, 'vo_hon', npcId), realm);
+export const npcHonSuOf = (seed: string, npcId: string, realm: number, vhId?: string) => npcHonSu(keyed(seed, 'vo_hon', npcId), realm, vhId);
 
 // ---------- Lời tả ----------
 
 const STATE: Record<string, string> = {
-  doc: 'trúng độc', chay_mau: 'chảy máu', choang: 'choáng', so: 'hoảng sợ', cam: 'câm lặng', cham: 'chậm', me: 'mê hoặc', pha_giap: 'phá giáp', cuong: 'công tăng', hoi: 'hồi khí huyết', phan_than: 'né đòn kế',
+  thieu: 'thiêu đốt', doc: 'trúng độc', chay_mau: 'chảy máu', choang: 'choáng', so: 'hoảng sợ', cam: 'câm lặng', cham: 'chậm', me: 'mê hoặc', pha_giap: 'phá giáp', cuong: 'công tăng', hoi: 'hồi khí huyết', phan_than: 'né đòn kế',
   giap: 'thủ tăng', toc: 'tốc tăng', phan_don: 'phản đòn', thon_luc: 'thôn lực (đỡ đòn, đòn hứng vào hóa thành công)', tai_sinh: 'gục thì đứng dậy', ky_sinh: 'bị ký sinh hút máu',
 };
 const pct = (x: number) => `${Math.round(x * 100)}%`;

@@ -1,6 +1,7 @@
 // Vật phẩm. Giá là giá TUYỆT ĐỐI, không theo cảnh giới người chơi. Vật thường có bốn phẩm; vật phẩm thấp dùng ở cảnh giới cao thì dược lực kém.
 import type { ItemDef } from '../core/game.ts';
 import { BOOK_LIST, bookLine } from './books.ts';
+import { HS_ITEMS, HS_PHAM_TOP } from './hon_su/hang.ts';
 
 /** Phẩm 1..4: giá nhân (cỡ linh thạch của cảnh giới đầu phẩm) và cảnh giới cao nhất còn đủ dược lực. */
 export const GRADE_NAME = ['', 'hạ phẩm', 'trung phẩm', 'thượng phẩm', 'cực phẩm'];
@@ -30,11 +31,16 @@ export const ITEMS: readonly ItemDef[] = [
     about: b.kind === 'duoc' && grade < 4 ? `${b.about} Đủ dược lực tới ${['', 'Luyện Khí', 'Kết Đan', 'Hóa Thần'][grade]}.` : b.about,
   }))),
   ...BOOK_LIST.map((b): ItemDef => ({ id: b.id, name: b.name, about: `${bookLine(b)}. ${b.about}`, kind: 'sach', book: b.id, price: Math.floor(b.price * 0.4) })),
+  // Hàng thế giới hồn sư: chung một bảng để trận đánh, túi đồ tra được; chỉ có được ở thế giới hồn sư.
+  ...HS_ITEMS,
 ];
 export const ITEM: ReadonlyMap<string, ItemDef> = new Map(ITEMS.map((i) => [i.id, i]));
 
-/** Dược lực còn lại khi dùng ở cảnh giới này: mỗi phẩm thiếu chỉ còn ba phần mười. */
-export const potency = (id: string, realm: number): number => 0.3 ** Math.max(0, gradeOf(realm) - (ITEM.get(id)?.grade ?? 4));
+/** Dược lực còn lại khi dùng ở cảnh giới này: mỗi phẩm thiếu chỉ còn ba phần mười. Thuốc hồn sư theo bảng phẩm riêng. */
+export const potency = (id: string, realm: number): number => {
+  const it = ITEM.get(id), need = it?.hs ? HS_PHAM_TOP.findIndex((top, g) => g > 0 && realm <= top) : gradeOf(realm);
+  return 0.3 ** Math.max(0, need - (it?.grade ?? 4));
+};
 /** Vật cùng gốc có dược lực tốt nhất ở cảnh giới này, phẩm thấp trước nếu ngang nhau. */
 export function bestOf(bag: Record<string, number>, base: string, realm: number): string | undefined {
   const own = [1, 2, 3, 4].map((g) => gradeId(base, g)).filter((id) => bag[id] > 0);

@@ -81,7 +81,8 @@ test('mọi chiêu, lối, loài hợp lệ', () => {
   }
   assert.equal(SKILLS.thuong.cost, 0);
   // vo_hon_chan_than: hồn kỹ thứ bảy của thế giới hồn sư (core/hon_ky.ts).
-  const used = new Set(['thuong', INNATE, 'vo_hon_chan_than', 'vo_hon_chan_than_2', ...HON_KY_RIENG.map((s) => s.id)]);
+  // dung_hop: Võ Hồn Dung Hợp Kỹ khi đạo lữ cùng trận (core/dao_lu.ts).
+  const used = new Set(['thuong', INNATE, 'vo_hon_chan_than', 'vo_hon_chan_than_2', 'dung_hop', ...HON_KY_RIENG.map((s) => s.id)]);
   for (const p of PATH_IDS) {
     assert.equal(PATHS[p].skills.length, 5);
     for (const s of PATHS[p].skills) { assert.ok(SKILLS[s.id], s.id); assert.ok(!used.has(s.id), s.id); used.add(s.id); }

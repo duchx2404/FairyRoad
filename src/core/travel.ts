@@ -3,6 +3,7 @@ import { AMBUSH, startAmbush } from './battle.ts';
 import { passTime } from './cultivation.ts';
 import { drawEvent, hasEvent } from './events.ts';
 import { flyRealm } from './hon_cot.ts';
+import { diNhanh } from './cho.ts';
 import { PlayerError, type Ctx, type RunState } from './state.ts';
 import { travelYears, type Route, type World } from './world.ts';
 
@@ -31,7 +32,7 @@ export function travelPlan(run: RunState, world: World, to: string): TravelPlan 
     const ever = world.route(run.place, to, 99, known);
     return { years: 0, block: ever ? 'Đường quá hiểm, cảnh giới chưa đủ.' : 'Chưa biết đường tới.' };
   }
-  return { route, years: travelYears(route.len, flyRealm(run.player)) };
+  return { route, years: travelYears(route.len, flyRealm(run.player)) / diNhanh(run.player) };
 }
 
 /** Trả true nếu tới nơi, false nếu bị chặn giữa đường (sự kiện ở run.active, trận ở run.battle) hoặc hết thọ. */
@@ -45,7 +46,7 @@ export function travel(ctx: Ctx, to: string): boolean {
     const road = world.next(run.place).filter((n) => n.id === path[i] && (n.road.minRealm ?? 0) <= run.player.realm)
       .sort((a, b) => a.road.len - b.road.len)[0].road;
     // Bay được (ngoại phụ hồn cốt dạng cánh) thì đi nhanh như Phong Hào.
-    passTime(ctx, travelYears(road.len, flyRealm(run.player)));
+    passTime(ctx, travelYears(road.len, flyRealm(run.player)) / diNhanh(run.player)); // hồn đạo khí phi hành
     if (run.dead) return false;
     run.place = path[i];
     discover(run, world, path[i]);

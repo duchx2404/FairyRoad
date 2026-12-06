@@ -210,7 +210,7 @@ Ghi chú nguồn: Thanh Loan, Hùng Sư, Quang Linh Đấu La chỉ có trong ho
 
 ## 5. Chờ user chốt
 
-1. Duyệt bảng mốc (mục 3) và bảng nhân vật (mục 4): user tạm để đó (2026-12-04).
+1. Duyệt bảng mốc (mục 3) và bảng nhân vật (mục 4): user tạm để đó (2026-12-04). Thế giới hồn sư của FairyRoad dùng nguyên hai bảng từ 2026-12-06 (đợt H6a, `src/data/hon_su/dau_la_1.ts`); mod chưa dùng.
 2. Địa danh (user không phản đối, 2026-12-04): đổi **Chiến Đạo Quan** (giữa Thiên Đấu Thành và Võ Hồn Thành) thành **Gia Lăng Quan**; một khu rừng sát Nặc Đinh thành **Liệp Hồn Sâm Lâm**; thêm **thác nước** gần Thánh Hồn Thôn, **Lam Ngân Sâm Lâm** (giữa Tinh Đấu và Lạc Nhật), **Băng Hỏa Lưỡng Nghi Nhãn** (trong Lạc Nhật Sâm Lâm, user xác nhận); mở cho thấy **Thiên Đấu Hoàng Gia Học Viện** (game đang ẩn).
 3. Biến cố chính trị: **đổi cả bản đồ** (chốt): Lam Điện tông thành phế tích từ 1015; đất Võ Hồn Điện mang tên Võ Hồn Đế Quốc 1016–1019.
 4. Võ hồn Cấp thần: **giữ nguyên 6**, giữ Kem Ốc Quế Đỉnh cấp (chốt).

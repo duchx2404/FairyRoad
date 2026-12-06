@@ -45,6 +45,13 @@ export interface MapArt {
   labels: { name: string; kind: 'song' | 'bien'; x: number; y: number }[];
 }
 
+/** Phần bản đồ đổi theo biến cố (core/bien_co.ts): nơi đổi tên, loại, độ hiểm, hết người ở; nước đổi tên; thế lực bị diệt. */
+export interface DoiBanDo {
+  noi?: Record<string, Partial<Pick<PlaceDef, 'name' | 'kind' | 'danger' | 'people'>>>;
+  nuoc?: Record<string, string>;
+  diet?: string[];
+}
+
 /** Một chỗ ở: nơi, thế lực và cảnh giới đời đầu. */
 export interface Seat {
   realm: [number, number];
@@ -102,9 +109,25 @@ export class World {
   }
 
   place(id: string): PlaceDef {
-    const p = this.places.get(id);
+    const p = this.doi.get(id) ?? this.places.get(id);
     if (!p) throw new Error(`Không có nơi ${id}`);
     return p;
+  }
+
+  // ---------- Bản đồ đổi theo biến cố của kiếp đang chơi (thế giới hồn sư, đợt H6d) ----------
+  // Dữ liệu gốc vẫn tĩnh; phần đổi tính lại từ cờ trong RunState (core/bien_co.ts) mỗi khi Game đổi kiếp hay chạy một hành động.
+  private doi = new Map<string, PlaceDef>();
+  private nuocDoi = new Map<string, string>();
+  /** Thế lực đã bị diệt: không còn tông để vào, không sinh người mới. */
+  diet: ReadonlySet<string> = new Set();
+  setDoi(d?: DoiBanDo): void {
+    this.doi = new Map(Object.entries(d?.noi ?? {}).map(([id, x]) => [id, { ...this.places.get(id)!, ...x }]));
+    this.nuocDoi = new Map(Object.entries(d?.nuoc ?? {}));
+    this.diet = new Set(d?.diet ?? []);
+  }
+  /** Tên nước (vùng) theo hiện trạng. */
+  regionName(id: string): string | undefined {
+    return this.nuocDoi.get(id) ?? this.def.regions?.find((r) => r.id === id)?.name;
   }
   /** Các nơi kề, kèm đường. */
   next(id: string): { id: string; road: RoadDef }[] {

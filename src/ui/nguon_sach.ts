@@ -1,10 +1,9 @@
 // Nguồn sách ở nơi chốn: việc ở thôn, phường thị, đấu giá, Tàng Kinh Các và việc tông.
 import type { Game } from '../core/game.ts';
-import { AUCTION_OPEN, AUCTION_TIME, shopLevel } from '../core/market.ts';
+import { AUCTION_OPEN, AUCTION_TIME, lotInfo, shopLevel } from '../core/market.ts';
 import { EXAM_OPEN, EXAM_TIME, jobsLeft, jobsReset, leaveYears, sectAt } from '../core/sect.ts';
 import type { RunState } from '../core/state.ts';
 import { BOOKS, type BookDef } from '../data/books.ts';
-import { ITEM } from '../data/items.ts';
 import { npcPath, PATHS } from '../data/paths.ts';
 import { portraitHtml } from './battle.ts';
 import { btn, coin, esc, season, years } from './html.ts';
@@ -93,18 +92,18 @@ const VEIL = '<svg viewBox="0 0 24 24" width="38" height="38" aria-hidden="true"
 export function auctionHtml(game: Game, run: RunState): string {
   const a = run.auction, v = game.auctionView();
   if (!a || !v) return '';
-  const it = ITEM.get(v.lot.id)!, b = BOOKS[v.lot.id], gold = run.player.stones, last = a.lines.length;
+  const it = lotInfo(v.lot.id), b = BOOKS[v.lot.id], gold = run.player.stones, last = a.lines.length, tt = run.player.hs ? 'kim hồn tệ' : 'linh thạch';
   const face = (npc?: string) => {
     const n = npc ? run.npcs[npc] : undefined;
     return n ? portraitHtml(npcPath(run.seed, n, game.world), n.gender, n.realm) : VEIL;
   };
   const bid = (steps: number) => {
     const cost = v.ask + (steps - 1) * v.lot.step, off = gold < cost;
-    return `<button data-act="bid" data-arg="${steps}" class="${steps === 1 ? 'main' : ''}" ${off ? 'disabled' : ''}><b>Trả ${coin(cost)}</b><small>${off ? 'không đủ linh thạch' : v.price === undefined ? (steps === 1 ? 'giá khởi' : `hơn ${steps - 1} bước`) : steps === 1 ? 'hơn một bước' : `hơn ${steps} bước`}</small></button>`;
+    return `<button data-act="bid" data-arg="${steps}" class="${steps === 1 ? 'main' : ''}" ${off ? 'disabled' : ''}><b>Trả ${coin(cost)}</b><small>${off ? `không đủ ${tt}` : v.price === undefined ? (steps === 1 ? 'giá khởi' : `hơn ${steps - 1} bước`) : steps === 1 ? 'hơn một bước' : `hơn ${steps} bước`}</small></button>`;
   };
-  return `<header><h2 id="dgt">Đấu giá ở ${esc(game.world.place(a.place).name)}</h2><p class="sub">Món thứ ${a.at + 1}, còn ${v.left} món sau. Ngươi có <b>${coin(gold)}</b> linh thạch${a.won.length ? `, đã mua ${a.won.length} món` : ''}.</p></header>
+  return `<header><h2 id="dgt">Đấu giá ở ${esc(game.world.place(a.place).name)}</h2><p class="sub">Món thứ ${a.at + 1}, còn ${v.left} món sau. Ngươi có <b>${coin(Math.floor(gold))}</b> ${tt}${a.won.length ? `, đã mua ${a.won.length} món` : ''}.</p></header>
     <div class="dg-mon"><span class="dg-hinh">${itemSvg(v.lot.id, 86)}</span><div><h3>${esc(b ? plainName(b) : it.name)} ${b ? `<span class="an an${b.edition}">${esc(it.name.match(/\(([^)]*)\)$/)?.[1] ?? '')}</span>${fitTag(run.player, b)}` : ''}</h3><p class="sub">${esc(b ? `${bookMeta(b)} ${skillLine(b)}` : it.about)}</p>${b ? ownTag(run, b) : ''}</div></div>
-    <p class="dg-gia">${v.price === undefined ? `Giá khởi <b>${coin(v.lot.start)}</b>, chưa ai trả.` : `<b>${coin(v.price)}</b> linh thạch, ${esc(v.lead ?? '')} đang dẫn.`} <span class="sub">Mỗi bước ${coin(v.lot.step)}.</span></p>
+    <p class="dg-gia">${v.price === undefined ? `Giá khởi <b>${coin(v.lot.start)}</b>, chưa ai trả.` : `<b>${coin(v.price)}</b> ${tt}, ${esc(v.lead ?? '')} đang dẫn.`} <span class="sub">Mỗi bước ${coin(v.lot.step)}.</span></p>
     <ul class="dg-khach">${a.rivals.map((r, i) => `<li class="${r.out ? 'thoi' : i === a.lead ? 'dan' : ''}"><i>${face(r.npc)}</i><span>${esc(r.name)}<small>${r.out ? 'đã thôi' : i === a.lead ? 'đang dẫn' : 'còn theo'}</small></span></li>`).join('')}</ul>
     <div class="dg-loi" role="log" aria-live="polite">${a.lines.slice(-24).map((l, i, all) => `<p class="${i >= all.length - Math.min(4, last) ? 'moi' : ''} ${l.startsWith('Món thứ') ? 'mark' : l.startsWith('Không ai trả hơn') ? 'good' : ''}">${esc(l)}</p>`).join('')}</div>
     ${game.message ? `<p class="msg" role="status">${esc(game.message)}</p>` : ''}

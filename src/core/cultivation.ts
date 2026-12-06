@@ -1,5 +1,11 @@
 // Thời gian, tu luyện, đột phá của người chơi.
 import { flushNews } from './npc.ts';
+import { hocVienTick, tocHoc } from './hoc_vien.ts';
+import { dauHonTick } from './dau_hon.ts';
+import { tongGhiTen, tongTick } from './tong_hs.ts';
+import { quaBinhCanh } from './tien_thao.ts';
+import { SONG_TU, songTu } from './dao_lu.ts';
+import { chiDiem } from './de_tu.ts';
 import { syncWorld } from './people.ts';
 import type { World } from './world.ts';
 import { addLog, age, lifespan, PlayerError, type Ctx, type Outcome, type Player, type RunState } from './state.ts';
@@ -8,7 +14,8 @@ import { BREAK_BASE, hsLevel, LAST_STAGE, REALMS, realmName, stageYears, topStag
 import { SKILLS } from '../data/skills.ts';
 
 /** Tiền tháng: cờ, số kim hồn tệ mỗi tháng, cờ ghi số tháng đã trả. */
-const PAY: [string, number, string][] = [['huy_chuong', 1, 'tro_cap'], ['vo_hon_dien', 5, 'bong_loc']];
+// Bổng lộc Võ Hồn Điện (cờ vo_hon_dien) chuyển sang tong_hs.ts từ H5d: trả theo chức.
+const PAY: [string, number, string][] = [['huy_chuong', 1, 'tro_cap']];
 
 /** Thời gian trôi: thế giới tính bù; hết thọ thì dừng đúng năm hết thọ. Trả số năm thật sự trôi. */
 export function passTime(ctx: Ctx, years: number): number {
@@ -18,6 +25,7 @@ export function passTime(ctx: Ctx, years: number): number {
   const real = Math.max(0, Math.min(years, left));
   // Tiền tháng của hồn sư (cờ = năm bắt đầu): huy chương Võ Hồn Điện một đồng, người của Võ Hồn Điện năm đồng bổng lộc.
   for (const [flag] of PAY) if (run.flags[flag] === true) run.flags[flag] = run.year;
+  tongGhiTen(ctx);
   run.year += real;
   for (const [flag, per, paidKey] of PAY) {
     const since = run.flags[flag];
@@ -26,6 +34,9 @@ export function passTime(ctx: Ctx, years: number): number {
     if (due > paid) { run.player.stones += (due - paid) * per; run.flags[paidKey] = due; }
   }
   run.player.injury = Math.max(0, run.player.injury - real * HEAL * hoiK(run.player));
+  hocVienTick(ctx);
+  dauHonTick(ctx);
+  tongTick(ctx);
   grow(ctx, real);
   syncWorld(ctx);
   flushNews(ctx);
@@ -35,6 +46,15 @@ export function passTime(ctx: Ctx, years: number): number {
 
 export function die(ctx: Ctx, cause: string): void {
   if (ctx.run.dead) return;
+  // Tương Tư Đoạn Trường Hồng: giữ hồn một lần (không cứu được thọ tận).
+  const hs = ctx.run.player.hs;
+  if (hs?.giuHon && !cause.startsWith('thọ nguyên') && !cause.startsWith('hiến tế')) {
+    delete hs.giuHon;
+    ctx.run.player.injury = 95;
+    ctx.outcome?.text.push('Tương Tư Đoạn Trường Hồng giữ lại hồn ngươi. Rất lâu sau ngươi mới gượng dậy được, thương thế cực nặng.');
+    addLog(ctx, `Suýt ${cause}: Tương Tư Đoạn Trường Hồng giữ lại hồn, gượng sống được.`, 'mark');
+    return;
+  }
   ctx.run.dead = { year: ctx.run.year, cause };
   ctx.run.active = undefined;
   addLog(ctx, `${ctx.run.player.name} ${cause}, hưởng thọ ${Math.floor(age(ctx.run))} tuổi.`, 'mark');
@@ -50,6 +70,9 @@ export function speedSources(run: RunState, world: World): { label: string; mult
       { label: 'Tiên thiên hồn lực', mult: tt },
       ...(p.hs.vh2 ? [{ label: 'Song sinh võ hồn', mult: 1.1 }] : []),
       { label: 'Hồn lực nơi này', mult: world.place(run.place).qi },
+      ...(tocHoc(run, world) !== 1 ? [{ label: run.hv?.cong ? 'Học viện (công độc sinh)' : 'Học viện', mult: tocHoc(run, world) }] : []),
+      ...((dl) => (dl ? [{ label: `Song tu với ${dl.name}`, mult: SONG_TU }] : []))(songTu(run)),
+      ...(chiDiem(run) !== 1 ? [{ label: 'Giáo Hoàng chỉ điểm', mult: chiDiem(run) }] : []),
       { label: 'Ngộ tính', mult: 1 + (p.stats.ngo - 10) * 0.04 },
       { label: 'Thương thế', mult: 1 - p.injury / 200 },
     ];
@@ -79,6 +102,9 @@ function cultivateHonSu(ctx: Ctx, years: number): number {
   const { run } = ctx, p = run.player, v = speed(run, ctx.world);
   if (noHonLuc(p)) throw new PlayerError('Tiên thiên hồn lực bằng không: không tu luyện được. Phải có cơ duyên mới có hồn lực.');
   if (p.realm >= WORLD_CAP && atPeak(run)) throw new PlayerError(`Đã tới cực hạn của người: cấp ${hsLevel(p.realm, p.stage)}.`);
+  // Bình cảnh được miễn (Cửu Phẩm Tử Chi): qua luôn.
+  const qua = atPeak(run) ? quaBinhCanh(p) : '';
+  if (qua) addLog(ctx, qua, 'good');
   if (atPeak(run)) throw new PlayerError(`Đã tới bình cảnh cấp ${hsLevel(p.realm, p.stage)}: cần hấp thu hồn hoàn mới lên tiếp được.`);
   // Số năm tới bình cảnh, để không phí thọ.
   const top = topStage(p.realm);
@@ -102,6 +128,11 @@ function cultivateHonSu(ctx: Ctx, years: number): number {
       addLog(ctx, `Hồn lực lên cấp ${hsLevel(p.realm, p.stage)}.`, 'good');
     } else {
       p.progress = 1;
+      const qua = quaBinhCanh(p);
+      if (qua) {
+        addLog(ctx, qua, 'good');
+        continue;
+      }
       addLog(ctx, p.realm >= WORLD_CAP ? `Hồn lực đầy cấp ${hsLevel(p.realm, p.stage)}: cực hạn của người. Từ đây chỉ còn ngưng tụ hồn đan.` : `Hồn lực đầy cấp ${hsLevel(p.realm, p.stage)}, chạm bình cảnh: cần hồn hoàn thứ ${(p.hs?.rings.length ?? 0) + 1}.`, 'mark');
     }
   }

@@ -74,6 +74,8 @@ export function kill(ctx: Ctx, n: NpcState, year: number, cause: string): void {
 function move(ctx: Ctx, n: NpcState, rng: Rng): void {
   const roll = rng.next();
   const pick = rng.next();
+  // Con của người chơi chưa tới 16 tuổi thì ở nhà.
+  if (n.con && ctx.run.year - n.born < 16) return;
   if (n.place !== n.home && roll < 0.5) n.place = n.home;
   else if (roll > 0.75) {
     const next = ctx.world.next(n.place).filter((x) => (x.road.minRealm ?? 0) <= n.realm && ctx.world.place(x.id).danger <= n.realm + 1);
@@ -83,6 +85,13 @@ function move(ctx: Ctx, n: NpcState, rng: Rng): void {
 
 /** Tính bù một NPC tới năm hiện tại. Gọi bao nhiêu lần, chia nhỏ thế nào cũng ra cùng kết quả. */
 export function syncNpc(ctx: Ctx, n: NpcState): void {
+  // Nhân vật truyện: nơi ở, cấp, năm mất do truyen.ts đặt theo bảng, không tự tu, không tử nạn ngẫu nhiên.
+  if (n.truyen) return;
+  syncTu(ctx, n);
+  // Đạo lữ đi cùng người chơi (dao_lu.ts): ở đâu cũng theo người chơi.
+  if (n.alive && n.diCung) n.place = ctx.run.place;
+}
+function syncTu(ctx: Ctx, n: NpcState): void {
   const to = ctx.run.year;
   const cap = npcCap(ctx.run);
   for (let guard = 0; n.alive && guard < MAX_TICKS; guard++) {

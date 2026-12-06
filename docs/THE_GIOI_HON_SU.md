@@ -221,6 +221,273 @@ Mã ở `src/core/hon_cot.ts`, giao diện ở `src/ui/hon_su.ts` (`honCotHtml`,
 - **Thần giới** (user nêu 2026-12-05, CHƯA LÀM): phi thăng lên Thần giới, còn phải tranh đoạt chức vị Thần Vương. Là phần riêng, không gộp vào luân hồi (H7). Xem đợt H8 ở mục 5.
 - **Chưa làm:** hồn cốt A Ngân ở thác nước, hồn cốt của nhân vật truyện (H6); mua bán hồn cốt (H5); thương thế của NPC bị cướp hồn cốt (NPC chưa có chỉ số thương thế); hồn đan của NPC; phi thăng, Thần giới (H8).
 
+### 0.5 Đợt H5: tiền, chợ, đấu hồn trường, học viện, tông môn (thiết kế 2026-12-06)
+
+Khung luật theo game tham khảo (`E:\Tools\rea\work\tienlo2\CO_CHE.md` mục 7 tông môn, mục 10 kinh tế), nội dung theo Đấu La. Chia bốn đợt con, mỗi đợt chơi được ngay: **H5a** tiền và chợ, **H5b** đấu hồn trường, **H5c** học viện và Đại tái, **H5d** tông môn hồn sư, chức Võ Hồn Điện, đấu giá và hắc thị.
+
+User chốt (2026-12-06):
+- **Tiền ba đơn vị:** kim, ngân, đồng hồn tệ.
+- **Chợ có thêm ám khí và vũ khí thường** (loại dùng trong quân đội), ngoài thuốc, vật liệu hồn thú, hồn đạo khí.
+- **Hồn cốt chỉ bán ở đấu giá và hắc thị**, tiệm thường không thu. Hồn hoàn vẫn không mua bán được.
+- **Thượng tam tông** (Hạo Thiên, Thất Bảo Lưu Ly, Lam Điện) chỉ nhận người trong tộc, cộng đường khách khanh cho người ngoài đủ mạnh hoặc đủ thiên tài.
+- **Học viện cao cấp:** người vào top 7 của học viện thì 7 người tự động thành chiến đội dự Đại tái tinh anh hồn sư toàn đại lục.
+- **Thầy dẫn săn:** đang học ở học viện thì nhờ thầy đưa đi săn đúng hồn hoàn mình muốn, không vượt quá sức thầy.
+
+Đề xuất của ta đã trình, user không phản đối:
+- Bán cho tiệm 60% giá, giá trôi ±20% theo năm, tiệm có tồn kho.
+- Đấu hồn trường 1–1 cùng tầm cấp, thua không chết, bậc huy chương theo số trận thắng, được tự cược trận mình; 2–2 để khi có đồng đội lâu dài.
+- Học viện ba bậc (sơ, trung, cao), học thì tu nhanh hơn, có học bổng. (Hạn vắng đã bỏ: user chốt 2026-12-06 không trục xuất khi vắng, cả học viện lẫn tông môn.)
+- Tông thường dùng lại khung tông tu tiên (bậc, cống hiến tách công tích, việc, bổng lộc, đại bỉ, rời tông), cống hiến đổi tiên thảo, hồn đạo khí, tin bãi săn, trưởng lão hộ săn.
+- H5a đã duyệt (2026-12-06): 1 kim = 10 ngân = 100 đồng; hàng như bảng đã trình (Kim Sang Dược, Hồi Lực Tán, Giải Độc Tán, Thanh Tâm Lộ; vật liệu hồn thú theo niên hạn; Phi Đao, Tụ Tiễn, Độc Châm; Đao, Thương, Kiếm, Cung, Giáp Da, Giáp Sắt; Trữ Vật, Hộ Thân, Hồn Đạo Xạ Tuyến, Phi Hành hồn đạo khí) **thêm Hồn Đạo Pháo** (user): mỗi trận một phát trúng cả đội địch, chỉ bán ở Nhật Nguyệt, 300 kim. Trang bị: 1 vũ khí, 1 giáp, 2 hồn đạo khí; vũ khí, giáp thường nhạt dần từ Hồn Tôn.
+
+**H5a chợ (đã làm 2026-12-06):** tiền `src/core/tien.ts` (lưu bằng kim, lẻ tới đồng; hiện "3 kim 2 ngân 5 đồng"); hàng `src/data/hon_su/hang.ts` (chung bảng ITEMS, cờ `hs`); tiệm và trang bị `src/core/cho.ts`, giao diện `src/ui/cho.ts` và tab Hành trang; test `tests/cho.test.ts`.
+
+| Việc | Luật (đề xuất, đo lại bằng bot) |
+|---|---|
+| Tiệm | Thuốc: trấn, thành, kinh đô, Hồn Sư Thị. Binh khí: thành, kinh đô, cửa ải, Hồn Sư Thị. Hồn đạo khí: Nhật Nguyệt và thành trấn cảng (tên có chữ "Hải"). Hắc thị để H5d (Độc Châm chỉ bán ở đó) |
+| Giá, tồn | Giá năm nay của mỗi nơi trôi ±20% quanh giá gốc; tồn mỗi năm: thuốc hạ 10 / trung 5 / thượng 2 / cực 1, vũ khí và giáp 3, ám khí 20, hồn đạo khí 2. Trấn bán thuốc tới trung phẩm, thành và ải tới thượng phẩm, kinh đô và Hồn Sư Thị tới cực phẩm. Bán lại 60% giá gốc |
+| Thuốc | Bốn phẩm; dược lực đủ tới Đại Hồn Sư / Hồn Tông / Hồn Đế / mọi cảnh giới, thiếu mỗi phẩm còn 3 phần 10 |
+| Trang bị | Đeo ở tab Hành trang; món đang đeo không bán được. Vũ khí, giáp, ám khí nhạt dần: đủ tới Đại Hồn Sư, Hồn Tôn ×0,5, Hồn Tông ×0,25, từ Hồn Vương ×0,05. Hồn đạo khí không nhạt |
+| Trong trận | Hộ Thân tự dựng khiên đầu trận; Xạ Tuyến, Pháo bắn một phát mỗi trận (nằm trong ô vật dùng, không mất vật); Phi Đao, Độc Châm ném mất một chiếc; Tụ Tiễn tự bắn vào kẻ mạnh nhất đầu mỗi trận sinh tử. Hồi Lực Tán hồi hồn lực, Giải Độc Tán gỡ độc |
+| Vật liệu | Hạ hồn thú nào cũng rơi một món (da, nanh vuốt, xương) theo bậc niên hạn |
+| Phi Hành | Đi đường nhanh hơn 30% |
+
+Còn thiếu: hình icon riêng cho hàng hồn sư (đang mượn icon đan dược); máy tự đánh chưa biết dùng thuốc, ám khí hồn sư.
+
+**H5b đấu hồn trường (đã làm 2026-12-06, `src/core/dau_hon.ts`, giao diện `src/ui/dau_hon.ts`, test `tests/dau_hon.test.ts`):**
+
+| Việc | Luật (đề xuất, đo lại bằng bot) |
+|---|---|
+| Nơi | Mọi thành và kinh đô (như các sự kiện đã viết) |
+| Đăng ký | Hồn sư có hồn lực; biệt hiệu 2–20 chữ; nhận huy chương Thiết. Sự kiện cũ về đấu hồn trường vẫn chạy riêng |
+| Lên đài | Một trận mất 1 tháng; một đối thủ hồn sư cấp ±3; không mất mạng, không bỏ chạy; thương thế từ 60 thì không cho lên |
+| Huy chương | Theo số trận thắng: Thiết 0, Đồng 10, Ngân 30, Kim 70, Tử Kim 150, Kim Cương 300 |
+| Sức đối thủ | User chốt 2026-12-06: hồn kỹ của mọi hồn sư do máy tạo phát huy 100% (trước 75%); hồn hoàn của họ vẫn ngẫu nhiên hướng (70% hợp võ hồn) và niên hạn (0,5–1,2 lần mức chuẩn mỗi vòng); KHÔNG nhân chỉ số đối thủ nữa (bỏ ×0,95–1,2 theo huy chương, +5% mỗi đại cảnh giới). Đối thủ là hồn sư thường (×1) cùng tầm cấp ±3 |
+| Tỉ lệ thắng đo được | (40 trận mỗi ô, sau thay đổi trên) đấu đơn: cấp 15 khoảng 68–75%, cấp 35 khoảng 83–88%, cấp 65 khoảng 93–100%; bậc huy chương không đổi độ khó. Đối thủ cùng cấp 65 có khí huyết, công, thủ cao hơn người chơi khoảng 30%, số chiêu và sức chiêu ngang nhau; người chơi vẫn thắng vì máy tự đánh của người chơi chọn chiêu tốt nhất và thấy trước đòn địch, còn địch chọn chiêu ngẫu nhiên có trọng số (`pickSkill`) |
+| Thưởng | Mỗi trận thắng 0,5 / 1 / 2 / 4 / 8 / 15 kim theo bậc, nhân (1 + 0,25 × số đại cảnh giới trên Hồn Sĩ) |
+| Tự cược | Tối đa 5 / 10 / 25 / 60 / 150 / 400 kim theo bậc; thắng ăn 9 phần 10 tiền cược, thua mất cả, hoà trả lại |
+
+| Đấu đôi | Chọn một người trong chiến đội đánh cùng; hai đối thủ (một ngang tầm người chơi, một ngang tầm đồng đội); thắng thưởng gấp rưỡi; tính chung số trận thắng và huy chương với đấu đơn |
+
+| Đấu đội | User thêm 2026-12-06. Cả chiến đội lên đài, từ 3 người kể cả người chơi; đối thủ đông bằng đội ta, mỗi người ngang tầm (±3 cấp) một thành viên, sức thường ×1; đồng đội cũng ×1. Thắng thưởng nửa phần mỗi người trong đội (5 người ×2,5, 7 người ×3,5). Đo 40 trận (5 người): khoảng 85% |
+| Điểm đấu hồn | Thắng 10 × (bậc + 1) × hệ số (đơn 1, đôi 1,5, đội 2, khiêu chiến 3); thua trừ 5, không dưới 0. Điểm cộng vào tổng (bảng đại lục) và vào thành đang đứng (bảng thành ấy) |
+| Bảng xếp hạng | User thêm 2026-12-06. Mỗi thành 8 đấu hồn sư hàng đầu (cấp 10–60), kinh đô 12 người (cấp 20–85), sinh theo seed, đổi mỗi năm; người chơi chen vào bảng thành theo điểm kiếm ở thành đó. Bảng toàn đại lục gộp ba người đầu mỗi thành và người chơi theo tổng điểm |
+| Khiêu chiến | Chỉ người xếp trên mình ở bảng thành đang đứng; đối thủ đúng tên, đúng cấp người ấy; được tự cược; thắng điểm gấp ba |
+| Thưởng bảng | Đầu mỗi năm: hạng 1 / 2 / 3 toàn đại lục được 100 / 50 / 25 kim; đứng đầu thành nào được 10 kim mỗi thành |
+
+Chưa làm: huy chương riêng cho đấu đôi, đấu đội (giờ tính chung với đấu đơn).
+
+**H5d tông môn, Võ Hồn Điện, đấu giá, hắc thị (đã làm 2026-12-06; `src/core/tong_hs.ts`, `src/ui/tong_hs.ts`, phần hồn cốt và hắc thị trong `src/core/cho.ts`, đấu giá hồn sư trong `src/core/market.ts`; test `tests/tong_hs.test.ts`):**
+
+| Việc | Luật (đề xuất, đo lại bằng bot) |
+|---|---|
+| Tông nào | Tông thường (tông nhỏ, tông vừa trên bản đồ); thượng tam tông (Hạo Thiên, Thất Bảo Lưu Ly, Lam Điện); Võ Hồn Điện (phân điện ở mọi thành và kinh đô). Học viện tính riêng; Hải Thần Điện để H6. Mỗi người ở một tông |
+| Vào tông thường | Từ cấp 11; thi khảo hạch 1 tháng: đấu một đệ tử ngang cấp, không mất mạng; trượt thì sang năm thi lại |
+| Thượng tam tông | User chốt: người trong tộc (gia tộc truyền thừa đúng tông) vào thẳng ngoại môn, đích hệ vào nội môn; người ngoài làm khách khanh nếu từ cấp 60 (đủ mạnh) hoặc tiên thiên từ 9 (đủ thiên tài). Khách khanh không xét bậc, không nhận việc, bổng lộc 5 kim/tháng, hộ săn không mất cống hiến |
+| Bậc tông | Ngoại môn → Nội môn (40 công tích, cấp 30) → Chân truyền (150, cấp 50) → Trưởng lão (400, cấp 70). Bổng lộc 0,3 / 1 / 3 / 8 kim mỗi tháng, tông nhỏ ×0,5, tông vừa ×0,75 |
+| Võ Hồn Điện | Từ cấp 21. Chức theo truyện: Hồn sư phục vụ → Chấp sự (40 công tích, cấp 40) → Chủ giáo (150, cấp 60) → Hồng y chủ giáo (400, cấp 80) → Trưởng lão (1.000, cấp 95). Bổng lộc 5 / 8 / 15 / 30 / 60 kim mỗi tháng (thay khoản 5 kim theo cờ `vo_hon_dien` trước đây; người có cờ từ sự kiện được ghi tên Hồn sư phục vụ). Vào thì đặt cờ `vo_hon_dien` cho sự kiện |
+| Việc | Mỗi 2 năm 3 việc, phải ở tông của mình (Võ Hồn Điện: phân điện nào cũng được). Tông: săn hồn thú quanh sơn môn (sinh tử), trực gác 3 tháng (25% gặp kẻ lẻn vào), nộp 3 vật liệu hồn thú hợp cảnh giới. Võ Hồn Điện: truy bắt tà hồn sư (sinh tử), trấn giữ phân điện, nộp vật liệu. Mỗi việc cộng như nhau vào cống hiến và công tích |
+| Kho | Đổi bằng cống hiến (1 kim giá tiệm = 2 cống hiến): thuốc tới phẩm theo cỡ tông; hồn đạo khí chỉ ở tông lớn và Võ Hồn Điện |
+| Trưởng lão hộ săn | Như thầy học viện: chỉ khi ở bình cảnh; 30 cống hiến; trưởng lão tông nhỏ Hồn Tông, tông vừa Hồn Đế, tông lớn và Võ Hồn Điện Hồn Đấu La |
+| Rời tông | Mất hết cống hiến |
+| Giá hồn cốt | 30 kim × (niên hạn/1.000)^1,1 × vị trí (đầu ×1,5, khu cán ×1,2, ngoại phụ ×3): nghìn năm 30, vạn năm khoảng 380, 10 vạn khoảng 4.800 |
+| Hắc thị | User chốt hồn cốt chỉ bán ở đấu giá và hắc thị. Hắc thị ở Hồn Sư Thị và kinh đô: bán Độc Châm, 1–3 khối hồn cốt mỗi năm (giá ×1,3), thu mua hồn cốt đang cất bằng nửa giá, không hỏi nguồn |
+| Đấu giá | Nhà đấu giá như bên tu tiên (kinh đô, Hồn Sư Thị, một phần năm số thành), tính tròn kim. Mỗi phiên một nửa là hồn cốt (thành tới khoảng 1 vạn năm, kinh đô và Hồn Sư Thị tới 5 vạn, hiếm khi 10 vạn), một nửa là hồn đạo khí và thuốc thượng, cực phẩm. Thắng hồn cốt thì cất vào túi hồn cốt |
+
+User chốt (2026-12-06): **vắng bao lâu cũng không bị trục xuất** khỏi tông môn lẫn học viện (khác game tham khảo); không làm hạn vắng.
+
+Chưa làm: đại bỉ tông, nghĩa vụ của tông; tiên thảo trong kho tông (tiên thảo hiện chỉ ở Băng Hỏa Lưỡng Nghi Nhãn); việc của trưởng lão; Giáo Hoàng và tranh chức (H6).
+
+**H5c học viện (đã làm 2026-12-06, `src/core/hoc_vien.ts`, giao diện `src/ui/hoc_vien.ts`, test `tests/hoc_vien.test.ts`):**
+
+| Việc | Luật (số là đề xuất, đo lại bằng bot) |
+|---|---|
+| Học viện trên bản đồ | Cao cấp: Sử Lai Khắc, Thiên Đấu / Tinh La Hoàng Gia, Nhật Nguyệt Hoàng Gia, Lam Bá, Thần Phong, Sí Hỏa, Thiên Thủy, Lôi Đình. Nặc Đinh chỉ sơ cấp. Sáu học viện nhỏ (Cổ Tân, Dạ Ba, Quế Hồ, Ngọc Trạch, Phong Hưng, Hàn Quan) dạy sơ và trung cấp |
+| Nhập học | Sơ cấp 6–11 tuổi, có hồn lực; trung cấp 12–15 tuổi từ cấp 20; cao cấp 10–16 tuổi từ cấp 25. Sử Lai Khắc dưới 13 tuổi. Hoàng gia: con nhà gia tộc (chi thứ, đích hệ), người ngoài phải từ cấp 30. Mất 1 tháng |
+| Tiền | Học phí đầu mỗi năm: sơ 10, trung 20 kim hồn tệ; cao cấp không học phí, học bổng 12 kim mỗi năm. Sơ cấp nhận công độc sinh (không học phí, tu thêm chỉ nửa phần). Hết tiền giữa chừng thì phải thôi học |
+| Lợi ích | Tu ở trường: sơ ×1,1, trung ×1,15, cao ×1,25, Sử Lai Khắc ×1,3. Cờ `hoc_vien` / `hoc_vien_trung` / `hoc_vien_cao` / `cong_doc` cho các sự kiện đã viết |
+| Vắng, ra trường | Vắng trường bao lâu cũng KHÔNG bị xoá tên (user chốt 2026-12-06; bản đầu xoá tên khi vắng quá 1 năm); xa trường thì không được tu nhanh, không nhờ thầy được. Vẫn phải đóng học phí mỗi năm, hết tiền thì phải thôi học. Ra trường ở 12 / 16 / 20 tuổi, đặt cờ `tot_nghiep_<bậc>` |
+| Thầy dẫn săn | Chỉ khi đang ở trường và tới bình cảnh. Chọn loài, hướng hồn hoàn, niên hạn; trần theo sức thầy (thầy giỏi nhất của học viện; tối thiểu sơ cấp Hồn Tôn ≈ 560 năm, trung cấp Hồn Tông ≈ 1.600, cao cấp Hồn Thánh ≈ 1,9 vạn). Thầy đánh con thú trọng thương: sức còn ngang con hợp cảnh giới trò, nửa máu, không uy áp; thua thì thầy kéo ra. Mất 3 tháng. Rủi ro hấp thu vượt mức an toàn vẫn giữ |
+| Học viên | Mọi học viện đều có học viên sinh theo seed (không lưu): sơ cấp 6–11 tuổi, trung cấp 12–15, cao cấp 12–20; cấp = tiên thiên + 3 cấp mỗi năm × thiên phú (trong trường tới cấp 70). Sử Lai Khắc ít người mà giỏi, hoàng gia đông. Bảng xếp hạng để xem ai mạnh |
+| Chiến đội tự chọn | User đổi 2026-12-06 (thay luật top 7): đang học ở học viện nào thì tùy ý mời bạn học ở đó vào chiến đội, tối đa 7 người kể cả người chơi; cho rời đội lúc nào cũng được. Đồng đội đi theo người chơi kể cả khi ra trường hay thôi học, lớn lên theo năm (tới cấp 95). Dùng cho Đại tái và đấu đôi |
+| Đại tái | Mỗi 5 năm từ 1003 (truyện 1008); phải đang học cao cấp, chiến đội đủ 7 người, ai cũng từ 25 tuổi trở xuống. Năm vòng: ba vòng loại, bán kết, chung kết; trận 7 đấu 7 cùng chiến đội, không mất mạng, không bỏ chạy, mỗi trận 1 tháng; đối thủ mạnh dần bằng cấp (−4, −2, 0, +2, +4 cấp so với trung bình đội ta, sức ×1). Thưởng theo vòng 5/10/20/50/100 kim; vô địch thêm một khối hồn cốt vạn năm và cờ `dai_tai_vo_dich` |
+
+Chưa làm: thầy và học viên có tên của truyện (Đại Sư, Triệu Vô Cực, Thất Quái… ở H6); trung cấp ở thành lớn; Đại tái đi qua Thiên Đấu Thành và Võ Hồn Thành thật.
+
+### 0.6 Đợt H6: tuyến truyện Đấu La 1
+
+User bảo "làm tiếp H6" (2026-12-06). Bảng mốc và bảng nhân vật ở `mod/dau_la/TONG_HOP.md` mục 3, 4 dùng nguyên như đang ghi; chỗ "?" là ước tính, sửa ở một file dữ liệu. H6 chia bốn phần:
+
+| Phần | Nội dung | Trạng thái |
+|---|---|---|
+| H6a | 80 nhân vật sống, bảng mốc, tin lớn, tận mắt chứng kiến, giấu thân phận | đã làm 2026-12-06 |
+| H6b | Vai (Thất Quái, Giáo Hoàng, truyền thừa Hải Thần) và người thay; nhân vật truyện vào bảng học viên và chiến đội người chơi; kết giao ngoài học viện; Đại tái 1008 gặp đội trong truyện | đã làm 2026-12-06 |
+| H6c | Hóa hình: Tiểu Vũ (lộ 1009, phục kích 1014, hiến tế cho người chơi nếu đủ điều kiện), A Ngân ở thác nước, phục sinh ở Băng Hỏa hoặc Lam Ngân Sâm Lâm; người chơi đầu thai làm hồn thú hóa hình | đã làm 2026-12-06 |
+| H6d | Bản đồ đổi theo biến cố: Lam Điện tông thành phế tích từ 1015, Võ Hồn Đế Quốc 1016–1019 | đã làm 2026-12-06 |
+
+**H6a (đã làm 2026-12-06, dữ liệu `src/data/hon_su/dau_la_1.ts`, mã `src/core/truyen.ts`, giao diện `src/ui/truyen.ts`, test `tests/truyen.test.ts`):**
+
+| Việc | Luật |
+|---|---|
+| Nhân vật | 80 người (28 chính + 52 bổ sung; A Ngân, Thiên Tầm Tật, Tuyết Thanh Hà thật không tạo). Tạo hết lúc mở kiếp (bản lưu cũ thì lúc tải), mã NPC `nv.<mã>`, ban đầu chưa quen ai. Không tự tu, không tử nạn ngẫu nhiên, không bị sự kiện ngẫu nhiên kéo vào |
+| Nơi ở | Theo bảng năm → nơi; Thất Quái đi chung một tuyến từ 1006. Có lúc "ẩn" (Đường Hạo bỏ làng 1006, Đường Tam theo cha 1009–1011, Tiểu Vũ sau khi hiến tế, lên Thần giới 1020): không gặp, không luận bàn được |
+| Cấp | Nội suy thẳng giữa các mốc năm → cấp; chưa đủ 6 tuổi là 0. Số là ước tính theo mốc truyện (Đại Sư kẹt 29 tới 1013, Đường Tam 99 năm 1018…) |
+| Mất | Đúng năm truyện (Bỉ Bỉ Đông, Nguyệt Quan, Quỷ Mị, Kim Ngạc, Thiên Quân, Hàng Ma, Hô Diên Chấn ở Song Thần Chi Chiến 1019,5; Đường Thần, Tuyết Dạ 1017; Ngọc Nguyên Chấn 1015); ngoài ra thọ tận theo cấp thật |
+| Võ hồn | Theo bảng; bảng ghi "?" thì gieo một võ hồn vô danh hợp cấp (phàm nhân, hồn sư thấp phẩm thường; Phong Hào cực phẩm, đỉnh cấp), không lấy võ hồn đã có chủ. Hồn hoàn vẫn ngẫu nhiên hướng và niên hạn. Danh sách người hiện võ hồn khi đã quen; võ hồn song sinh (Đường Tam, Bỉ Bỉ Đông) chỉ hiện khi tin quen từ năm 1009 |
+| Giấu thân phận | Đường Hạo là "thợ rèn trong thôn" (Phàm Nhân, không tông) tới 1009; Thiên Nhận Tuyết là thái tử Tuyết Thanh Hà (Hoàng tộc Tuyết thị) tới 1015; Đường Thần là Sát Lục Chi Vương tới 1013. Đang giấu thì không nhận luận bàn, không thấy võ hồn |
+| Mốc lớn | 20 mốc từ bảng mục 3, có tên ngắn không lộ chuyện. Có mặt đúng nơi trong khung năm thì hiện ô "Chuyện lớn đang diễn ra", "Đến xem" mất 1 tháng: kể chuyện, quen mặt người dự chuyện đang ở đó; mỗi mốc xem một lần. Chuyện xong thì tin lan vào nhật ký ("Tin lớn: …"); chuyện kín (Đường Hạo bỏ làng, thác nước, Nguyệt Hiên) không lan |
+| Người chết sớm | Người cần cho mốc (vd Tiểu Vũ cho lễ trao giải và phục kích) đã mất thì mốc không xảy ra, không lan tin. Người thay vai để H6b |
+| Hình | Đường Tam vào trận mang hình anime theo tuổi: dưới 10 tuổi bộ G1, 10–16 G2, từ 17 G3 (`HINH_NV` trong truyen.ts). Người khác chưa có hình trong game (Tiểu Vũ đã vẽ, chưa cắt vào) |
+
+**H6b (đã làm 2026-12-06, cùng các file trên; thêm `VAI` trong dau_la_1.ts, chiến đội ở `src/core/hoc_vien.ts`):**
+
+User chốt 2026-12-06, ví dụ: người chơi lập chiến đội gồm Tiểu Vũ, Chu Trúc Thanh, Ninh Vinh Vinh, Diệp Linh Linh, Độc Cô Nhạn, Thiên Nhận Tuyết. Ba câu đã trả lời: mời người ngoài trường qua cơ duyên ("đi săn hồn hoàn gặp và làm quen, giải độc giúp,…"); nhân vật trong chiến đội đi theo người chơi, thoát truyện; Thất Quái gốc có người thay lấp ghế.
+
+| Việc | Luật |
+|---|---|
+| Bạn học | Nhân vật truyện 6–25 tuổi đang học ở học viện người chơi theo học hiện trong bảng học viên, mời tùy ý như luật H5 |
+| Kết giao | Đi săn: 20% gặp một nhân vật truyện 8–25 tuổi đang ở trong vòng 30 ô (1.500 dặm) bị hồn thú vây, người ấy đánh cùng phe; thắng thì kết giao (+15 hảo cảm). Giải độc: Độc Cô Nhạn, Độc Cô Bác mang độc võ hồn; tốn một Giải Độc Tán đủ dược lực cho cảnh giới thật (Độc Cô Bác cần cực phẩm), 1 tháng; xong thì kết giao (+25 hảo cảm), cờ `giai_doc:<mã>` (để dành cho lối vào Băng Hỏa Lưỡng Nghi Nhãn) |
+| Mời ngoài trường | Đã kết giao, cùng chỗ, từ 25 tuổi trở xuống, không giấu sức thật (Đường Hạo không mời được). Tuyết Thanh Hà chỉ giấu danh tính nên mời được |
+| Trong chiến đội | Đi theo người chơi khắp nơi, cấp vẫn lên theo bảng, đánh bằng đúng võ hồn của mình (cả Đại tái, đấu hồn trường). Thoát truyện: không theo vai, không chết theo truyện, chuyện riêng không xảy ra (Đường Tam không theo cha, không nhận Hải Thần…). Cho rời đội thì về lịch riêng, ghế cũ đã có người thay thì không lấy lại |
+| Hóa hình lộ thân phận | User chốt 2026-12-06: Tiểu Vũ chỉ không lộ khi đã ăn Tương Tư Đoạn Trường Hồng. Chưa ăn thì lộ khi đứng cùng chỗ với một Phong Hào Đấu La của Võ Hồn Điện (không tính người đang giấu thân phận), khi chiến đội có nàng vô địch Đại tái (lễ trao giải ở Giáo Hoàng điện), hoặc còn theo truyện thì năm 1009. Lộ thì tin lớn lan khắp đại lục, thẻ người ghi "hồn thú 100.000 năm hóa hình (đã lộ)". Hậu quả (truy sát, phục kích 1014) để H6c. Tương Tư Đoạn Trường Hồng hái ở Băng Hỏa Lưỡng Nghi Nhãn (bên dưới); tặng được cho người hóa hình trong đội hoặc đã kết giao: tưới bằng máu tim người chơi (thương thế +30), người nhận hảo cảm lên 100 |
+| Vai | Thất Quái: 7 ghế, khung 1006–1009,25, đường đi Sử Lai Khắc → Thiên Đấu Hoàng Gia → Thiên Đấu Thành → Võ Hồn Thành; người thay là Hoàng Viễn, Kinh Linh, Giáng Châu, Thái Long (người cấp gần người cũ nhất). Giáo Hoàng: Bỉ Bỉ Đông; người thay theo thứ tự Thiên Nhận Tuyết, Kim Ngạc, Nguyệt Quan, Quỷ Mị; đi Gia Lăng Quan năm 1019 và tử trận ở Song Thần Chi Chiến nếu Đường Tam mang truyền thừa Hải Thần tới (người chơi giữ truyền thừa thì Giáo Hoàng không tự chết). Truyền thừa Hải Thần (user chốt 2026-12-06): CHỈ Đường Tam hoặc người chơi. Đường Tam từ 1015 (Hải Thần Đảo → Gia Lăng Quan → Thần giới); người chơi tới Hải Thần Đảo, cấp 70 trở lên, Ba Tắc Tây còn sống, trước khi Đường Tam nhận (hoặc khi Đường Tam đã rời truyện) thì xin nhận được, mất 1 tháng; khi ấy Đường Tam không tới đảo, các mốc Hải Thần, Đại Minh Nhị Minh, Song Thần, Thần giới của Đường Tam không xảy ra. Đường Tam rời truyện mà người chơi chưa nhận thì không ai nhận. Ghế trống thì tin "X vào …, thế chỗ Y"; hết người thay thì ghế trống, mốc cần vai ấy không xảy ra |
+| Tin theo vai | Tin Thất Quái, Hoàng Đấu, chung kết Đại tái, Hải Thần, Võ Hồn Đế Quốc, Song Thần, Thần giới mang tên người đang giữ vai vào năm tin lan. Tách khỏi lời cũ: hồn hoàn thứ ba của Đường Tam, Đại Minh Nhị Minh hiến tế (chỉ khi Đường Tam còn theo truyện) |
+| Đại tái 1008 | Bán kết gặp Sử Lai Khắc Thất Quái (người đang giữ ghế, thiếu thì bù người vô danh cùng tầm), chung kết gặp Hoàng Kim Nhất Đại (Hồ Liệt Na, Tà Nguyệt, Diễm + 4 người vô danh). Đội ta thắng chung kết thì tin "Chiến đội của <tên> vô địch"; thắng bán kết, thua chung kết thì Hoàng Kim Nhất Đại vô địch; hai trường hợp này không có lễ trao giải của Sử Lai Khắc (Đường Hạo không hiện thân). Người chơi trong Thất Quái: không gặp đội gốc; vô địch thì tin như truyện mang tên người chơi và đồng đội, không vô địch thì Hoàng Kim Nhất Đại vô địch |
+| Gia nhập Thất Quái | User chốt 2026-12-06: đang học Sử Lai Khắc, trong kỳ khảo hạch 1006–1006,75, ở trường thì chọn: gia nhập Thất Quái hoặc tự lập đội (chọn một lần). Gia nhập: chiến đội cũ giải tán, sáu người còn lại của Thất Quái thành chiến đội người chơi (đi theo người chơi, thoát truyện); đủ bảy người thì người chơi chọn một người lùi làm dự bị (người ấy ở lại trường theo lịch riêng, mời lại được khi đội có chỗ). Thất Quái từ đó là người chơi và chiến đội; tin dùng tên người chơi; chuyện đội gốc ở Thiên Đấu Hoàng Gia không xảy ra |
+| Giấu thân phận thêm | Xà Long, Thứ Huyết là "lão hộ vệ theo sát thái tử" (Hoàng tộc Tuyết thị) tới 1015 |
+
+Khác TONG_HOP: thành viên bị đẩy ra làm dự bị ở lại Sử Lai Khắc (không sang học viện khác), người chơi tự chọn ai.
+
+**Tiên thảo Băng Hỏa Lưỡng Nghi Nhãn (đã làm 2026-12-06, user bảo "làm phần hái tiên thảo ở Băng Hỏa luôn"; luật `src/core/tien_thao.ts`, giao diện trong `src/ui/truyen.ts`, test `tests/tien_thao.test.ts`):**
+
+Công dụng theo cột đề xuất đã duyệt trong `src/data/hon_su/tien_thao.ts` (2026-12-04). Chỗ quy đổi do mình đặt: "phẩm +1" = tiên thiên hồn lực +2 (phẩm chỉ quyết định tiên thiên, tiên thiên quyết định tốc tu); "hồn kỹ … mạnh thêm" = sức hồn kỹ của hồn hoàn hướng ấy; "băng hỏa bất xâm" = miễn làm chậm (game chưa có trạng thái thiêu đốt); "thân pháp, né tránh" = tốc +30%.
+
+| Việc | Luật |
+|---|---|
+| Vào mắt suối | Độc Cô Bác đang ở đó thì phải từng giải độc cho ông (cờ `giai_doc:doc_co_bac`); ông vắng hoặc đã mất thì vào tự do. Mỗi lần hái mất 1 tháng; hoa độc vòng ngoài gây thương thế +20 (U Hương Khỉ La Tiên Phẩm đã bị hái thì +6; đã ăn thì miễn) |
+| Cây | 13 cây, mỗi cây một lần trong một kiếp; Cửu Phẩm Tử Chi cho thêm một Lá (thương thế về 0). Không có Trữ Vật Hồn Đạo Khí (cờ `tru_vat`) thì tiên thảo trong túi héo sau 6 tháng (Tuyết Sắc Thiên Nga Vẫn không héo) |
+| Người trong truyện | Năm 1007,5, nếu Đường Tam còn theo truyện, nhóm Đường Tam hái mọi cây có chủ trong truyện mà người chơi chưa lấy (mắt suối chỉ còn Mặc Ngọc Thần Trúc). Cây người chơi lấy trước (hoặc Đường Tam không đi hái) thì chủ cây mất phần cấp: Đường Tam −10 (cặp băng hỏa), −3, −6; Mã Hồng Tuấn −6; Ninh Vinh Vinh −6; Áo Tư Tạp −5; Chu Trúc Thanh −5; Đái Mộc Bạch −6; Đại Sư kẹt cấp 29 mãi |
+| Cấp cộng | Gặp bình cảnh thì dừng; phần dư (`hs.du`) cộng tiếp khi qua bình cảnh |
+| Bát Giác + Liệt Hỏa | Ăn cùng nhau tại mắt suối: +10 cấp, khí huyết +30%, miễn làm chậm, giới hạn an toàn hồn hoàn tính như vòng sau một bậc. Ăn lẻ (hoặc ngoài mắt suối): thương thế 70, mất cây |
+| U Hương Khỉ La | +3 cấp, miễn trúng độc |
+| Vọng Xuyên Thu Thủy Lộ | +6 cấp, tinh thần lực +50% (cả khi hấp thu hồn hoàn), hồn kỹ khống chế +20% |
+| Kê Quan Phượng Hoàng Quỳ | Võ hồn lửa (tên có Hỏa, Phượng, Viêm, Diễm): tiên thiên +2, +6 cấp, mọi hồn kỹ +30%. Khác: +4 cấp |
+| Khỉ La Uất Kim Hương | Võ hồn khí hợp phụ trợ: tiên thiên +2, +6 cấp, phụ trợ +50%; Thất Bảo Lưu Ly Tháp đổi thành Cửu Bảo Lưu Ly Tháp. Khác: +4 cấp |
+| Bát Biện Tiên Lan | +5 cấp, trị liệu và phụ trợ +50%, hồi hồn lực gấp đôi |
+| Thủy Tiên Ngọc Cơ Cốt | +5 cấp, tốc +30%, khí huyết +20%, mẫn công +20% |
+| Kỳ Nhung Thông Thiên Cúc | +6 cấp, cường công +30%, sát thương nhận vào −20% |
+| Cửu Phẩm Tử Chi | Võ hồn Phế, Phổ thông: tiên thiên +4 (tối đa 8), +8 cấp, một bình cảnh được qua không cần hồn hoàn (`hs.boBinh`; đang ở bình cảnh thì qua luôn, bế quan chạm bình cảnh thì tự qua). Khác: +5 cấp |
+| Mặc Ngọc Thần Trúc | Võ hồn hệ trúc: hóa thành Mặc Ngọc Thần Trúc (cấp thần, tiên thiên 20), +5 cấp. Cây cỏ khác: phòng ngự +40%, khống chế +40%, +5 cấp. Khác: +4 cấp |
+| Tương Tư Đoạn Trường Hồng | Tự ăn: giữ hồn một lần (lần chết đầu, trừ thọ tận, thì sống lại với thương thế 95). Tặng: như mục hóa hình ở trên |
+| Tuyết Sắc Thiên Nga Vẫn | Không ăn được. Dùng trong trận như ám khí: 500% công, không nhạt theo cảnh giới, độc 150% công mỗi lượt. Ném xuống huyết trì Sát Lục Chi Đô: Sát Lục Chi Đô sụp (cờ `sat_luc_huy`), mốc Địa Ngục Lộ không xảy ra nếu sụp trước lúc tin lan |
+
+**Thiêu đốt (đã làm 2026-12-06, user: "Thêm thiêu đốt"; `src/core/battle.ts`):** trạng thái mới `thieu`: cuối lượt mất 15% công của người gieo, 2 lượt; khí huyết hồi chỉ được một nửa; chiêu tịnh hóa gỡ được, Giải Độc Tán không gỡ. Võ hồn, hồn thú mang lửa (tên có Hỏa, Phượng, Viêm, Diễm, Lửa) đòn trúng có 25% gây thiêu đốt và bản thân miễn thiêu đốt. Cặp băng hỏa miễn cả làm chậm và thiêu đốt; Kê Quan Phượng Hoàng Quỳ với võ hồn không lửa thì miễn thiêu đốt.
+
+**Đạo lữ (đã làm 2026-12-06; luật `src/core/dao_lu.ts`, giao diện `src/ui/dao_lu.ts`, test `tests/dao_lu.test.ts`):**
+
+User chốt: hảo cảm từ 80, khác giới; một kiếp nhiều đạo lữ; lợi ích song tu, đi theo và đánh cùng, võ hồn dung hợp kỹ, cầu tự (có con là NPC). Số liệu là đề xuất.
+
+| Việc | Luật |
+|---|---|
+| Kết | Đã quen, cùng chỗ, khác giới, cả hai từ 16 tuổi, hảo cảm từ 80. Người có ý trung nhân trong truyện (Đường Tam–Tiểu Vũ, Đái Mộc Bạch–Chu Trúc Thanh, Mã Hồng Tuấn–Bạch Trầm Hương, Áo Tư Tạp–Ninh Vinh Vinh, Ngọc Thiên Hằng–Độc Cô Nhạn, Phong Tiếu Thiên–Hỏa Vũ, Đại Sư–Liễu Nhị Long) mà người kia còn sống, chưa là đạo lữ của người chơi: hảo cảm phải trên 90. Không kết với con mình. Nút "Kết đạo lữ" hiện khi hảo cảm từ 50 |
+| Hảo cảm | Thêm hai nguồn (mình thêm để 80 đạt được): tặng quà tốn kim theo cảnh giới người nhận (1, 2, 4, 8, 15… kim), +6 mỗi lần, tối đa 18 mỗi năm; người đi cùng người chơi (chiến đội, đạo lữ) +6 mỗi năm |
+| Đi cùng | Kết xong thì đi cùng; "Để ở lại đây" / "Rủ đi cùng" đổi được. Đi cùng thì ở đâu cũng theo người chơi; nhân vật truyện đi cùng thì thoát truyện như người trong chiến đội |
+| Đánh cùng | Đạo lữ đi cùng vào trận bên người chơi ở săn hồn thú, bị chặn đường, chuyện có giao chiến, việc tông, thầy dẫn săn; không vào luận bàn, Đại tái, đấu hồn trường. Không chiếm chỗ trong chiến đội 7 người |
+| Võ Hồn Dung Hợp Kỹ | Đạo lữ cùng trận thì người chơi có chiêu "Dung Hợp: <võ hồn ngươi> – <võ hồn đạo lữ>": đánh mọi kẻ địch, 260% công, tốn 10, nghỉ 4 hiệp; uy ×1 tới ×1,75 theo cảnh giới đạo lữ so với người chơi; đạo lữ gục thì không dùng được |
+| Song tu | Có đạo lữ ở cùng chỗ (không cộng dồn nhiều người): tốc tu ×1,2. Đạo lữ là NPC thường: thiên phú ×1,2 một lần lúc kết; là nhân vật truyện: cấp theo bảng +0,5 mỗi năm từ lúc kết, tối đa +10 |
+| Cầu tự | Đạo lữ ở cùng chỗ, cả hai từ 18 tuổi, người mẹ không quá 50: mất 1 năm, 50% có con. Vừa có con thì chờ 1 năm. Con là NPC: họ của cha, hảo cảm 100, ở nhà người chơi, võ hồn theo cha (45%) hoặc mẹ (45%) hoặc võ hồn khác (10%), thiên phú trung bình cha mẹ; 6 tuổi bắt đầu tu, 16 tuổi mới đi lại |
+| Giao diện | Khung "Gia đình" ở thẻ Nơi chốn (mọi nơi): đạo lữ, con, ở đâu, nút đi cùng, cầu tự. Danh sách người: "đạo lữ của ngươi", "con của ngươi", nút tặng quà, kết đạo lữ |
+
+Chưa làm ở H6a–b: đạo lữ ở thế giới tu tiên; hồn cốt riêng của nhân vật truyện (đang gieo như NPC thường); thầy có tên dẫn săn (thầy học viện vẫn là người giỏi nhất cùng thế lực, Đại Sư thuộc Nặc Đinh).
+
+**H6c hồn thú hóa hình (đã làm 2026-12-06; luật `src/core/hoa_hinh.ts`, giao diện `src/ui/truyen.ts` + `src/ui/create.ts`, test `tests/hoa_hinh.test.ts`):**
+
+Thiết kế đã chốt ở `mod/dau_la/TONG_HOP.md` mục 2. Số liệu có chữ "(đề xuất)" là mình tự đặt, chờ duyệt.
+
+| Phần | Luật |
+|---|---|
+| Phục kích Tiểu Vũ | Năm 1014 (tới 1014,25) Tiểu Vũ ở Tinh Đấu vòng giữa; nếu đã lộ và chưa ăn Tương Tư Đoạn Trường Hồng, Võ Hồn Điện (Nguyệt Quan, Quỷ Mị) vây nàng. Người chơi có mặt thì có nút "Ra tay cứu Tiểu Vũ": trận không thoát được, không mất mạng; Tiểu Vũ và Đường Tam (nếu ở đó), chiến đội người chơi đánh cùng. Mốc "chỉ để xem" cũ đã bỏ, tin lan theo kết cục |
+| Kết cục | Thắng: Tiểu Vũ thoát nạn, kết giao, hảo cảm 100, sau đó ở lõi Tinh Đấu. Thua hoặc đứng ngoài: đủ thân thì nàng hiến tế cho người chơi; không thì hiến tế cho Đường Tam (Đường Tam còn theo truyện), hoặc bị giết |
+| Đủ thân | Học Nặc Đinh từ năm 1000 và tới năm 1009 hảo cảm của Tiểu Vũ với người chơi trên 90 (hơn tình của nàng với Đường Tam) |
+| Hiến tế cho người chơi | Hồn hoàn Nhu Cốt Thố 10 vạn năm vào mục "Hồn hoàn hiến tế đang giữ": không tan, không oán niệm, tới bình cảnh thì hấp thu; bỏ qua cũng không mất. Một khối hồn cốt Nhu Cốt Thố gieo như hồn thú thường |
+| Hồi sinh | Hiến tế cho Đường Tam: năm 1018 khi Đường Tam qua khảo hạch Hải Thần, rồi đi theo Đường Tam. Hiến tế cho người chơi: khi người chơi qua Hồn khảo (khảo 6) của Hải Thần Cửu Khảo (user chốt, thay số 3 năm cũ), hiện ở Hải Thần Đảo, đã kết giao |
+| A Ngân | Thác nước gần Thánh Hồn Thôn: "Tìm sau màn nước" thì gặp bản thể Lam Ngân Hoàng, "Mang theo". Mang theo rồi: gửi ở mắt suối Băng Hỏa (cần vào được Băng Hỏa), hồi phục sau 5 năm (đề xuất); hoặc tới Lam Ngân Sâm Lâm để Lam Ngân Vương hiến tế, hồi sinh ngay. A Ngân hồi sinh nhờ người chơi: NPC cảnh giới 3, hảo cảm 90, kết giao. Không ai lấy trước thì như truyện: Đường Hạo mang đi 1009, Đường Tam gửi Băng Hỏa 1013,75, hồi sinh 1018,75 ở Hạo Thiên Tông |
+| Người chơi hóa hình | Hộp tạo kiếp (thế giới hồn sư) có ô "Đầu thai": làm người, hoặc hồn thú mười vạn năm hóa hình chọn trong thú / cây cỏ võ hồn của mod trừ loài riêng của nhân vật truyện (38 loài). Chưa tốn điểm: giá 300 điểm + phẩm võ hồn để H7 (Bến Vong Xuyên). Bề ngoài 6 tuổi, sinh ở rìa Tinh Đấu, không cha mẹ, 0 hồn tệ |
+| Thân hồn thú | Khí huyết ×1,3 (đề xuất). Đi săn gặp đồng loại thì nó bỏ đi, không đánh (chỉ có tác dụng với loài có trong bảng hồn thú, vd Đại Lực Kim Cương Hùng, Kim Ngạc, Băng Bích Hạt) |
+| Lộ | Đứng cùng chỗ Phong Hào Đấu La của Võ Hồn Điện, hoặc lên nhận giải ở Giáo Hoàng điện, thì lộ (ăn Tương Tư Đoạn Trường Hồng thì không). Đã lộ: mỗi lần tới thành, kinh đô có 30% (đề xuất) bị chấp pháp Võ Hồn Điện chặn đánh, hai người cao hơn người chơi một cảnh giới |
+| Hiến tế của người chơi | Thương thế từ 80 hoặc thọ còn dưới 3 năm: khung "Hiến tế" liệt kê người quen hảo cảm từ 80 ở cùng chỗ. Hiến tế thì kiếp kết thúc; người nhận là nhân vật truyện thì +10 cấp (đề xuất), người thường lên một cảnh giới; ghi cờ `hien_te_kiep_sau` để H7 thưởng điểm luân hồi |
+
+**H6d bản đồ đổi theo biến cố (đã làm 2026-12-06; luật `src/core/bien_co.ts`, test `tests/bien_co.test.ts`):**
+
+Dữ liệu bản đồ vẫn tĩnh. Phần đổi tính lại từ cờ trong bản lưu (`doiBanDo`) và World giữ bản đang dùng (`World.setDoi`); Game đặt lại mỗi lần nạp, tạo kiếp, chạy hành động (hỏng thì về như bản lưu), nên hai kiếp dùng chung một World không lẫn nhau. Mốc truyện có trường `co`: chuyện thật sự xảy ra thì đặt cờ ấy bằng năm tin lan.
+
+| Biến cố | Khi nào | Đổi gì |
+|---|---|---|
+| Lam Điện bị diệt | Mốc `lam_dien_diet` (1015,25), cờ `lam_dien_huy` | Nơi thành "Phế tích Lam Điện Tông", loại di tích, không sinh người mới; tông bị diệt: không vào được, không còn là đại tông trên bản đồ, sự kiện {tong} không chọn nó. Người trong tông (không phải nhân vật truyện) 70% chết (đề xuất), còn lại chạy về Hạo Thiên Tông. Người chơi đang trong tông thì mất tông, mất cống hiến. Thẻ Nơi chốn kể lại biến cố |
+| Sát Lục Chi Đô sụp | Người chơi ném Tuyết Sắc Thiên Nga Vẫn (cờ `sat_luc_huy`) | "Phế tích Sát Lục Chi Đô", loại di tích, độ hiểm 5 xuống 2 (đề xuất). Nhân vật truyện theo lịch định tới đó (Đường Tam, Hồ Liệt Na 1011–1013) thì ẩn "không rõ tung tích"; mốc Địa Ngục Lộ không xảy ra |
+| Võ Hồn Đế Quốc | Mốc `vo_hon_de_quoc` (1016,5) tới mốc `song_than` (cờ `de_quoc`, `de_quoc_tan`) | Nước Võ Hồn Điện mang tên Võ Hồn Đế Quốc (bản đồ, thẻ Nơi chốn, sự kiện {nuoc}); Gia Lăng Quan thành chiến tuyến, độ hiểm 1 lên 3 (đề xuất). Song Thần Chi Chiến không xảy ra (Đường Tam rời truyện, hoặc người chơi giữ Hải Thần mà chưa có Song Thần của người chơi) thì đế quốc còn mãi |
+
+**Hải Thần Cửu Khảo và Song Thần của người chơi (đã làm 2026-12-06; luật `src/core/hai_than.ts`, test `tests/hai_than.test.ts`):**
+
+User chốt: 9 khảo nối tiếp, nội dung theo cốt truyện; thua một khảo là mất truyền thừa, Đường Tam (còn theo truyện) nhận lại; Song Thần đánh Thiên Nhận Tuyết rồi Giáo Hoàng, thua là chết; Tiểu Vũ hiến tế cho người chơi thì hồi sinh nhờ một khảo (truyện: khảo 8). Thiên Nhận Tuyết, Bỉ Bỉ Đông đã theo người chơi (chiến đội hoặc đạo lữ) thì có người khác đánh thay (user: "tìm người phù hợp khác"). Thần lực hai nàng giữ (user: bên kia cũng là người nhận truyền thừa thần).
+
+Nguồn nội dung khảo: bài tổng hợp của người đọc (Baidu Zhidao `zhidao.baidu.com/question/528040165`, kết quả tìm kiếm các bài Sohu, Toutiao cùng chủ đề); không có chương gốc để đối chiếu. Chỗ các nguồn lệch: thưởng khảo 3 (15% hay 25%; chọn 15% để tổng đúng 115% như truyện nói), khảo 4 (diệt cả bầy hay giết vua; làm cả hai: vua và hai con), khảo 8 (một bản không nhắc Tiểu Vũ và Ma Kình Vương; làm theo bản có nhắc).
+
+| Khảo | Nội dung trong game (thân hòa Hải Thần) |
+|---|---|
+| 1 Hải Thần chi quang | Leo 333 bậc thang, 3 tháng, không đánh (+5%) |
+| 2 Vòng phong tỏa | Vượt vòng vây Tiểu Bạch (Ma Hồn Đại Bạch Sa 10 vạn) và hai con 5 vạn, không giết con nào: trận không mất mạng, phải thoát được (nút Thoát thân); đánh thắng là đã giết hồn thú, trượt (+5%) |
+| 3 Thủy triều luyện thể | Đứng trên Trầm Ngân Trụ, nửa năm, thương thế +30, không đánh (+15%) |
+| 4 Cá mập đấu cá voi | Tiểu Bạch đánh cùng; địch Tà Hổ (Tà Ma Hổ Kình Vương 10 vạn) và hai Tà Ma Hổ Kình 5 vạn (+10%) |
+| 5 Thánh Trụ thủ hộ | 7 trận liên tiếp: sáu Thánh Trụ Đấu La (cấp 91) rồi Hải Long Đấu La; thương thế mang sang; chiến đội, đạo lữ cùng vào (+15%) |
+| 6 Một nén nhang | Trụ 8 hiệp trước Ba Tắc Tây (chỉ sáu hồn kỹ đầu); chiến đội cùng vào; người chơi còn đứng là qua (+20%) |
+| 7 Tam Xoa Kích | Cần cấp 90 (đề xuất), không đánh; được Hải Thần Tam Xoa Kích (công +40%, thủ +10%, không nhạt, không bán) (+15%) |
+| 8 Năm năm | Nhận khảo thì có hạn 5 năm: đủ 9 hồn hoàn, đủ 6 hồn cốt thân thể, hạ Thâm Hải Ma Kình Vương (trận ở Hải Thần Đảo; đã hạ khi đi săn cũng tính); quá hạn là trượt. Qua thì Tiểu Vũ (đã hiến tế cho người chơi) hồi sinh (+30%) |
+| 9 Truyền thừa | Thất tình khảo nghiệm, nửa năm, không đánh. Ba Tắc Tây hiến tế sinh mệnh mở cửa (mất). Thần vị Hải Thần (cờ `than_vi`), mọi hồn hoàn +5 vạn năm, tin lớn |
+| Hải Thần chi quang | Mỗi 1% thân hòa: +0,3% khí huyết, công, thủ (đủ 115%: +34,5%), chỉ khi còn giữ truyền thừa |
+| Trượt | Mất truyền thừa, không nhận lại; Đường Tam còn theo truyện thì giữ vai Hải Thần như truyện. Thưởng các khảo trước giữ nguyên. Tiểu Vũ chưa hồi sinh thì không hồi sinh nữa |
+| Đo (10 trận, 9 vòng mức khá, một mình) | Cấp 80: khảo 2 3/10, khảo 4, 5, 6, 8 không qua. Cấp 85: khảo 4 4/10, khảo 6 3/10. Cấp 90: khảo 2 7/10, khảo 4 9/10, khảo 5 2/10, khảo 6 4/10, khảo 8 0/10. Cấp 95: khảo 4, 5, 6, 8 10/10; khảo 2 7/10 (tùy may thoát). Khảo 5, 6 có chiến đội thì dễ hơn |
+| Hải Thần thần trang | Khảo 9: các khối hồn cốt thân thể (đầu, khu cán, hai tay, hai chân) hóa "Hải Thần thần trang"; ngoại phụ giữ nguyên. Mỗi món tính bậc 6 (hồn cốt thường tối đa bậc 4 ở trăm vạn năm); đủ sáu món cùng thần vị thì khí huyết, công, thủ, tốc +10% (đề xuất). Không thay, không tách, không bị moi được |
+| Chưa làm | Khảo 6 trong truyện chỉ cần một người trong đội còn đứng (game: người chơi phải còn đứng) |
+
+**Thành thần không kế thừa: ngưng tụ thần cách (đã làm 2026-12-06; `src/core/than_cach.ts`, test `tests/than_cach.test.ts`):**
+
+User chốt: đầy cấp 99 và ít nhất một hồn đan; ngưng tụ thần cách, tiên thảo trợ giúp; thành thần rồi ở lại nhân gian; tên thần vị người chơi tự gõ.
+
+| Phần | Luật |
+|---|---|
+| Ngưng tụ | Thẻ Tu luyện, dưới mục hồn đan. Bế quan 1 năm. Tỉ lệ 25% + 10% mỗi hồn đan + 1% mỗi điểm tinh thần lực trên 30 và ngộ tính trên 10; đốt một cây tiên thảo trong túi (trừ Tuyết Sắc Thiên Nga Vẫn) +20%; trong khoảng 5–90% (đề xuất). Thương thế từ 50 không thử được |
+| Hỏng | Thương thế +40, hồn lực tụt về đầu cấp 98 (như ngưng hồn đan hỏng), hồn đan còn nguyên, thử lại được |
+| Thành | Thần cấp 100 với tên tự đặt; thần vị cấp theo hồn đan (1 viên cấp 3, 2 viên cấp 2, 3 viên cấp 1, như luật phi thăng đã chốt). Thần lực khí huyết, công, thủ +11,5% / +23% / +34,5% theo cấp 3 / 2 / 1 (cấp 1 ngang người kế thừa Hải Thần đủ thân hòa). Thọ không giới hạn. Không ngưng thêm hồn đan. Cờ `than_vi = tu_sang`, tin lớn |
+| Kế thừa | Qua khảo 9 Hải Thần cũng thành Thần (thần vị Hải Thần cấp 1, thọ không giới hạn); sức mạnh thần lực đã nằm ở Hải Thần chi quang |
+| Chưa làm | Phi thăng Thần giới, tranh chức Thần Vương (H8) |
+| Song Thần | Ở Gia Lăng Quan khi Võ Hồn Đế Quốc còn, đã qua trọn Cửu Khảo. Trận 1: Thiên Nhận Tuyết (nàng theo người chơi thì Thiên Đạo Lưu). Trận 2: người ngồi ghế Giáo Hoàng (Bỉ Bỉ Đông; bà theo người chơi thì người kế ghế; trùng người trận 1 thì người kế tiếp: Kim Ngạc, Nguyệt Quan, Quỷ Mị, Thiên Đạo Lưu). Chiến đội và đạo lữ vào trận được. Thua là chết |
+| Thần vị | Thiên Nhận Tuyết (Thiên Sứ Thần) và Bỉ Bỉ Đông (La Sát Thần) mang thần lực ngang Hải Thần chi quang đủ thân hòa 115% (+34,5%); người đánh thay không có thần vị thì không. Đo (một mình, có Tam Xoa Kích, chưa tính hồn hoàn +5 vạn năm): cấp 85 thắng trận 1 10/10, trận 2 3/10; cấp 90 trận 2 8/10; cấp 95 10/10 |
+| Thắng | Giáo Hoàng tử trận, Võ Hồn Đế Quốc tan (cờ `de_quoc_tan`, bản đồ đổi lại), cờ `than_vi = hai_than` để H8 dùng, tin lớn |
+
+Song Thần và hộ giá đều "thua là chết chắc" (cờ `chet` của trận: không có may giữ một hơi thở như trận sinh tử thường).
+
+**Nhánh Võ Hồn Điện (đã làm 2026-12-06; `src/core/de_tu.ts`, `src/core/la_sat.ts`, test `tests/vo_hon_dien.test.ts`):**
+
+User chốt: thức tỉnh mãn hồn lực hoặc võ hồn Đỉnh cấp thì luôn được mời làm đệ tử Bỉ Bỉ Đông (tự chọn), được đủ bốn quyền lợi, vẫn đi học viện được; cứu bà chỉ cần là người Võ Hồn Điện, bằng chuỗi việc và một trận; cứu được thì đế quốc vẫn lập, người chơi đứng về phía bà; Lam Điện vẫn bị diệt.
+
+| Phần | Luật |
+|---|---|
+| Lời mời | Tiên thiên từ 10 hoặc võ hồn (chính hay song sinh) Đỉnh cấp, không phải hồn thú hóa hình, Bỉ Bỉ Đông còn theo truyện: trong năm 1000 có khung "Sứ giả Võ Hồn Điện" ở mọi nơi. Nhận (1 tháng) hoặc từ chối; đang ở tông khác thì phải rời trước |
+| Đệ tử | Vào Võ Hồn Điện ngay (Hồn sư phục vụ, bỏ yêu cầu cấp 21), về Võ Hồn Thành. Bỉ Bỉ Đông hảo cảm ít nhất 60. Ở cùng chỗ với thầy: tốc tu ×1,2 (đề xuất). Đồng môn Hồ Liệt Na, Tà Nguyệt, Diễm quen sẵn, đã kết giao, mời vào chiến đội được. "Thầy dẫn đi săn" như thầy học viện, thầy là Giáo Hoàng, không tốn cống hiến. Rời Võ Hồn Điện thì thôi làm đệ tử |
+| Cứu Bỉ Bỉ Đông | Người Võ Hồn Điện, ở Võ Hồn Thành, trước năm 1016. Bước 1 "Xin diện kiến Giáo Hoàng" (1 tháng): bà kể La Sát Thần đang ăn dần tâm trí. Bước 2, một trong hai cách (user chốt giữ cả hai) |
+| Cảm hóa | Hảo cảm của bà 100, không cần cỏ, không đánh. Ở bên bà 1 năm, hút La Sát chi khí sang người mình; thương thế 50, mất 5 năm thọ (cái giá là đề xuất). Bà tỉnh |
+| Vào thức hải | Đốt một Hóa Sát Thảo, một mình đánh La Sát thần niệm cấp 70 (đề xuất), không chết, chỉ một lần. Đo: cấp 65 thắng 7/10, cấp 70 trở lên 10/10. Thắng: bà tỉnh, hảo cảm 100. Thua: thần niệm nuốt hẳn tâm trí bà, truyện như cũ, không còn cách nào |
+| Hóa Sát Thảo | Cỏ mới, không có trong nguyên tác (user chọn tên và nơi): mọc quanh Băng Hỏa Lưỡng Nghi Nhãn ở Lạc Nhật Sâm Lâm. Hái như tiên thảo Băng Hỏa (phải có ơn với Độc Cô Bác), mỗi năm một nắm, 1 tháng, chịu độc hoa vòng ngoài; không héo, bán được 20 kim |
+| Hộ giá ở Song Thần | Đã cứu bà, Đường Tam mang Hải Thần tới Gia Lăng Quan (1019 tới 1019,5): nút "Đứng về phía Giáo Hoàng". Địch: Đường Tam (thần lực Hải Thần +36%), Đường Hạo và Tiểu Vũ nếu có mặt. Phe ta: Bỉ Bỉ Đông (La Sát Thần +36%), Thiên Nhận Tuyết (Thiên Sứ Thần +36%) nếu có mặt, chiến đội, đạo lữ. Thua là chết. Đo (một mình cùng hai nàng): cấp 75 0/10, cấp 85 3/10, cấp 95 10/10 |
+| Thắng | Đường Tam tử trận, Bỉ Bỉ Đông sống, Võ Hồn Đế Quốc đứng vững (không tan), tin lớn. Không có mặt thì Song Thần như truyện (bà tử trận dù đã tỉnh) |
+
+Chưa làm: sau khi đế quốc thắng (Thiên Đấu, Tinh La thế nào; Thần giới của Đường Tam); thần vị của người chơi phe Võ Hồn Điện ở H8.
+
+Chưa làm ở H6d: phân điện Võ Hồn Điện trong đất Thiên Đấu, Tinh La vẫn mở trong thời chiến; người chơi chưa giữ được Lam Điện Tông (chưa có trận giữ tông); Thiên Đấu cung biến chưa đổi gì trên bản đồ.
+
+Chưa làm ở H6c: giá hóa hình và thưởng hiến tế (H7 luân hồi); kẻ giết người chơi hóa hình lấy hồn hoàn, hồn cốt (người chơi chết là hết kiếp, chưa có ai "nhận"); NPC hóa hình khác ngoài Tiểu Vũ.
+
 ---
 
 ## 1. Tiền đề: một game, hai thế giới
@@ -337,7 +604,7 @@ Giữ khung trận theo lượt của FairyRoad (`battle.ts`). Thay chiêu từ 
 - Thêm **nhân vật sống** của Đấu La 1 (83 người) và **bảng mốc** năm 994–1019.
 - Biến cố chính trị đổi cả bản đồ: Lam Điện tông thành phế tích từ 1015, Võ Hồn Đế Quốc trong các năm 1016–1019.
 - Nhân vật chính chết thì vai chuyển cho người thay. Người chơi đúng chỗ, đủ điều kiện thì nhận vai.
-- Bảng mốc và bảng nhân vật vẫn **tạm để đó**, chờ user duyệt (TONG_HOP.md mục 3, 4).
+- Bảng mốc và bảng nhân vật (TONG_HOP.md mục 3, 4) dùng nguyên từ 2026-12-06 khi user bảo làm H6; đã vào game ở H6a (mục 0.6).
 - **Thiên Cơ Các** (tổ chức tình báo, có ở cả hai thế giới, hỏi được mọi thứ, tin luôn đúng): thiết kế ở `docs/THIEN_CO_CAC.md`.
 
 ---
@@ -359,7 +626,7 @@ Giữ khung trận theo lượt của FairyRoad (`battle.ts`). Thay chiêu từ 
 | H3 (đã làm) | Hồn kỹ trong trận theo hướng hồn hoàn; Võ Hồn Chân Thân |
 | H4 (đã làm) | Hồn cốt, 7 vị trí; hồn thú lớn của truyện; tinh thần lực, oán niệm; hồn đan ở cấp 99 |
 | H5 | Học viện, tông môn hồn sư; tiền, chợ, đấu hồn trường |
-| H6 | Nhân vật sống, bảng mốc Đấu La 1, nhận vai, hóa hình (sau khi user duyệt bảng) |
+| H6 | Nhân vật sống, bảng mốc Đấu La 1 (H6a đã làm), nhận vai (H6b), hóa hình (H6c), bản đồ đổi theo biến cố (H6d); xem mục 0.6 |
 | H7 | Luân hồi hai thế giới, trạm giữa hai kiếp chọn thế giới |
 | H8 | Phi thăng lên Thần giới (Thần vị theo số hồn đan), tranh đoạt chức vị Thần Vương; không gộp vào luân hồi |
 | TC1–TC4 | Thiên Cơ Các cho cả hai thế giới (`docs/THIEN_CO_CAC.md`) |

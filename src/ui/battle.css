@@ -225,7 +225,8 @@ button.bu:disabled { opacity: 1; cursor: default; pointer-events: none; }
 #create fieldset { border: 0; margin: 12px 0 0; padding: 0; min-width: 0; } #create legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
 .cr-top { display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: end; } .cr-top label:first-child { flex: 1 1 240px; }
 #create input[type="text"] { width: 100%; font: inherit; min-height: 42px; padding: 4px 12px; color: inherit; background: var(--sang); border: 1px solid #a08a5f; border-radius: 4px; }
-#create input:focus-visible { outline: 2px solid var(--son); outline-offset: 2px; }
+#create input:focus-visible, #create select:focus-visible { outline: 2px solid var(--son); outline-offset: 2px; }
+.cr-hh { display: block; margin-top: 12px; } .cr-hh select { display: block; width: 100%; margin-top: 4px; font: inherit; min-height: 42px; padding: 4px 8px; color: inherit; background: var(--sang); border: 1px solid #a08a5f; border-radius: 4px; }
 .cr-sex { display: flex; gap: 8px; } .cr-sex label { display: flex; align-items: center; gap: 6px; min-height: 42px; padding: 0 14px; border: 1px solid var(--vien); border-radius: 4px; background: var(--sang); cursor: pointer; } .cr-sex label:has(:checked) { border-color: var(--son); color: var(--son); font-weight: 600; }
 .cr-sex input { position: absolute; opacity: 0; pointer-events: none; }
 .cr-sex label:has(:focus-visible) { outline: 2px solid #1b4f9c; outline-offset: 2px; }

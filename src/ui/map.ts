@@ -198,7 +198,7 @@ export class MapView {
       const p = this.regionAt.get(r.id);
       if (!p || !been.has(r.id)) continue;
       const [x, y] = this.screen(p);
-      c.fillText([...r.name.normalize('NFC')].join('\u2009\u2009'), x, y - 52 * Math.max(0.6, this.zoom));
+      c.fillText([...(this.world.regionName(r.id) ?? r.name).normalize('NFC')].join('\u2009\u2009'), x, y - 52 * Math.max(0.6, this.zoom));
     }
   }
 
@@ -246,10 +246,11 @@ export class MapView {
 
   private paintPlaces(run: RunState, dpr: number, inView: (x: number, y: number) => boolean): void {
     const c = this.ctx, taken: Box[] = [], clash = (b: Box) => taken.some((q) => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]);
-    const great = new Set((this.world.def.factions ?? []).filter((f) => f.kind === 'tong' && f.tier === 3).map((f) => f.seat));
+    const great = new Set((this.world.def.factions ?? []).filter((f) => f.kind === 'tong' && f.tier === 3 && !this.world.diet.has(f.id)).map((f) => f.seat));
     const focus = (p: PlaceDef) => p.id === run.place || p.id === this.selected;
     const prio = (p: PlaceDef) => (p.id === run.place ? -4 : p.id === this.selected ? -3 : great.has(p.id) ? 0.05 : this.near.has(p.id) && this.zoom > 1.2 ? -2 : KIND[p.kind].badge);
-    const list = this.world.def.places.filter((p) => this.visible(p)).map((p) => ({ p, at: this.screen(p), n: prio(p) })).filter((e) => inView(...e.at)).sort((x, y) => x.n - y.n);
+    // world.place: tên, loại đổi theo biến cố của kiếp (bien_co.ts).
+    const list = this.world.def.places.filter((p) => this.visible(p)).map((x) => this.world.place(x.id)).map((p) => ({ p, at: this.screen(p), n: prio(p) })).filter((e) => inView(...e.at)).sort((x, y) => x.n - y.n);
 
     // Xếp ấn theo thứ tự ưu tiên; chen nhau thì nơi kém quan trọng thu thành chấm.
     const items = list.map((e) => {

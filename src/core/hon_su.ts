@@ -5,6 +5,7 @@ import { honLucText, honLucThem, OAN_CHET, oanNiem, oanRisk, themHonLuc, tinhTha
 import type { Rng } from './rng.ts';
 import { addLog, PlayerError, type Ctx, type RunState } from './state.ts';
 import type { Ring } from './thuc_tinh.ts';
+import { congDu, vongDu, vongThem } from './tien_thao.ts';
 import type { PlaceDef, World } from './world.ts';
 import { HON_THU } from '../data/hon_su/hon_thu.ts';
 import type { HonThuDef, Vung } from '../data/hon_su/kieu.ts';
@@ -107,7 +108,8 @@ export type Day = 1 | 2;
 
 /** Hỏng khi hấp thu vượt giới hạn: mỗi phần vượt thêm 80% khả năng hỏng. */
 export function absorbPlan(run: RunState, ring: Ring, day: Day = 1): AbsorbPlan {
-  const p = run.player, hs = p.hs, list = day === 2 ? hs?.rings2 ?? [] : hs?.rings ?? [], k = list.length + 1, limit = ringLimit(k);
+  // Cặp băng hỏa (tiên thảo): thân thể chịu được hồn hoàn cao hơn một bậc niên hạn.
+  const p = run.player, hs = p.hs, list = day === 2 ? hs?.rings2 ?? [] : hs?.rings ?? [], k = list.length + 1, limit = ringLimit(Math.min(MAX_RINGS, k + (vongThem(p) ? 1 : 0)));
   const oan = oanNiem(ring), ttl = tinhThan(p).tong;
   const plan: AbsorbPlan = { k, limit, fail: Math.min(0.95, Math.max(0, (ring.nam / limit - 1) * 0.8)), oan, ttl, mind: oanRisk(oan, ttl) };
   if (!hs) return { ...plan, block: 'Không phải hồn sư.' };
@@ -118,7 +120,7 @@ export function absorbPlan(run: RunState, ring: Ring, day: Day = 1): AbsorbPlan 
     return plan;
   }
   if (hs.rings.length >= MAX_RINGS) return { ...plan, block: `Đã đủ ${MAX_RINGS} hồn hoàn, không nhận thêm được.` };
-  if (!atPeak(run) || hs.rings.length >= p.realm) return { ...plan, block: `Hồn lực chưa tới bình cảnh (đang cấp ${hsLevel(p.realm, p.stage)}), không giữ được hồn hoàn.` };
+  if (!atPeak(run) || vongDu(p) >= p.realm) return { ...plan, block: `Hồn lực chưa tới bình cảnh (đang cấp ${hsLevel(p.realm, p.stage)}), không giữ được hồn hoàn.` };
   return plan;
 }
 
@@ -129,6 +131,12 @@ export function absorb(ctx: Ctx, take: boolean, day: Day = 1): void {
   delete run.vong;
   const name = `hồn hoàn ${ringColor(ring.nam)} ${ring.nam.toLocaleString('vi-VN')} năm của ${ring.ten}`;
   if (!take) {
+    // Hồn hoàn hiến tế (hoa_hinh.ts) không tan: cất lại, tới lúc khác hấp thu.
+    if (ring.hienTe && p.hs) {
+      (p.hs.vongCho ??= []).unshift(ring);
+      addLog(ctx, `Cất ${name} lại.`);
+      return;
+    }
     addLog(ctx, `Để ${name} tan đi.`);
     return;
   }
@@ -179,12 +187,15 @@ export function absorb(ctx: Ctx, take: boolean, day: Day = 1): void {
   p.hs!.rings.push(ring);
   addLog(ctx, `Hấp thu ${name}: hồn hoàn thứ ${p.hs!.rings.length}.`, 'mark');
   ctx.outcome.text.push(`Hồn hoàn thứ ${p.hs!.rings.length} hiện quanh người ngươi.`);
-  if (p.hs!.rings.length >= p.realm) {
+  if (vongDu(p) >= p.realm) {
     Object.assign(p, { realm: p.realm + 1, stage: 0, progress: 0 });
     addLog(ctx, `Qua bình cảnh: hồn lực cấp ${hsLevel(p.realm, 0)}.`, 'good');
     gain();
+    // Cấp tiên thảo còn dư vì vướng bình cảnh thì cộng tiếp.
+    const du = congDu(p);
+    if (du) ctx.outcome.text.push(du);
     ctx.outcome.changes.push(`Hồn lực lên cấp ${hsLevel(p.realm, p.stage)}`);
-  } else ctx.outcome.text.push(`Vẫn cần thêm ${p.realm - p.hs!.rings.length} hồn hoàn nữa mới qua được bình cảnh.`);
+  } else ctx.outcome.text.push(`Vẫn cần thêm ${p.realm - vongDu(p)} hồn hoàn nữa mới qua được bình cảnh.`);
   /** Hồn hoàn còn tăng hồn lực theo niên hạn, không vượt bình cảnh. */
   function gain(): void {
     const s = honLucText(themHonLuc(p, honLucThem(ring!.nam)), p);
@@ -197,7 +208,7 @@ export function absorb(ctx: Ctx, take: boolean, day: Day = 1): void {
 /** Đang ở bình cảnh và còn thiếu hồn hoàn: niên hạn an toàn của vòng kế tiếp. */
 export function fitCap(run: RunState): number | undefined {
   const hs = run.player.hs;
-  return hs && atPeak(run) && hs.rings.length < Math.min(MAX_RINGS, run.player.realm) ? ringLimit(hs.rings.length + 1) : undefined;
+  return hs && atPeak(run) && hs.rings.length < MAX_RINGS && vongDu(run.player) < run.player.realm ? ringLimit(hs.rings.length + 1) : undefined;
 }
 /** Vì sao ở đây không tìm được con vừa vòng kế: hồn thú ở đây đều già hơn mức an toàn. */
 export function fitBlock(run: RunState, world: World): string | undefined {
@@ -222,6 +233,6 @@ export function hsHuntHint(run: RunState, world: World): string {
   if (!v) return '';
   const [lo, hi] = namRange(v, place.danger), p = run.player, k = (p.hs?.rings.length ?? 0) + 1;
   const fmt = (n: number) => n.toLocaleString('vi-VN');
-  const need = p.hs && atPeak(run) && p.hs.rings.length < Math.min(MAX_RINGS, p.realm) ?`; vòng ${k} an toàn tới ${fmt(ringLimit(k))} năm` : '';
+  const need = p.hs && atPeak(run) && p.hs.rings.length < MAX_RINGS && vongDu(p) < p.realm ?`; vòng ${k} an toàn tới ${fmt(ringLimit(k))} năm` : '';
   return `hồn thú ${fmt(lo)} tới ${fmt(hi)} năm${need}`;
 }

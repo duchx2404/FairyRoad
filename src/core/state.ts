@@ -2,6 +2,9 @@
 import { fromSeed, keyed, type Rng, type RngState } from './rng.ts';
 import type { BattleState, El, PathId } from './battle-types.ts';
 import type { Cot } from './hon_cot.ts';
+import type { DongDoi, HocVienState } from './hoc_vien.ts';
+import type { DauHonState } from './dau_hon.ts';
+import type { TongState } from './tong_hs.ts';
 import type { EventDef } from './events.ts';
 import type { World } from './world.ts';
 import { skillBook } from '../data/books.ts';
@@ -9,7 +12,7 @@ import { EL_NAME } from '../data/els.ts';
 import { ORIGIN_IDS, ORIGIN_LOOK, ORIGINS, rootName } from '../data/origins.ts';
 import { playerEl } from '../data/paths.ts';
 import { isHonSu, REALMS } from '../data/realms.ts';
-import { thucTinh, voHon, xuatThanName, type HonSu, type Ring } from './thuc_tinh.ts';
+import { thucTinh, thucTinhHoaHinh, voHon, xuatThanName, type HonSu, type Ring } from './thuc_tinh.ts';
 
 export const SAVE_VERSION = 5;
 
@@ -106,6 +109,34 @@ export interface NpcState {
   caps: Record<string, [number, number]>;
   /** Hồn sư: vị trí hồn cốt đã bị người chơi cướp (không còn trên người). */
   matCot?: number[];
+  /** Nhân vật truyện (mã trong dau_la_1.ts): nơi ở, cấp, năm mất theo truyện, không tự tu (truyen.ts). */
+  truyen?: string;
+  /** Đang ẩn đi, không gặp được: lời kể thay chỗ ở. */
+  an?: string;
+  /** Võ hồn cố định (nhân vật truyện). */
+  vh?: string;
+  /** Đang giấu thân phận: lời tả bề ngoài; cấp, tên, thế lực đang là cái người ngoài thấy. */
+  giau?: string;
+  /** Nhân vật truyện đang ở trong chiến đội người chơi: đi theo người chơi, thoát tuyến truyện. */
+  theo?: boolean;
+  /** Đã kết giao với người chơi (cùng đánh hồn thú, được giải độc…): mời vào chiến đội được dù không học cùng trường. */
+  ket?: boolean;
+  /** Hồn thú hóa hình: năm bị lộ thân phận. */
+  lo?: number;
+  /** Hồn thú hóa hình đã ăn Tương Tư Đoạn Trường Hồng: che khí tức, không bị nhận ra. */
+  tuongTu?: boolean;
+  /** Đạo lữ của người chơi: năm kết (dao_lu.ts). */
+  daoLu?: number;
+  /** Đạo lữ đang đi cùng người chơi: theo người chơi khắp nơi, vào trận cùng; nhân vật truyện thì thoát truyện như người trong chiến đội. */
+  diCung?: boolean;
+  /** Con của người chơi: mã NPC người kia (đạo lữ). */
+  con?: string;
+  /** Hồn thú hóa hình đã hiến tế (hoa_hinh.ts): cho ai ('ta' = người chơi, hoặc mã nhân vật truyện). */
+  hienTe?: string;
+  /** Năm hồi sinh sau khi hiến tế. */
+  hoiSinh?: number;
+  /** Cấp cộng thêm (nhận hồn hoàn, hồn cốt hiến tế của người chơi hóa hình). */
+  capThem?: number;
 }
 
 export interface LogLine {
@@ -184,8 +215,68 @@ export interface RunState {
   thuTen?: string;
   /** Hồn cốt trên người kẻ vừa thua mà còn sống, chờ chọn cướp hay thôi; làm việc khác là bỏ qua. */
   cuopCot?: { ten: string; npc?: string; cot: Cot }[];
+  /** Hồn sư: đang theo học ở học viện (hoc_vien.ts). */
+  hv?: HocVienState;
+  /** Hồn sư: chiến đội tự chọn, đồng đội mời từ bạn học (hoc_vien.ts). */
+  doi?: DongDoi[];
+  /** Hồn sư: tông môn / Võ Hồn Điện đang ở (tong_hs.ts). */
+  tong?: TongState;
+  /** Hồn sư: đã đăng ký ở đấu hồn trường (dau_hon.ts). */
+  dh?: DauHonState;
+  /** Hồn sư: hàng đã mua ở mỗi nơi trong năm (cho.ts): nơi → [năm, mã → số món]. */
+  cho?: Record<string, [number, Record<string, number>]>;
+  /** Hồn sư: tuyến truyện Đấu La 1 (truyen.ts): mốc đã lan tin, mốc đã tận mắt xem. */
+  truyen?: TruyenState;
   log: LogLine[];
   dead?: { year: number; cause: string };
+}
+
+/** Tuyến truyện Đấu La 1 (truyen.ts). */
+export interface TruyenState {
+  /** Mốc đã lan tin. */
+  tin: string[];
+  /** Mốc đã tận mắt xem. */
+  xem: string[];
+  /** Vai → người giữ từng ghế (mã NPC; '' = ghế trống). */
+  vai?: Record<string, string[]>;
+  /** Vai người chơi đang giữ: 'that_quai' (gia nhập Thất Quái), 'hai_than' (nhận truyền thừa Hải Thần). */
+  vaiTa?: string[];
+  /** Năm 1006 ở Sử Lai Khắc: đã chọn gia nhập Thất Quái hay tự lập đội. */
+  chonTQ?: 'vao' | 'rieng';
+  /** Người chơi trong Thất Quái và đã vô địch Đại tái 1008. */
+  slkThang?: boolean;
+  /** Đại tái 1008 khác truyện: 'ta' chiến đội người chơi vô địch, 'hoang_kim' Hoàng Kim Nhất Đại vô địch. */
+  daiTai?: 'ta' | 'hoang_kim';
+  /** Tiên thảo người trong truyện đã hái ở Băng Hỏa (năm 1007,5); có mảng là đã xét. */
+  ttLay?: string[];
+  /** Năm người chơi nhận truyền thừa Hải Thần. */
+  haiThanNam?: number;
+  /** Hải Thần Cửu Khảo (hai_than.ts): số khảo người chơi đã qua (0–9). */
+  khao?: number;
+  /** Khảo 5: số Thánh Trụ Đấu La đã đánh bại. */
+  khaoBuoc?: number;
+  /** Khảo 8: năm nhận khảo (hạn năm năm). */
+  khao8?: number;
+  /** Năm người chơi trượt một khảo, mất truyền thừa (không nhận lại được). */
+  khaoTruot?: number;
+  /** Song Thần Chi Chiến của người chơi: 1 = đã thắng trận đầu, 2 = thắng cả hai. */
+  songThan?: 1 | 2;
+  /** Nhánh Võ Hồn Điện (la_sat.ts): nghe = đã nghe Bỉ Bỉ Đông kể; cuu = đã đẩy La Sát thần niệm ra; nuot = thất bại. */
+  laSat?: 'nghe' | 'cuu' | 'nuot';
+  /** Lời mời làm đệ tử Bỉ Bỉ Đông (de_tu.ts): nhan, khong = từ chối, roi = đã rời Võ Hồn Điện. */
+  deTu?: 'nhan' | 'khong' | 'roi';
+  /** Song Thần đứng về phía Giáo Hoàng: kết quả. */
+  hoGia?: 'thang' | 'thua';
+  /** Phục kích Tiểu Vũ năm 1014 (hoa_hinh.ts): song = thoát nạn; ta / duong_tam = hiến tế cho ai; chet; khong = không có phục kích. */
+  tv?: 'song' | 'ta' | 'duong_tam' | 'chet' | 'khong';
+  /** Năm 1009: người chơi đủ thân với Tiểu Vũ (học cùng Nặc Đinh từ 1000, hảo cảm hơn Đường Tam). */
+  tvThan?: boolean;
+  /** Bản thể A Ngân: ta / duong_tam = đang mang; bh = gửi ở Băng Hỏa (năm ở aNganNam, người gửi ở aNganBoi); song = đã hồi sinh. */
+  aNgan?: 'ta' | 'duong_tam' | 'bh' | 'song';
+  aNganNam?: number;
+  aNganBoi?: 'ta' | 'duong_tam';
+  /** Đã tìm sau thác nước, nói chuyện với bản thể A Ngân. */
+  aNganGap?: boolean;
 }
 
 export interface News {
@@ -215,13 +306,16 @@ export function addLog(ctx: Ctx, text: string, tone?: LogLine['tone'], year = ct
   if (ctx.run.log.length > LOG_MAX) ctx.run.log.splice(0, ctx.run.log.length - LOG_MAX);
 }
 
-export const lifespan = (p: Player): number => REALMS[p.realm].life + p.lifeBonus;
+/** Thọ tối đa. Thần (than_cach.ts) không giới hạn. */
+export const lifespan = (p: Player): number => (p.hs?.than ? Infinity : REALMS[p.realm].life + p.lifeBonus);
 export const age = (run: RunState): number => run.year - run.player.born;
 
 export interface NewRun {
   seed: string;
   name: string;
   gender: 'nam' | 'nu';
+  /** Hồn sư: đầu thai làm hồn thú hóa hình, mã võ hồn bản thể (hoa_hinh.ts). */
+  hoaHinh?: string;
 }
 
 /** Trời gieo: xuất thân, linh căn, bốn chỉ số. Tất định theo seed, không gieo lại. */
@@ -247,9 +341,21 @@ export function hsPos(level: number): { realm: number; stage: number; progress: 
 
 /** Kiếp hồn sư: 6 tuổi năm 1000 (cùng tuổi Đường Tam), làm lễ thức tỉnh ngay. */
 function createHonSuRun(o: NewRun, world: World): RunState {
-  const { el, stats, rng } = birthOf(o.seed), t = thucTinh(o.seed, world), pos = hsPos(t.hs.tt), v = voHon(t.hs.vh)!;
+  // Đầu thai làm hồn thú hóa hình: võ hồn là bản thể, không cha mẹ, sinh ở rìa Tinh Đấu.
+  const { el, stats, rng } = birthOf(o.seed), t = o.hoaHinh ? thucTinhHoaHinh(o.seed, world, o.hoaHinh) : thucTinh(o.seed, world), pos = hsPos(t.hs.tt), v = voHon(t.hs.vh)!;
   const v2 = t.hs.vh2 ? voHon(t.hs.vh2) : undefined;
   const tt = String(t.hs.tt).replace('.', ',');
+  if (o.hoaHinh) {
+    return {
+      version: SAVE_VERSION, seed: o.seed, rng, worldId: world.def.id, began: 1000, year: 1000, place: t.home, home: t.home, map: {}, slots: {},
+      player: {
+        name: o.name, gender: o.gender, origin: 'hs:hoa_hinh', path: t.look, el, born: 1000 - 6, lifeBonus: 0, stats, root: 1,
+        ...pos, injury: 0, demon: 0, stones: 0, bag: {}, scar: 0, books: {}, mach: { chieu: [] }, hs: t.hs,
+      },
+      npcs: {}, flags: {}, seen: {}, pity: {}, draws: 0, bought: {}, bids: {}, cong: {}, exams: {}, jobs: {}, lent: {},
+      log: [{ year: 1000, text: `Một kiếp mới bắt đầu: ngươi là ${v.ten} mười vạn năm, bỏ hết tu vi hóa thành người ở rìa Tinh Đấu Đại Sâm Lâm. Bề ngoài sáu tuổi, võ hồn chính là bản thể, tiên thiên hồn lực ${tt} cấp.`, tone: 'mark' }],
+    };
+  }
   return {
     version: SAVE_VERSION, seed: o.seed, rng, worldId: world.def.id, began: 1000, year: 1000, place: t.home, home: t.home, map: {}, slots: {},
     player: {

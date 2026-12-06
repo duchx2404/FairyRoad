@@ -3,6 +3,7 @@ import { atPeak, healYears, noHonLuc, speed, speedSources } from '../core/cultiv
 import type { Game } from '../core/game.ts';
 import { namToRealm, ringColor, ringLimit, vungOf, type Day } from '../core/hon_su.ts';
 import type { RunState } from '../core/state.ts';
+import { tien } from '../core/tien.ts';
 import { voHon, XUAT_THAN, xuatThanName, type HonSu } from '../core/thuc_tinh.ts';
 import type { World } from '../core/world.ts';
 import { TEN_HUONG, TEN_NHOM, TEN_PHAM, type VoHonDef } from '../data/hon_su/kieu.ts';
@@ -13,7 +14,9 @@ import { boneKy, describe, dinhVi, honKyAll, ringBody, ROW_NAME, rowOf, type Hon
 import { tronChance } from '../core/battle.ts';
 import { cucHan, HON_DAN_K, HON_DAN_MAX, HON_DAN_YEARS, honDanK, honDanOf, honDanPlan, HONG_THUONG, thanVi } from '../core/hon_dan.ts';
 import { boneName, fuseYears, laCanh, OAN_CHET, TACH_THUONG, TACH_YEARS, tachBlock, tinhThan, VI_TAC_DUNG, VI_TRI } from '../core/hon_cot.ts';
-import { btn, coin, esc, num, pct, years } from './html.ts';
+import { btn, esc, num, pct, years } from './html.ts';
+import { goiYTen, THAN_CACH_THAO, THAN_CACH_YEARS, THAN_LUC, thanCachPlan } from '../core/than_cach.ts';
+import { ITEM } from '../data/items.ts';
 
 const RING_CSS: Record<string, string> = { trắng: '#a9a294', vàng: '#e0b43c', tím: '#8a4fc0', đen: '#26222b', đỏ: '#c8322d' };
 const dot = (nam: number): string => `<i class="hh" style="display:inline-block;width:.8em;height:.8em;border-radius:50%;border:2px solid ${RING_CSS[ringColor(nam)]};vertical-align:-.1em"></i>`;
@@ -29,7 +32,7 @@ export function voHonLine(v: VoHonDef): string {
 export function awakenHtml(run: RunState, world: World): string {
   const p = run.player, hs = p.hs!, xt = p.origin.replace(/^hs:/, ''), v = voHon(hs.vh)!, v2 = hs.vh2 ? voHon(hs.vh2) : undefined;
   return `<p><b class="cr-ten">${esc(xuatThanName(xt, hs.toc))}</b><br>${esc(XUAT_THAN[xt]?.about ?? '')}</p>
-    <p>Sinh ở <b>${esc(world.place(run.place).name)}</b>, năm nay 6 tuổi. Trong túi có ${coin(p.stones)} kim hồn tệ.</p>
+    <p>Sinh ở <b>${esc(world.place(run.place).name)}</b>, năm nay 6 tuổi. Trong túi có ${tien(p.stones)} hồn tệ.</p>
     <p>Lễ thức tỉnh: võ hồn ${voHonLine(v)}${v2 ? `<br>Song sinh võ hồn: ${voHonLine(v2)}` : ''}</p>
     <p>Tiên thiên hồn lực <b>${ttText(hs.tt)}</b> cấp.${hs.tt === 0 ? ' <span class="mark">Không có hồn lực: sống như phàm nhân, phải có cơ duyên mới tu luyện được.</span>' : ''}</p>`;
 }
@@ -66,7 +69,7 @@ export function hsCultTab(run: RunState, world: World): string {
     ${btn('cult', 'Bế quan 1 tháng', off, !off, String(1 / 12))}${btn('cult', 'Bế quan 1 năm', off, false, '1')}${btn('cult', 'Bế quan tới bình cảnh', off, false, '100')}
     ${btn('rest', 'Tĩnh dưỡng 1 tháng', dead, false, String(1 / 12))}${btn('rest', 'Tĩnh dưỡng 1 năm', dead, false, '1')}
     ${p.injury >= 0.5 ? `<p class="sub">Thương thế ${Math.round(p.injury)}: tĩnh dưỡng ${years(healYears(p))} thì lành.</p>` : ''}</section>
-  ${honDanHtml(run)}
+  ${honDanHtml(run)}${thanCachHtml(run)}
   <section><h2>Bình cảnh</h2>${cucHan(run)
     ? `<p class="mark">Đầy cấp ${hsLevel(p.realm, p.stage)}: cực hạn của người. Không còn hồn hoàn nào nâng lên được nữa; chỉ còn ngưng tụ hồn đan.</p>`
     : peak
@@ -89,6 +92,23 @@ function honDanHtml(run: RunState): string {
     <p class="sub">Mỗi hồn đan làm thân thể mạnh thêm ×${num(HON_DAN_K, 1)}. Có hồn đan thì hồi phục nhanh thêm 50%: thương thế lành nhanh hơn, hồn lực trong trận hồi nhanh hơn. Một hồn đan phi thăng được Thần vị cấp 3, hai hồn đan cấp 2, ba hồn đan cấp 1. Thần giới chưa mở.</p></section>`;
 }
 
+/** Thần: đã thành thần thì tóm tắt; có hồn đan mà chưa thành thần thì mục ngưng tụ thần cách (than_cach.ts). */
+function thanCachHtml(run: RunState): string {
+  const p = run.player, than = p.hs?.than;
+  if (than) {
+    return `<section><h2>Thần vị: ${esc(than.ten)}</h2><p>${than.ke ? 'Kế thừa thần vị' : 'Tự ngưng tụ thần cách, không nhờ truyền thừa'} năm ${Math.floor(than.nam)}. Thần vị cấp ${than.cap}. Thọ không giới hạn.${than.ke ? '' : ` Thần lực: khí huyết, công, thủ +${num(THAN_LUC[than.cap] * 100)}%.`}</p><p class="sub">Phi thăng Thần giới chưa mở (đợt H8).</p></section>`;
+  }
+  if (!honDanOf(p)) return '';
+  const plan = thanCachPlan(run), thao = plan.thao;
+  return `<section><h2>Ngưng tụ thần cách</h2>
+    <p>Không cần kế thừa thần vị: đầy cấp 99, lấy hồn đan làm nền, bế quan ${years(THAN_CACH_YEARS)} ngưng tụ thần cách để bước qua cấp 100. Thành thì thần vị cấp ${plan.cap} (theo số hồn đan), thần lực +${num(THAN_LUC[plan.cap ?? 3] * 100)}%, thọ không giới hạn.</p>
+    <p class="sub">Tỉ lệ thành ${pct(plan.chance)} (càng nhiều hồn đan, tinh thần lực, ngộ tính càng dễ); đốt một cây tiên thảo trợ giúp thì thêm ${pct(THAN_CACH_THAO)}. Hỏng thì thương thế +${HONG_THUONG}, hồn lực tụt về cấp 98, hồn đan còn nguyên.</p>
+    <p><label>Tên thần vị <input id="than_ten" type="text" maxlength="24" placeholder="Ngươi tự đặt"></label></p>
+    <p class="sub">Gợi ý (bấm để điền, sửa tùy ý): ${goiYTen(run).map((t) => btn('thangoi', t, false, false, t)).join(' ')}</p>
+    ${thao.length ? `<p><label>Tiên thảo trợ giúp <select id="than_thao"><option value="">Không dùng</option>${thao.map((id) => `<option value="${id}">${esc(ITEM.get(id)?.name ?? id)}</option>`).join('')}</select></label></p>` : ''}
+    ${btn('thancach', 'Ngưng tụ thần cách', !!plan.block, !plan.block, '', plan.block)}${plan.block ? `<p class="sub">${esc(plan.block)}</p>` : ''}</section>`;
+}
+
 /** Mục hồn cốt trong thẻ Võ hồn: 7 vị trí đã dung hợp, và các khối đang cất. */
 export function honCotHtml(run: RunState): string {
   const hs = run.player.hs!, cot = hs.cot ?? [], tui = hs.cotTui ?? [], dead = !!run.dead;
@@ -97,7 +117,7 @@ export function honCotHtml(run: RunState): string {
     const c = cot[vi];
     const mine = c ? ky.filter((k) => k.ring === c) : [];
     const why = c && tachBlock(run, vi);
-    return `<p>${c ? dot(c.nam) : '<i class="hh" style="display:inline-block;width:.8em;height:.8em;border-radius:50%;border:2px dashed #b9b09c;vertical-align:-.1em"></i>'} <b>${VI_TRI[vi]}</b>: ${c ? `${esc(c.ten)} ${fmt(c.nam)} năm <span class="sub">(${VI_TAC_DUNG[vi]})</span>${laCanh(c) ? ' <span class="good">dạng cánh: bay được</span>' : ''}${mine.map((k) => `<br><span style="margin-left:1.2em">Hồn kỹ <b>${esc(k.ten)}</b>: ${esc(describe(SKILLS[k.id]))}</span>`).join('')}
+    return `<p>${c ? dot(c.nam) : '<i class="hh" style="display:inline-block;width:.8em;height:.8em;border-radius:50%;border:2px dashed #b9b09c;vertical-align:-.1em"></i>'} <b>${VI_TRI[vi]}</b>: ${c ? `${c.than ? `<b class="good">${esc(c.than)} thần trang</b> <span class="sub">(từ ${esc(c.ten)})</span>` : `${esc(c.ten)} ${fmt(c.nam)} năm`} <span class="sub">(${VI_TAC_DUNG[vi]})</span>${laCanh(c) ? ' <span class="good">dạng cánh: bay được</span>' : ''}${mine.map((k) => `<br><span style="margin-left:1.2em">Hồn kỹ <b>${esc(k.ten)}</b>: ${esc(describe(SKILLS[k.id]))}</span>`).join('')}
       <br><span class="sub">Tự tách: thương thế +${TACH_THUONG.tu[vi]} (bị cướp thì +${TACH_THUONG.cuop[vi]}), mất ${years(TACH_YEARS)}.</span> ${btn('tach', 'Tách', dead || !!why, false, String(vi), why || '')}` : `<span class="sub">trống (${VI_TAC_DUNG[vi]})</span>`}</p>`;
   };
   const bag = tui.length ? `<h3>Đang cất (${tui.length})</h3>${tui.map((c, i) => `<p>${dot(c.nam)} ${esc(boneName(c))} <span class="sub">dung hợp mất ${years(fuseYears(c.nam))}${cot[c.vi] ? ', khối cũ ở vị trí này sẽ vỡ' : ''}</span> ${btn('fuse', 'Dung hợp', dead, false, String(i))}</p>`).join('')}` : '';

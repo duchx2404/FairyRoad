@@ -40,6 +40,7 @@ export function honDanPlan(run: RunState): HonDanPlan {
   if (run.dead) return { ...plan, block: 'Kiếp này đã hết.' };
   if (!p.hs) return { ...plan, block: 'Không phải hồn sư.' };
   if (have >= HON_DAN_MAX) return { ...plan, block: `Đã đủ ${HON_DAN_MAX} hồn đan.` };
+  if (p.hs.than) return { ...plan, block: 'Đã là Thần: hồn đan đã hóa vào thần cách.' };
   if (!cucHan(run)) return { ...plan, block: `Phải đầy cấp 99 mới ngưng tụ được hồn đan (đang cấp ${hsLevel(p.realm, p.stage)}).` };
   if (p.injury >= THUONG_CHAN) return { ...plan, block: `Thương thế ${Math.round(p.injury)}: phải tĩnh dưỡng cho bớt dưới ${THUONG_CHAN} mới ngưng tụ được.` };
   return plan;

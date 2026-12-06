@@ -25,7 +25,8 @@ export type StateId =
   | 'phan_don' // trúng đòn thì dội lại v phần trăm khí huyết vừa mất cho kẻ đánh
   | 'thon_luc' // đỡ v phần trăm sức đòn, mỗi đòn hứng vào hóa thành công (cuồng)
   | 'tai_sinh' // gục trong thời gian còn lại thì đứng dậy với v phần trăm khí huyết
-  | 'ky_sinh'; // cuối lượt mất v khí huyết, người gieo (by) hồi bằng ấy
+  | 'ky_sinh' // cuối lượt mất v khí huyết, người gieo (by) hồi bằng ấy
+  | 'thieu'; // thiêu đốt: cuối lượt mất v khí huyết, khí huyết hồi chỉ được một nửa; Giải Độc Tán không gỡ
 
 export interface UnitState {
   id: StateId;
@@ -136,6 +137,14 @@ export interface Unit {
   cot?: (Cot | null)[];
   npc?: string; // id NPC thật (luận bàn)
   player?: boolean;
+  /** Sát thương nhận vào giảm phần này (tiên thảo Kỳ Nhung Thông Thiên Cúc). */
+  giam?: number;
+  /** Trạng thái không dính (tiên thảo: bách độc bất xâm, băng hỏa bất xâm; người mang lửa không bị thiêu). */
+  mien?: StateId[];
+  /** Mang lửa (võ hồn, hồn thú): đòn trúng có thể gây thiêu đốt. */
+  lua?: boolean;
+  /** Đạo lữ của người chơi đánh cùng: còn đứng thì người chơi dùng được Võ Hồn Dung Hợp Kỹ. */
+  daoLu?: boolean;
   realm: number;
   stage: number;
   el?: El;
@@ -178,21 +187,39 @@ export type BattleEnd = 'thang' | 'thua' | 'thoat' | 'hoa';
 
 /** Kết quả trận quay lại chuyện đã gây ra nó. */
 export type BattleCause =
-  | { by: 'san' } // dò sào huyệt, săn yêu
+  | { by: 'san'; ket?: string } // dò sào huyệt, săn yêu; ket: nhân vật truyện cùng đánh (cơ duyên kết giao, H6b)
   | { by: 'duong' } // bị chặn giữa đường
   | { by: 'luan'; npc: string } // luận bàn, không chết
   | { by: 'tong'; job: 'san' | 'gac'; place: string; cong: number } // việc tông, thắng mới có công
-  | { by: 'su_kien'; event: string; choice: number; npc?: string; npc2?: string; from?: string };
+  | { by: 'su_kien'; event: string; choice: number; npc?: string; npc2?: string; from?: string }
+  | { by: 'thay'; thay: string } // hồn sư: thầy học viện dẫn đi săn, không chết
+  | { by: 'dai_tai'; vong: number } // hồn sư: Đại tái tinh anh, đánh cùng chiến đội
+  // hồn sư: đấu hồn trường; cuoc = kim tự cược vào mình, doi = đấu đôi, nhom = đấu đội (số người), thach = khiêu chiến người trên bảng
+  | { by: 'dau_hon'; cuoc: number; doi?: boolean; nhom?: number; thach?: string }
+  // hồn sư: tông môn / Võ Hồn Điện; viec = khao (khảo hạch), san, gac, truy, tran; cong = cống hiến và công tích khi thắng
+  | { by: 'tong_hs'; viec: string; cong: number; fac: string }
+  | { by: 'phuc_kich' } // hồn sư: Võ Hồn Điện phục kích Tiểu Vũ ở Tinh Đấu năm 1014, người chơi ra tay (hoa_hinh.ts)
+  | { by: 'truy_sat' } // hồn sư: người chơi hóa hình đã lộ, Võ Hồn Điện truy sát (hoa_hinh.ts)
+  | { by: 'khao'; so: number } // hồn sư: khảo thứ `so` của Hải Thần Cửu Khảo (hai_than.ts)
+  | { by: 'song_than'; tran: 1 | 2 } // hồn sư: Song Thần Chi Chiến của người chơi, trận 1 Thiên Sứ, trận 2 Giáo Hoàng (hai_than.ts)
+  | { by: 'la_sat' } // hồn sư: vào thức hải Bỉ Bỉ Đông đánh La Sát thần niệm (la_sat.ts)
+  | { by: 'ho_gia' }; // hồn sư: Song Thần, đứng về phía Giáo Hoàng đánh Đường Tam (la_sat.ts)
 
 export interface BattleState {
   cause: BattleCause;
   place: string;
   lethal: boolean; // sinh tử hay luận bàn
   noFlee?: boolean;
+  /** Thua là chết chắc, không có may giữ được hơi thở (Song Thần Chi Chiến). */
+  chet?: boolean;
+  /** Trụ đủ số hiệp này mà người chơi còn đứng là thắng (khảo "một nén nhang"). */
+  tru?: number;
   round: number;
   units: Unit[];
   used: string[]; // chiêu đã dùng trong hiệp này
   itemUsed?: boolean;
+  /** Hồn đạo khí đã bắn trong trận này (mỗi món một phát). */
+  sung?: string[];
   guard?: boolean; // đang thủ thế điều tức
   burns: number; // số lần đốt thọ
   burnYears: number;
@@ -212,7 +239,7 @@ export interface BattleState {
 /** Thao tác của người chơi trong trận. */
 export type BattleAct =
   | { do: 'chieu'; id: string; target?: string } // id 'thuong' = đòn thường
-  | { do: 'vat'; id: string }
+  | { do: 'vat'; id: string; target?: string } // target: kẻ nhận ám khí / phát bắn hồn đạo khí
   | { do: 'dieu_tuc' }
   | { do: 'dot_tho' }
   | { do: 'uy_ap' }

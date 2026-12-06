@@ -93,6 +93,9 @@ const list: SkillDef[] = [
   { id: 'y_phong', name: 'Liệt Phong Yêu Trảo', about: 'Vuốt gió ba liên hoàn.', kind: 'lien', el: 'phong', mult: 0.7, hits: 3, cost: 5, fx: 'phong' },
   { id: 'y_anh', name: 'Phong Dực Hóa Ảnh', about: 'Đôi cánh hóa tàn ảnh, né đòn kế.', kind: 'trang_thai', el: 'phong', mult: 0, cost: 4, cooldown: 4, state: { id: 'phan_than', turns: 1, v: 0, chance: 1, self: true }, fx: 'phong' },
   { id: 'y_phach', name: 'Thôn Hồn Đoạt Phách', about: 'Hút một phần hồn phách.', kind: 'danh', mult: 1.6, leech: 0.25, cost: 6, cooldown: 1, state: { id: 'so', turns: 2, v: 20, chance: 0.5 }, fx: 'phong' },
+
+  // Hồn sư: đạo lữ cùng trận (src/core/dao_lu.ts). Tên hiện theo hai võ hồn.
+  { id: 'dung_hop', name: 'Võ Hồn Dung Hợp Kỹ', about: 'Hai võ hồn của đạo lữ hòa làm một, đánh mọi kẻ địch; chỉ dùng được khi đạo lữ còn đứng trong trận.', kind: 'danh', mult: 2.6, cost: 10, aoe: true, cooldown: 4, ult: true, fx: 'tk_kiem' },
 ];
 
 /** Chiêu học từ sách: mới học chỉ phát huy một nửa mà vẫn phải hơn đòn thường, nên mức trọn cao hơn hẳn. */

@@ -5,6 +5,7 @@ import { describe } from '../core/hon_ky.ts';
 import type { BattleAct, BattleBeat, BattleState, SkillDef, StateId, Unit, UnitState } from '../core/battle-types.ts';
 import type { Game } from '../core/game.ts';
 import type { RunState } from '../core/state.ts';
+import { tienNote } from '../core/tien.ts';
 import { FX, PORTRAITS, SPRITES, type Fx, type LookId, type PoseId, type Sprite } from '../data/art.ts';
 import { HINH_HS } from '../data/art_hon_su.ts';
 import { VO_HON_HINH, type VoHonHinh } from '../data/vo_hon_hinh.ts';
@@ -36,6 +37,7 @@ const calm = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').match
 
 /** Ký hiệu trạng thái trên lưới 16; xấu nền đỏ, tốt nền xanh. */
 const STATE_D: Record<StateId, string> = {
+  thieu: 'M8 1c1 2.500 4.500 4 4.500 8a4.500 4.500 0 0 1-9 0c0-1.800.8-3 1.800-4 0 1.300.6 2.200 1.400 2.500C6.200 5.500 6.800 3 8 1zm0 8.500c-.9 1-1.500 1.800-1.500 2.800a1.500 1.500 0 0 0 3 0c0-1-.6-1.800-1.500-2.800z',
   doc: 'M8 1.500c3 4 4.500 6 4.500 8.500a4.500 4.500 0 0 1-9 0C3.500 7.500 5 5.500 8 1.500zM6 9.500a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm3.500 1.500a1 1 0 1 0 0 2 1 1 0 0 0 0-2z',
   chay_mau: 'M5 1c1.800 2.500 2.700 3.800 2.700 5.200a2.700 2.700 0 0 1-5.400 0C2.300 4.800 3.200 3.500 5 1zm6 5c2 2.800 3 4.200 3 5.800a3 3 0 0 1-6 0C8 10.200 9 8.800 11 6z',
   choang: 'M8 1l1.600 4.200L14 4l-2.300 3.800L15 11l-4.500.2L8 15l-2.500-3.800L1 11l3.300-3.200L2 4l4.400 1.200z',
@@ -480,7 +482,7 @@ export class BattleView {
     if (!box.hidden) return;
     const s = b.spoils, u = this.me, lost = Math.round((1 - u.hp / u.maxHp) * 100);
     const spar = b.cause.by === 'luan', name = { thang: spar ? 'Thắng nửa chiêu' : 'Thắng trận', thua: spar ? 'Nhận thua' : 'Ngã xuống', thoat: 'Thoát thân', hoa: 'Bất phân thắng bại' }[b.end];
-    const gain = s ? [...(s.stones ? [`Linh thạch +${num(s.stones)}`] : []), ...(s.exp ? [`Tu vi +${String(Math.round(s.exp * 1000) / 10).replace('.', ',')}%`] : []), ...(b.end === 'thang' && b.cause.by === 'tong' ? [`Công đóng góp +${num(b.cause.cong)}`] : []), ...s.items.map(([id, n]) => `${this.game.items.get(id)?.name ?? id} +${n}`)] : [];
+    const gain = s ? [...(s.stones ? [tienNote(s.stones)] : []), ...(s.exp ? [`${this.run.player.hs ? 'Hồn lực' : 'Tu vi'} +${String(Math.round(s.exp * 1000) / 10).replace('.', ',')}%`] : []), ...(b.end === 'thang' && b.cause.by === 'tong' ? [`Công đóng góp +${num(b.cause.cong)}`] : []), ...s.items.map(([id, n]) => `${this.game.items.get(id)?.name ?? id} +${n}`)] : [];
     box.innerHTML = `<div class="cuon ${b.end}" role="dialog" aria-label="${name}"><h2>${name}</h2><p>${{ thang: `Sau ${b.round} hiệp, sân đấu lặng đi.`, thua: b.lethal ? 'Sống chết giờ nhờ khí vận.' : spar ? 'Đối phương dừng tay đúng lúc.' : 'Ngươi không đứng dậy nổi, nhưng giữ được mạng.', thoat: 'Tiếng gió rít bên tai, phía sau không còn ai đuổi.', hoa: 'Hai bên kiệt sức, không ai hạ được ai.' }[b.end]}</p>
       ${gain.length ? `<ul>${gain.map((g) => `<li>${esc(g)}</li>`).join('')}</ul>` : ''}
       <p class="sub">${lost > 0 ? `Mất ${lost}% khí huyết.` : 'Không hề hấn gì.'}${b.burnYears ? ` Đã đốt ${b.burnYears} năm thọ nguyên.` : ''}</p><button type="button" class="chinh" data-id="dong" data-do="dong"><b>Tiếp tục</b><kbd>Enter</kbd></button></div>`;
@@ -533,7 +535,7 @@ export class BattleView {
     if (d.toc) { this.speed = Number(d.toc); try { localStorage.setItem(KEY, JSON.stringify({ speed: this.speed })); } catch { /* không lưu được thì thôi */ } this.tray(); }
     else if (d.key) this.pick(d.key);
     else if (d.skill) this.skill(d.skill);
-    else if (d.vat) { if (this.playing) this.flush(); this.act({ do: 'vat', id: d.vat }); }
+    else if (d.vat) { if (this.playing) this.flush(); this.act({ do: 'vat', id: d.vat, ...(this.target && { target: this.target }) }); }
     else if (d.do) this.doAct(d.do);
   }
   private key(e: KeyboardEvent): void {
@@ -642,7 +644,7 @@ export class BattleView {
       case 'chieu': await this.cast(x); break;
       case 'mat': {
         if (s) s.hp = Math.max(0, s.hp - (x.v ?? 0));
-        const tick = x.state === 'doc' || x.state === 'chay_mau';
+        const tick = x.state === 'doc' || x.state === 'chay_mau' || x.state === 'thieu';
         if (x.to) {
           this.fly(x.to, `−${num(x.v ?? 0)}`, `${x.crit ? 'bao' : ''} ${tick ? 'doc' : ''}`, (x.em ?? 1) > 1 ? 'đòn nặng' : (x.em ?? 1) < 1 ? 'đòn nhẹ' : x.crit ? 'bạo kích' : '');
           this.hit(x.to, !!x.crit);

@@ -14,9 +14,25 @@ import { keyed, Rng } from './rng.ts';
 import { KEY, load, LOST, openSave, pack, save, type Store } from './save.ts';
 import { doSectJob, examInfo, leaveSect, library, sectJobs, takeBook, takeExam, type ExamInfo, type LibraryView, type SectJob, type SectJobId } from './sect.ts';
 import { equip, equipBlock, inUse, learn, learnBlock, unequip } from './study.ts';
-import { addLog, createRun, PlayerError, type Ctx, type NewRun, type Outcome, type RunState } from './state.ts';
+import { addLog, createRun, PlayerError, type Ctx, type NewRun, type NpcState, type Outcome, type RunState } from './state.ts';
 import { absorb, absorbPlan, fitBlock, fitCap, ringColor, type AbsorbPlan, type Day } from './hon_su.ts';
 import { discover, travel } from './travel.ts';
+import { choRoiDoi, daiTaiDanh, daiTaiInfo, moiBlock, moiVaoDoi, nhapHoc, nhapHocInfo, thaySan, thaySanInfo, thoiHoc, type DaiTai, type NhapHoc, type ThaySan } from './hoc_vien.ts';
+import type { Huong } from '../data/hon_su/kieu.ts';
+import { banCot, banCotBlock, dangMac, hacCot, hangAt, mac, macBlock, mua, muaCot, thao, type CotBan } from './cho.ts';
+import { roundTien } from './tien.ts';
+import { dangKy, dauHonInfo, khieuChien, lenDai, thachBlock, type DauHonInfo } from './dau_hon.ts';
+import { doiCong, giaNhap, hoSanInfo, khoTong, lamViec, nhoHoSan, roiTong, thangBac, thangBlock, tongInfo, viecList, type DoiHang, type HoSanInfo, type TongInfo, type Viec, type ViecId } from './tong_hs.ts';
+import { chungKien, GIAI_DOC_TIME, giaiDoc, giaiDocInfo, haiThanInfo, mocTai, mocXem, nhanHaiThan, tangTuongTu, thatQuaiInfo, tuLapDoi, tuongTuInfo, vaoThatQuai, XEM_TIME } from './truyen.ts';
+import type { MocDef } from '../data/hon_su/dau_la_1.ts';
+import { CAU_TU_TIME, cauTu, cauTuBlock, doiDiCung, ketBlock, ketDaoLu, quaBlock, tangQua } from './dao_lu.ts';
+import { apBanDo } from './bien_co.ts';
+import { ngungThanCach, thanCachPlan, type ThanCachPlan } from './than_cach.ts';
+import { khaoInfo, songThan, songThanInfo, thuKhao, type KhaoInfo, type SongThanInfo } from './hai_than.ts';
+import { haiHoaSat, hoaSatInfo, hoGia, hoGiaInfo, laSat, laSatInfo, type HoGiaInfo, type LaSatViec, type LaSatViecInfo } from './la_sat.ts';
+import { deTuSan, deTuSanInfo, moiInfo, nhanMoi, type ThaySanBbd } from './de_tu.ts';
+import { aNgan, aNganViec, hienTeAi, hienTeCho, layVongCho, phucKich, phucKichInfo, truySat, vongChoBlock, type ANganViec, type PhucKichInfo } from './hoa_hinh.ts';
+import { anTienThao, bangHoaInfo, haiTienThao, HAI_TIME, nemHuyetTri, nemHuyetTriBlock, type BangHoaInfo } from './tien_thao.ts';
 import type { World } from './world.ts';
 import { potency } from '../data/items.ts';
 import { REALMS } from '../data/realms.ts';
@@ -26,14 +42,29 @@ export interface ItemDef {
   name: string;
   about: string;
   price: number; // giá bán cho tiệm, tuyệt đối
-  kind?: 'duoc' | 'lieu' | 'sach';
+  /** Hồn sư (src/data/hon_su/hang.ts): thuoc, vat_lieu, am_khi, vu_khi, giap, hdk (hồn đạo khí). */
+  kind?: 'duoc' | 'lieu' | 'sach' | 'thuoc' | 'vat_lieu' | 'am_khi' | 'vu_khi' | 'giap' | 'hdk';
   base?: string; // mã gốc, chung cho bốn phẩm
   grade?: number; // phẩm 1..4
   book?: string; // mã sách trong data/books.ts
   use?: Effect[];
   flag?: string; // dùng một lần, giữ hiệu lực tới khi xài
-  /** Công dụng trong trận: hồi, dựng khiên (phần khí huyết tối đa), xoá hoảng sợ, mê hoặc, câm lặng. */
-  fight?: { heal?: number; shield?: number; clear?: boolean };
+  /** Công dụng trong trận: hồi, dựng khiên (phần khí huyết tối đa), xoá hoảng sợ, mê hoặc, câm lặng;
+   *  hồn sư thêm: hồi hồn lực (phần tối đa), giải độc, ném một đòn (phần công), gây độc. */
+  /** nguyen: không nhạt theo cảnh giới; docV: độc mỗi lượt theo phần công (mặc định 0,3). */
+  fight?: { heal?: number; shield?: number; clear?: boolean; mp?: number; giai?: boolean; dmg?: number; doc?: boolean; aoe?: boolean; nguyen?: boolean; docV?: number };
+  /** Hồn sư: tiên thảo Băng Hỏa Lưỡng Nghi Nhãn (mã trong tien_thao.ts); dùng = ăn (core/tien_thao.ts). */
+  tienThao?: string;
+  /** Vật của thế giới hồn sư. */
+  hs?: boolean;
+  /** Hồn sư: giá mua ở tiệm (kim hồn tệ) và loại tiệm bán; nn = chỉ bán ở Nhật Nguyệt. */
+  gia?: number;
+  tiem?: 'thuoc' | 'binh' | 'hdk' | 'hac';
+  nn?: boolean;
+  /** Ám khí tự bắn trước trận sinh tử: phần công. */
+  truoc?: number;
+  /** Trang bị hồn sư: ô, cộng chỉ số (phần), hồn đạo khí: khiên đầu trận, một phát mỗi trận (phần công, cả đội), đi đường nhanh. */
+  trang?: { o: 'vu_khi' | 'giap' | 'hdk'; /** Thần khí: không nhạt theo cảnh giới. */ than?: boolean; atk?: number; def?: number; speed?: number; shield?: number; dmg?: number; aoe?: boolean; di?: number };
 }
 
 /** Số năm mất cho một lần săn yêu, một lần luận bàn, theo nhịp cảnh giới. */
@@ -83,6 +114,7 @@ export class Game {
       this.run = undefined;
       this.message = `Kiếp cũ thuộc thế giới khác, bản gốc được giữ ở ${LOST}.`;
     }
+    apBanDo(this.world, this.run);
   }
 
   private fits(run: RunState): boolean {
@@ -97,6 +129,7 @@ export class Game {
     return true;
   }
   private ctx(run: RunState): Ctx {
+    apBanDo(this.world, run); // bản đồ đổi theo biến cố của kiếp này (bien_co.ts)
     return { run, rng: new Rng(run.rng), events: this.events, world: this.world, news: new Map() };
   }
 
@@ -129,7 +162,9 @@ export class Game {
       const ctx = this.ctx(run);
       // Hồn hoàn chỉ chờ tới việc kế tiếp: làm việc khác là để nó tan. Hồn thú có tên vừa gặp cũng bỏ đi.
       if (run.vong && !ring) {
-        addLog(ctx, `Hồn hoàn ${ringColor(run.vong.nam)} của ${run.vong.ten} tan mất.`);
+        // Hồn hoàn hiến tế (hoa_hinh.ts) không tan: cất lại.
+        if (run.vong.hienTe && run.player.hs) (run.player.hs.vongCho ??= []).unshift(run.vong);
+        else addLog(ctx, `Hồn hoàn ${ringColor(run.vong.nam)} của ${run.vong.ten} tan mất.`);
         delete run.vong;
       }
       if (run.thuTen && !ring) delete run.thuTen;
@@ -145,6 +180,8 @@ export class Game {
         throw e;
       }
       this.message = e.message;
+    } finally {
+      apBanDo(this.world, this.run); // hoàn tác thì bản đồ về như kiếp đã lưu
     }
     this.emit();
     return ok;
@@ -163,6 +200,7 @@ export class Game {
     setup?.(run);
     this.message = undefined;
     this.commit(run);
+    apBanDo(this.world, run);
     this.emit();
   }
   cultivate(years: number): boolean {
@@ -215,6 +253,13 @@ export class Game {
       ngungDan(c);
     });
   }
+  /** Tự thành thần: bế quan ngưng tụ thần cách (than_cach.ts). */
+  thanCachPlan(thao?: string): ThanCachPlan | undefined {
+    return this.run && thanCachPlan(this.run, thao);
+  }
+  ngungThanCach(ten: string, thao?: string): boolean {
+    return this.act((c) => ngungThanCach(c, ten, thao));
+  }
   /** Kẻ vừa thua còn mang hồn cốt: cướp khối thứ i, hoặc (không có i) thôi. */
   robBone(i?: number): boolean {
     return this.act((c) => {
@@ -242,7 +287,7 @@ export class Game {
   visit(id: string): boolean {
     return this.act((c) => {
       const n = c.run.npcs[id];
-      if (!n?.alive || n.place !== c.run.place) throw new PlayerError('Người này không ở đây.');
+      if (!n?.alive || n.an || n.place !== c.run.place) throw new PlayerError('Người này không ở đây.');
       meet(c, id);
     });
   }
@@ -250,6 +295,7 @@ export class Game {
     return this.act((c) => {
       travel(c, to);
       openDue(c);
+      truySat(c);
     });
   }
   battle(act: BattleAct): boolean {
@@ -268,6 +314,199 @@ export class Game {
       if (cap && fitBlock(c.run, c.world)) throw new PlayerError(fitBlock(c.run, c.world)!);
       passTime(c, huntYears(c.run.player.realm) * (fit ? 3 : 1));
       if (!c.run.dead) startHunt(c, cap);
+    });
+  }
+  // ---------- Học viện (hồn sư) ----------
+  nhapHocInfo(): NhapHoc | undefined {
+    return this.run && nhapHocInfo(this.run, this.world);
+  }
+  nhapHoc(cong = false): boolean {
+    return this.act((c) => nhapHoc(c, cong));
+  }
+  thoiHoc(): boolean {
+    return this.act(thoiHoc);
+  }
+  thaySanInfo(): ThaySan | undefined {
+    return this.run && thaySanInfo(this.run, this.world);
+  }
+  thaySan(loai: string, nam: number, huong: Huong): boolean {
+    return this.act((c) => thaySan(c, loai, nam, huong));
+  }
+  daiTaiInfo(): DaiTai | undefined {
+    return this.run && daiTaiInfo(this.run, this.world);
+  }
+  daiTai(): boolean {
+    return this.act(daiTaiDanh);
+  }
+  // ---------- Tuyến truyện Đấu La 1 (hồn sư) ----------
+  /** Chuyện lớn đang diễn ra ở chỗ đang đứng. */
+  mocTai(): MocDef[] {
+    return this.run && !this.run.dead ? mocTai(this.run, this.run.place) : [];
+  }
+  /** Giải độc giúp nhân vật truyện mang độc (cơ duyên kết giao); undefined = người này không cần. */
+  giaiDocInfo(id: string): { thuoc?: string; block?: string } | undefined {
+    return this.run && giaiDocInfo(this.run, id);
+  }
+  giaiDoc(id: string): boolean {
+    return this.act((c) => {
+      const info = giaiDocInfo(c.run, id);
+      if (!info) throw new PlayerError('Người này không cần giải độc.');
+      if (info.block) throw new PlayerError(info.block);
+      passTime(c, GIAI_DOC_TIME);
+      if (!c.run.dead) giaiDoc(c, id);
+    });
+  }
+  /** Băng Hỏa Lưỡng Nghi Nhãn: cây còn, độc hoa vòng ngoài, lý do chưa vào được. */
+  bangHoaInfo(): BangHoaInfo | undefined {
+    return this.run && bangHoaInfo(this.run);
+  }
+  haiTienThao(id: string): boolean {
+    return this.act((c) => {
+      const info = bangHoaInfo(c.run);
+      if (info?.block) throw new PlayerError(info.block);
+      passTime(c, HAI_TIME);
+      if (!c.run.dead) haiTienThao(c, id);
+    });
+  }
+  nemHuyetTriBlock(): string | undefined {
+    return this.run ? nemHuyetTriBlock(this.run) : 'Chưa có kiếp nào.';
+  }
+  nemHuyetTri(): boolean {
+    return this.act(nemHuyetTri);
+  }
+  // ---------- Đạo lữ (hồn sư) ----------
+  ketBlock(id: string): string | undefined {
+    return this.run ? ketBlock(this.run, id) : 'Chưa có kiếp nào.';
+  }
+  ketDaoLu(id: string): boolean {
+    return this.act((c) => ketDaoLu(c, id));
+  }
+  doiDiCung(id: string): boolean {
+    return this.act((c) => doiDiCung(c, id));
+  }
+  quaBlock(id: string): string | undefined {
+    return this.run ? quaBlock(this.run, id) : 'Chưa có kiếp nào.';
+  }
+  tangQua(id: string): boolean {
+    return this.act((c) => tangQua(c, id));
+  }
+  cauTuBlock(id: string): string | undefined {
+    return this.run ? cauTuBlock(this.run, id) : 'Chưa có kiếp nào.';
+  }
+  /** Ở cùng đạo lữ một năm: một nửa khả năng có con. */
+  cauTu(id: string): boolean {
+    return this.act((c) => {
+      const why = cauTuBlock(c.run, id);
+      if (why) throw new PlayerError(why);
+      passTime(c, CAU_TU_TIME);
+      if (c.run.dead) return;
+      if (!c.run.npcs[id]?.alive) throw new PlayerError('Đạo lữ đã mất.');
+      cauTu(c, id);
+    });
+  }
+  tuongTuInfo(id: string): { block?: string } | undefined {
+    return this.run && tuongTuInfo(this.run, id);
+  }
+  tangTuongTu(id: string): boolean {
+    return this.act((c) => tangTuongTu(c, id));
+  }
+  /** Năm 1006 ở Sử Lai Khắc: gia nhập Thất Quái (duBi = người lùi làm dự bị) hay tự lập đội. */
+  thatQuaiInfo(): { giu: NpcState[]; block?: string } | undefined {
+    return this.run && thatQuaiInfo(this.run);
+  }
+  vaoThatQuai(duBi?: string): boolean {
+    return this.act((c) => vaoThatQuai(c, duBi));
+  }
+  tuLapDoi(): boolean {
+    return this.act(tuLapDoi);
+  }
+  haiThanInfo(): { block?: string } | undefined {
+    return this.run && haiThanInfo(this.run);
+  }
+  nhanHaiThan(): boolean {
+    return this.act((c) => {
+      const info = haiThanInfo(c.run);
+      if (info?.block) throw new PlayerError(info.block);
+      passTime(c, XEM_TIME);
+      if (!c.run.dead) nhanHaiThan(c);
+    });
+  }
+  // ---------- Hải Thần Cửu Khảo, Song Thần (hai_than.ts) ----------
+  khaoInfo(): KhaoInfo | undefined {
+    return this.run && khaoInfo(this.run);
+  }
+  thuKhao(): boolean {
+    return this.act(thuKhao);
+  }
+  songThanInfo(): SongThanInfo | undefined {
+    return this.run && songThanInfo(this.run);
+  }
+  songThan(): boolean {
+    return this.act(songThan);
+  }
+  // ---------- Nhánh Võ Hồn Điện: cứu Bỉ Bỉ Đông (la_sat.ts) ----------
+  laSatInfo(): LaSatViecInfo[] {
+    return this.run ? laSatInfo(this.run) : [];
+  }
+  laSat(viec: LaSatViec): boolean {
+    return this.act((c) => laSat(c, viec));
+  }
+  hoaSatInfo(): { doc: number; block?: string } | undefined {
+    return this.run && hoaSatInfo(this.run);
+  }
+  haiHoaSat(): boolean {
+    return this.act(haiHoaSat);
+  }
+  hoGiaInfo(): HoGiaInfo | undefined {
+    return this.run && hoGiaInfo(this.run);
+  }
+  hoGia(): boolean {
+    return this.act(hoGia);
+  }
+  // ---------- Đệ tử Bỉ Bỉ Đông (de_tu.ts) ----------
+  moiDeTuInfo(): { block?: string } | undefined {
+    return this.run && moiInfo(this.run);
+  }
+  nhanMoiDeTu(nhan: boolean): boolean {
+    return this.act((c) => nhanMoi(c, nhan));
+  }
+  deTuSanInfo(): ThaySanBbd | undefined {
+    return this.run && deTuSanInfo(this.run);
+  }
+  deTuSan(loai: string, nam: number, huong: Huong): boolean {
+    return this.act((c) => deTuSan(c, loai, nam, huong));
+  }
+  // ---------- Hồn thú hóa hình (hoa_hinh.ts) ----------
+  phucKichInfo(): PhucKichInfo | undefined {
+    return this.run && phucKichInfo(this.run);
+  }
+  phucKich(): boolean {
+    return this.act(phucKich);
+  }
+  vongChoBlock(): string | undefined {
+    return this.run ? vongChoBlock(this.run) : 'Chưa có kiếp nào.';
+  }
+  layVongCho(): boolean {
+    return this.act(layVongCho);
+  }
+  aNganViec(): { viec: ANganViec; block?: string }[] {
+    return this.run ? aNganViec(this.run) : [];
+  }
+  aNgan(viec: ANganViec): boolean {
+    return this.act((c) => aNgan(c, viec));
+  }
+  hienTeAi(): NpcState[] {
+    return this.run ? hienTeAi(this.run) : [];
+  }
+  hienTe(id: string): boolean {
+    return this.act((c) => hienTeCho(c, id));
+  }
+  xemMoc(id: string): boolean {
+    return this.act((c) => {
+      if (c.run.active) throw new PlayerError('Đang có việc dở.');
+      const m = mocXem(c.run, id);
+      passTime(c, XEM_TIME);
+      if (!c.run.dead) chungKien(c, m);
     });
   }
   /** Niên hạn an toàn của vòng kế tiếp nếu đang ở bình cảnh. */
@@ -371,6 +610,8 @@ export class Game {
     return this.act((c) => {
       const item = this.items.get(id), p = c.run.player;
       if (!item || !(p.bag[id] > 0)) throw new PlayerError('Không có vật này.');
+      // Tiên thảo: ăn (tien_thao.ts).
+      if (item.tienThao) return anTienThao(c, item.tienThao);
       if (!item.use && !item.flag) throw new PlayerError('Vật này không dùng trực tiếp được.');
       if (item.flag && c.run.flags[item.flag]) throw new PlayerError('Dược lực lần trước vẫn còn.');
       const k = potency(id, p.realm);
@@ -399,6 +640,7 @@ export class Game {
     if (item.kind === 'sach' && !shopLevel(kind)) return 'Sách chỉ bán được ở phường thị, thành, kinh đô.';
     if (!MARKETS.includes(kind)) return 'Phải tới trấn, thành hoặc phường thị mới bán được.';
     if (inUse(run.player, id) && run.player.bag[id] <= 1) return 'Sách đang vận hành.';
+    if (dangMac(run.player, id) && run.player.bag[id] <= 1) return 'Đang đeo, tháo ra trước.';
     return undefined;
   }
   sell(id: string): boolean {
@@ -406,8 +648,95 @@ export class Game {
       const why = this.sellBlock(id);
       if (why) throw new PlayerError(why);
       giveItem(c, id, -1);
-      c.run.player.stones += this.price(id);
+      c.run.player.stones = roundTien(c.run.player.stones + this.price(id));
     });
+  }
+  // ---------- Đấu hồn trường (hồn sư) ----------
+  dauHonInfo(): DauHonInfo | undefined {
+    return this.run && dauHonInfo(this.run, this.world);
+  }
+  dangKyDauHon(bietHieu: string): boolean {
+    return this.act((c) => dangKy(c, bietHieu));
+  }
+  lenDai(cuoc = 0, ban?: string): boolean {
+    return this.act((c) => lenDai(c, cuoc, ban));
+  }
+  thachBlock(id: string): string | undefined {
+    return this.run ? thachBlock(this.run, this.world, id) : 'Chưa có kiếp nào.';
+  }
+  khieuChien(id: string, cuoc = 0): boolean {
+    return this.act((c) => khieuChien(c, id, cuoc));
+  }
+  moiBlock(id: string): string | undefined {
+    return this.run ? moiBlock(this.run, this.world, id) : 'Chưa có kiếp nào.';
+  }
+  moiVaoDoi(id: string): boolean {
+    return this.act((c) => moiVaoDoi(c, id));
+  }
+  choRoiDoi(id: string): boolean {
+    return this.act((c) => choRoiDoi(c, id));
+  }
+  // ---------- Tông môn, Võ Hồn Điện (hồn sư) ----------
+  tongInfo(): TongInfo | undefined {
+    return this.run && tongInfo(this.run, this.world);
+  }
+  giaNhap(): boolean {
+    return this.act(giaNhap);
+  }
+  roiTong(): boolean {
+    return this.act(roiTong);
+  }
+  thangBlock(): string | undefined {
+    return this.run ? thangBlock(this.run, this.world) : 'Chưa có kiếp nào.';
+  }
+  thangBac(): boolean {
+    return this.act(thangBac);
+  }
+  viecList(): Viec[] {
+    return this.run ? viecList(this.run, this.world) : [];
+  }
+  lamViec(id: ViecId): boolean {
+    return this.act((c) => lamViec(c, id));
+  }
+  khoTong(): DoiHang[] {
+    return this.run ? khoTong(this.run, this.world) : [];
+  }
+  doiCong(id: string): boolean {
+    return this.act((c) => doiCong(c, id));
+  }
+  hoSanInfo(): HoSanInfo | undefined {
+    return this.run && hoSanInfo(this.run, this.world);
+  }
+  nhoHoSan(loai: string, nam: number, huong: Huong): boolean {
+    return this.act((c) => nhoHoSan(c, loai, nam, huong));
+  }
+  // ---------- Chợ, trang bị (hồn sư) ----------
+  hangAt(): ReturnType<typeof hangAt> {
+    return this.run ? hangAt(this.run, this.world) : [];
+  }
+  mua(id: string): boolean {
+    return this.act((c) => mua(c, id));
+  }
+  hacCot(): CotBan[] {
+    return this.run ? hacCot(this.run, this.world) : [];
+  }
+  muaCot(i: number): boolean {
+    return this.act((c) => muaCot(c, i));
+  }
+  banCotBlock(i: number): string | undefined {
+    return this.run ? banCotBlock(this.run, this.world, i) : 'Chưa có kiếp nào.';
+  }
+  banCot(i: number): boolean {
+    return this.act((c) => banCot(c, i));
+  }
+  macBlock(id: string): string | undefined {
+    return this.run ? macBlock(this.run, id) : 'Chưa có kiếp nào.';
+  }
+  mac(id: string): boolean {
+    return this.act((c) => mac(c, id));
+  }
+  thao(id: string): boolean {
+    return this.act((c) => thao(c, id));
   }
   exportSave(): string | undefined {
     return this.run && pack(this.run);
@@ -423,6 +752,7 @@ export class Game {
     } catch (e) {
       this.message = e instanceof Error ? e.message : String(e);
     }
+    apBanDo(this.world, this.run);
     this.emit();
   }
 }

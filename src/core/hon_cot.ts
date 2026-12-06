@@ -21,7 +21,13 @@ const VI_W = [16, 16, 16, 16, 16, 16, 4];
 /** Một khối hồn cốt. */
 export interface Cot extends Ring {
   vi: number; // 0..6
+  /** Đã hóa thần trang của thần vị này (vd Hải Thần, khảo 9 của Hải Thần Cửu Khảo). */
+  than?: string;
 }
+/** Bậc sức của một khối thần trang (hồn cốt thường tối đa bậc 4 ở trăm vạn năm). Đề xuất. */
+export const THAN_TRANG_BAC = 6;
+/** Đủ sáu món thần trang thân thể cùng một thần vị: mọi chỉ số thêm ngần này phần. Đề xuất. */
+export const THAN_TRANG_BO = 0.1;
 
 /** Tỉ lệ rơi hồn cốt theo niên hạn của con hồn thú đã hạ. */
 export const dropChance = (nam: number): number => (nam >= 100000 ? 1 : nam >= 50000 ? 0.2 : nam >= 10000 ? 0.08 : nam >= 1000 ? 0.03 : 0);
@@ -30,7 +36,7 @@ export function rollBone(rng: Rng, ring: Ring): Cot | undefined {
   if (!rng.chance(dropChance(ring.nam))) return undefined;
   return { ...ring, vi: rng.weighted([0, 1, 2, 3, 4, 5, 6], (i) => VI_W[i])! };
 }
-export const boneName = (c: Cot): string => `${VI_TRI[c.vi]} ${c.ten} ${c.nam.toLocaleString('vi-VN')} năm`;
+export const boneName = (c: Cot): string => (c.than ? `${c.than} thần trang: ${VI_TRI[c.vi]}` : `${VI_TRI[c.vi]} ${c.ten} ${c.nam.toLocaleString('vi-VN')} năm`);
 
 /** Bậc sức của một khối: nghìn năm 1, vạn năm 2, 10 vạn 3, trăm vạn 4. */
 export const boneTier = (nam: number): number => Math.max(1, Math.min(4, Math.log10(Math.max(1000, nam)) - 2));
@@ -40,13 +46,19 @@ export function boneMods(cot: readonly (Cot | null)[] | undefined): { hp: number
   const m = { hp: 1, def: 1, atk: 1, speed: 1, mp: 0, regen: 0, ttl: 0 };
   for (const c of cot ?? []) {
     if (!c) continue;
-    const t = boneTier(c.nam);
+    const t = c.than ? THAN_TRANG_BAC : boneTier(c.nam);
     // Đầu cốt chủ về tinh thần lực.
     if (c.vi === 0) { m.ttl += 3 * t; m.mp += 2 * t; m.regen += 0.2 * t; }
     else if (c.vi === 1) { m.hp *= 1 + 0.06 * t; m.def *= 1 + 0.06 * t; }
     else if (c.vi <= 3) m.atk *= 1 + 0.05 * t;
     else if (c.vi <= 5) m.speed *= 1 + 0.05 * t;
     else { m.hp *= 1 + 0.04 * t; m.def *= 1 + 0.04 * t; m.atk *= 1 + 0.04 * t; m.speed *= 1 + 0.04 * t; m.mp += 2 * t; m.ttl += t; }
+  }
+  // Đủ bộ sáu món thần trang thân thể cùng thần vị.
+  const bo = (cot ?? []).slice(0, 6);
+  if (bo.length === 6 && bo.every((c) => c?.than && c.than === bo[0]!.than)) {
+    const k = 1 + THAN_TRANG_BO;
+    m.hp *= k; m.def *= k; m.atk *= k; m.speed *= k;
   }
   m.ttl = Math.round(m.ttl);
   return m;
@@ -61,7 +73,9 @@ export const ttlCanh = (realm: number): number => Math.round(1.5 * realm);
 export interface TinhThan { goc: number; canh: number; cot: number; tong: number }
 export function tinhThan(p: Player): TinhThan {
   const goc = p.stats.than, canh = ttlCanh(p.realm), cot = boneMods(p.hs?.cot).ttl;
-  return { goc, canh, cot, tong: goc + canh + cot };
+  // Vọng Xuyên Thu Thủy Lộ (tiên thảo, tien_thao.ts): tinh thần lực +50%.
+  const k = p.hs?.tienThao?.includes('vong_xuyen_thu_thuy_lo') ? 1.5 : 1;
+  return { goc, canh, cot, tong: Math.round((goc + canh + cot) * k) };
 }
 /** Tinh thần lực hồn thú: ngang hồn sư cùng sức (r: cảnh giới có phần lẻ), trên 10 vạn năm còn tăng tiếp. */
 export const ttlThu = (r: number, nam: number): number => Math.round(10 + 1.5 * r + (nam > 100000 ? 9 * Math.log10(nam / 100000) : 0));
@@ -80,6 +94,7 @@ export function fuse(ctx: Ctx, i: number): void {
   const p = ctx.run.player, hs = p.hs;
   const c = hs?.cotTui?.[i];
   if (!hs || !c) throw new PlayerError('Không có khối hồn cốt này.');
+  if (hs.cot?.[c.vi]?.than) throw new PlayerError(`${VI_TRI[c.vi]} đã hóa thần trang, không thay được.`);
   hs.cotTui!.splice(i, 1);
   passTime(ctx, fuseYears(c.nam));
   if (ctx.run.dead) return;
@@ -153,6 +168,7 @@ export function tachBlock(run: RunState, vi: number): string | undefined {
   const p = run.player, c = p.hs?.cot?.[vi];
   if (run.dead) return 'Kiếp này đã hết.';
   if (!c) return 'Vị trí này chưa có hồn cốt.';
+  if (c.than) return `${VI_TRI[vi]} đã hóa ${c.than} thần trang, liền với thần cách, không tách được.`;
   if (p.injury + TACH_THUONG.tu[vi] >= 100) return `Thương thế đang ${Math.round(p.injury)}; tách ${VI_TRI[vi].toLowerCase()} lúc này là mất mạng.`;
   return undefined;
 }
@@ -187,7 +203,8 @@ export function tachCot(ctx: Ctx, vi: number, cach: CachTach): Cot | undefined {
 export function biCuop(ctx: Ctx): Cot | undefined {
   const cot = ctx.run.player.hs?.cot ?? [];
   let vi = -1;
-  cot.forEach((c, i) => { if (c && (vi < 0 || c.nam > cot[vi]!.nam)) vi = i; });
+  // Thần trang liền với thần cách: không moi ra được.
+  cot.forEach((c, i) => { if (c && !c.than && (vi < 0 || c.nam > cot[vi]!.nam)) vi = i; });
   return vi < 0 ? undefined : tachCot(ctx, vi, 'cuop');
 }
 

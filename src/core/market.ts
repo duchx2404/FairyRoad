@@ -6,8 +6,11 @@ import { keyed } from './rng.ts';
 import { addLog, PlayerError, type AuctionState, type Ctx, type RunState } from './state.ts';
 import type { PlaceDef, World } from './world.ts';
 import { BOOK_LIST, BOOKS, type BookDef } from '../data/books.ts';
-import { gradeId, ITEM } from '../data/items.ts';
-import { REALMS, unitOf } from '../data/realms.ts';
+import { gradeId, ITEM, ITEMS } from '../data/items.ts';
+import { isHonSu, REALMS, unitOf } from '../data/realms.ts';
+import { cotFromId, cotId, cotNgauNhien, giaCot } from './cho.ts';
+import { boneName, VI_TAC_DUNG } from './hon_cot.ts';
+import { tienNote } from './tien.ts';
 
 // ---------- Phường thị ----------
 
@@ -88,8 +91,35 @@ export function auctionInfo(run: RunState, world: World, place = run.place): Auc
 
 export interface Lot { id: string; value: number; start: number; step: number }
 const PILLS: readonly (readonly [string, number])[] = [['tu', 40], ['pha', 35], ['tho', 25]];
+/** Tên tiền trong lời đấu giá: linh thạch (tu tiên) hay kim hồn tệ (hồn sư; giá đấu giá tính tròn kim). */
+const tienTen = (): string => (isHonSu() ? 'kim hồn tệ' : 'linh thạch');
+/** Tên và lời tả một món đấu giá: vật phẩm, hoặc hồn cốt (mã cot:…). */
+export function lotInfo(id: string): { name: string; about: string } {
+  const c = cotFromId(id);
+  if (c) return { name: `Hồn cốt: ${boneName(c)}`, about: `Một khối hồn cốt chưa dung hợp. Tác dụng: ${VI_TAC_DUNG[c.vi]}.` };
+  const it = ITEM.get(id);
+  return { name: it?.name ?? id, about: it?.about ?? '' };
+}
+/** Hồn sư: một nửa là hồn cốt (từ nghìn tới mấy vạn năm, hiếm khi 10 vạn), một nửa là hàng quý (hồn đạo khí, thuốc thượng và cực phẩm). */
+function hsLots(run: RunState, world: World, place: string, term: number): Lot[] {
+  const here = world.place(place), big = here.kind !== 'thanh', rng = keyed(run.seed, 'mon_dau_gia', place, term), got = new Set<string>();
+  const quy = ITEMS.filter((i) => i.hs && i.gia && (i.kind === 'hdk' || (i.kind === 'thuoc' && (i.grade ?? 1) >= 3)));
+  return Array.from({ length: rng.int(big ? 5 : 4, big ? 6 : 5) }, (): Lot => {
+    let id: string, value: number;
+    if (rng.chance(0.5)) {
+      const c = cotNgauNhien(rng, big ? 50000 : 10000);
+      id = cotId(c); value = giaCot(c);
+    } else {
+      const it = rng.pick(quy.filter((x) => !got.has(x.id)))!;
+      id = it.id; value = Math.round(it.gia! * 1.2);
+    }
+    got.add(id);
+    return { id, value, start: Math.max(1, Math.ceil(value * 0.7)), step: Math.max(1, Math.round(value * 0.08)) };
+  });
+}
 /** Các món của một phiên. */
 export function auctionLots(run: RunState, world: World, place: string, term: number): Lot[] {
+  if (isHonSu()) return hsLots(run, world, place, term);
   const here = world.place(place), big = here.kind !== 'thanh', rng = keyed(run.seed, 'mon_dau_gia', place, term), got = new Set<string>();
   const pool = BOOK_LIST.filter((b) => b.src.includes('dau_gia') && b.need <= (big ? 4 : 3));
   return Array.from({ length: rng.int(big ? 5 : 4, big ? 6 : 5) }, (): Lot => {
@@ -107,8 +137,8 @@ export function auctionLots(run: RunState, world: World, place: string, term: nu
     return { id, value, start: Math.max(1, Math.ceil(value * 0.7)), step: Math.max(1, Math.round(value * 0.08)) };
   });
 }
-/** Số linh thạch người thật ở cảnh giới này bỏ ra nổi cho một món. */
-const purseOf = (realm: number): number => unitOf(realm) * 200;
+/** Số linh thạch người thật ở cảnh giới này bỏ ra nổi cho một món. Hồn sư: kim hồn tệ, tăng nhanh theo cảnh giới. */
+const purseOf = (realm: number): number => (isHonSu() ? Math.round(30 * Math.max(1, realm) ** 2.5) : unitOf(realm) * 200);
 /** Hạn mức kín của một khách cho một món: khoá theo món nên tải lại không đổi. */
 export const rivalLimit = (run: RunState, a: Pick<AuctionState, 'place' | 'term'>, at: number, rival: number, lot: Lot): number =>
   Math.min(Math.round(lot.value * keyed(run.seed, 'han_muc', a.place, a.term, at, rival).range(0.5, 1.4)), run.auction?.rivals[rival]?.purse ?? Infinity);
@@ -149,14 +179,14 @@ function present(ctx: Ctx, a: AuctionState): void {
   delete a.price;
   delete a.lead;
   for (const r of a.rivals) delete r.out;
-  say(a, `Món thứ ${a.at + 1}: ${ITEM.get(lot.id)!.name}, giá khởi ${dot(lot.start)} linh thạch.`);
+  say(a, `Món thứ ${a.at + 1}: ${lotInfo(lot.id).name}, giá khởi ${dot(lot.start)} ${tienTen()}.`);
 }
 function close(ctx: Ctx, a: AuctionState): void {
-  const { run } = ctx, names = a.won.map((id) => ITEM.get(id)!.name);
+  const { run } = ctx, names = a.won.map((id) => lotInfo(id).name);
   delete run.auction;
-  const text = names.length ? `Ngươi mang về ${names.join(', ')}, tốn ${dot(a.paid)} linh thạch.` : 'Ngươi ra về tay không.';
+  const text = names.length ? `Ngươi mang về ${names.join(', ')}, tốn ${dot(a.paid)} ${tienTen()}.` : 'Ngươi ra về tay không.';
   addLog(ctx, `Dự đấu giá. ${text}`, names.length ? 'good' : undefined);
-  ctx.outcome = { title: 'Đấu giá', choice: '', text: [text], changes: a.paid ? [`Linh thạch -${dot(a.paid)}`] : [], items: a.won.map((id) => [id, 1] as [string, number]) };
+  ctx.outcome = { title: 'Đấu giá', choice: '', text: [text], changes: a.paid ? [tienNote(-a.paid)] : [], items: a.won.filter((id) => !cotFromId(id)).map((id) => [id, 1] as [string, number]) };
 }
 export interface AuctionView { lot: Lot; left: number; price?: number; lead?: string; ask: number; block?: string }
 /** Món đang đấu, cho giao diện: ask là giá phải trả nếu hơn một bước; left là số món còn sau món này. */
@@ -166,7 +196,7 @@ export function auctionView(run: RunState, world: World): AuctionView | undefine
   const lots = auctionLots(run, world, a.place, a.term), lot = lots[a.at], ask = a.price === undefined ? lot.start : a.price + lot.step;
   return {
     lot, left: lots.length - a.at - 1, ask, ...(a.price !== undefined && { price: a.price }), ...(a.lead !== undefined && { lead: a.rivals[a.lead].name }),
-    ...(run.player.stones < ask && { block: `Cần ${ask} linh thạch.` }),
+    ...(run.player.stones < ask && { block: `Cần ${ask} ${tienTen()}.` }),
   };
 }
 
@@ -190,7 +220,7 @@ export function auctionAct(ctx: Ctx, act: AuctionAct): void {
   const steps = act.steps ?? 1;
   if (!Number.isInteger(steps) || steps < 1 || steps > 10) throw new PlayerError('Bước giá không hợp lệ.');
   const bid = v.ask + (steps - 1) * lot.step;
-  if (run.player.stones < bid) throw new PlayerError(`Cần ${bid} linh thạch.`);
+  if (run.player.stones < bid) throw new PlayerError(`Cần ${bid} ${tienTen()}.`);
   a.price = bid;
   delete a.lead;
   say(a, `Ngươi trả ${dot(bid)}.`);
@@ -204,7 +234,9 @@ export function auctionAct(ctx: Ctx, act: AuctionAct): void {
   }
   run.player.stones -= bid;
   a.paid += bid;
-  giveItem(ctx, lot.id, 1);
+  const cot = cotFromId(lot.id);
+  if (cot && run.player.hs) (run.player.hs.cotTui ??= []).push(cot);
+  else giveItem(ctx, lot.id, 1);
   a.won.push(lot.id);
   say(a, `Không ai trả hơn. Món về tay ngươi, giá ${dot(bid)}.`);
   a.at++;

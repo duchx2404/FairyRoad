@@ -1,0 +1,80 @@
+// Giao diện học viện (thế giới hồn sư, đợt H5c): nhập học, thầy dẫn săn, bảng xếp hạng, chiến đội, Đại tái.
+import type { Game } from '../core/game.ts';
+import { chienDoi, DAI_TAI_TUOI, DOI, HOC_BONG, HOC_PHI, hocVienAt, THAY_SAN_TIME, TEN_BAC, TUOI_RA, VONG, xepHang } from '../core/hoc_vien.ts';
+import { ringLimit } from '../core/hon_su.ts';
+import { age, type RunState } from '../core/state.ts';
+import { TEN_HUONG, type HonThuDef } from '../data/hon_su/kieu.ts';
+import { REALMS } from '../data/realms.ts';
+import { btn, esc, season, years } from './html.ts';
+
+const fmt = (n: number): string => Math.round(n).toLocaleString('vi-VN');
+
+/** Phần học viện ở bảng Nơi chốn: chỗ đang đứng là học viện, hoặc đang học ở nơi khác. */
+export function hocVienSection(game: Game, run: RunState): string {
+  const world = game.world, hv = run.hv, d = hocVienAt(world, run.place);
+  if (hv && hv.place !== run.place) {
+    return `<section><h2>Học viện</h2><p>Ngươi đang học ${TEN_BAC[hv.bac]} ở <b>${esc(world.place(hv.place).name)}</b>.</p><p class="sub">Rời trường từ ${season(hv.seen)}. Vắng bao lâu cũng giữ tên; về trường thì tu nhanh hơn và nhờ thầy được.</p></section>`;
+  }
+  if (!d) return '';
+  if (!hv) {
+    const info = game.nhapHocInfo();
+    if (!info) return '';
+    const bac = info.bac, day = d.tu === d.den ? TEN_BAC[d.tu] : `${TEN_BAC[d.tu]} và ${TEN_BAC[d.den]}`;
+    let s = `<section><h2>${esc(d.fac.name)}</h2><p class="sub">Dạy ${day}. Ra trường: sơ cấp ${TUOI_RA[1]} tuổi, trung cấp ${TUOI_RA[2]}, cao cấp ${TUOI_RA[3]}.</p>`;
+    if (bac) s += `<p>Ngươi vào được ${TEN_BAC[bac]}. ${HOC_PHI[bac] ? `Học phí ${HOC_PHI[bac]} kim hồn tệ một năm.` : `Không học phí, học bổng ${HOC_BONG[bac]} kim hồn tệ một năm.`}</p>`;
+    s += btn('hvvao', `Nhập học${bac && HOC_PHI[bac] ? ` (${HOC_PHI[bac]} kim hồn tệ)` : ''}`, !!info.block, !info.block, '', info.block);
+    if (d.tu === 1) s += btn('hvvao', 'Làm công độc sinh', !!info.congBlock, false, 'cong', info.congBlock);
+    if (info.block) s += `<p class="sub">${esc(info.block)}</p>`;
+    return `${s}</section>`;
+  }
+  // Đang học ở đây.
+  let s = `<section><h2>${esc(d.fac.name)}</h2><p>Ngươi đang học ${TEN_BAC[hv.bac]}${hv.cong ? ' (công độc sinh)' : ''} từ ${season(hv.vao)}, ra trường năm ${TUOI_RA[hv.bac]} tuổi (còn ${years(Math.max(0, TUOI_RA[hv.bac] - age(run)))}).</p>`;
+  s += `<p class="sub">Tu luyện ở trường nhanh hơn. Đi xa bao lâu cũng vẫn giữ tên.</p>${btn('hvthoi', 'Xin thôi học', !!run.active || !!run.battle)}</section>`;
+  s += thaySection(game, run);
+  s += xepHangSection(game, run);
+  return s;
+}
+
+function thaySection(game: Game, run: RunState): string {
+  const t = game.thaySanInfo();
+  if (!t?.thay) return '';
+  return hoSanForm(run, 'Nhờ thầy dẫn đi săn', t.thay, t.cap, t.loai, t.block, 'thay', 'thaysan', 'Thầy đánh con thú trọng thương trước, ngươi ra đòn quyết định; thua thì thầy kéo ra, không mất mạng.');
+}
+/** Khung chọn loài, hướng hồn hoàn, niên hạn khi có người lớn dẫn đi săn (thầy học viện, trưởng lão tông môn). Ô chọn có mã `${id}_loai`, `${id}_nam`. */
+export function hoSanForm(run: RunState, title: string, thay: { ten: string; realm: number }, cap: number, loai: readonly HonThuDef[], block: string | undefined, id: string, act: string, note: string): string {
+  let s = `<section><h2>${esc(title)}</h2><p><b>${esc(thay.ten)}</b>${thay.ten.includes('(') ? '' : ` (${REALMS[Math.floor(thay.realm)]?.n ?? ''})`} đưa được tới hồn thú ${fmt(cap)} năm. ${esc(note)}</p>`;
+  if (block) return `${s}<p class="sub">${esc(block)}</p></section>`;
+  const opts = loai.flatMap((l) => l.huong.map((h) => {
+    const hi = Math.min(l.nam[1], cap);
+    return `<option value="${l.id}|${h}">${esc(l.ten)}, ${TEN_HUONG[h]} (${fmt(l.nam[0])} tới ${fmt(hi)} năm)</option>`;
+  })).join('');
+  const k = (run.player.hs?.rings.length ?? 0) + 1;
+  s += `<p class="sub">Vòng ${k} an toàn tới ${fmt(ringLimit(k))} năm; chọn cao hơn thì hấp thu có thể hỏng.</p>`;
+  s += `<p><label>Loài và hướng hồn hoàn <select id="${id}_loai">${opts}</select></label></p><p><label>Niên hạn <input id="${id}_nam" type="number" min="10" step="1" value="${Math.min(cap, ringLimit(k))}"></label></p>`;
+  s += btn(act, `Đi săn (${years(THAY_SAN_TIME)})`, false, true);
+  return `${s}</section>`;
+}
+
+/** Chiến đội tự chọn: hiện ở mọi nơi khi đã có đồng đội. */
+export function chienDoiSection(run: RunState): string {
+  const doi = chienDoi(run);
+  if (doi.length < 2) return '';
+  return `<section><h2>Chiến đội (${doi.length}/${DOI})</h2><ul>${doi.map((x) => `<li><span><b>${esc(x.ten)}</b> <span class="sub">${x.ta ? 'ngươi, ' : ''}cấp ${x.level}, ${Math.floor(run.year - x.born)} tuổi</span></span>${x.ta ? '' : `<span class="acts doc">${btn('roidoi', 'Cho rời đội', !!run.dead || !!run.battle, false, x.id)}</span>`}</li>`).join('')}</ul></section>`;
+}
+
+function xepHangSection(game: Game, run: RunState): string {
+  const list = xepHang(run, game.world), rank = list.findIndex((x) => x.ta) + 1, info = game.daiTaiInfo(), inDoi = new Set((run.doi ?? []).map((x) => x.id));
+  let s = `<section><h2>Học viên trong trường</h2><p>Ngươi đứng thứ <b>${rank}</b> trên ${list.length} học viên. Mời bạn học vào chiến đội (tối đa ${DOI} người kể cả ngươi); đồng đội đi theo ngươi kể cả khi ra trường.</p><ul>`;
+  s += list.slice(0, Math.max(12, rank)).map((x) => {
+    const why = x.ta || inDoi.has(x.id) ? undefined : game.moiBlock(x.id);
+    const act = x.ta ? '' : inDoi.has(x.id) ? '<span class="an">trong chiến đội</span>' : btn('moidoi', 'Mời vào đội', !!why, false, x.id, why);
+    return `<li${x.ta ? ' class="tot"' : ''}><span>${esc(x.ten)} <span class="sub">cấp ${x.level}, ${Math.floor(run.year - x.born)} tuổi</span></span><span class="acts doc">${act}</span></li>`;
+  }).join('');
+  s += '</ul>';
+  if (info) {
+    s += `<h3>Đại tái tinh anh hồn sư toàn đại lục</h3><p class="sub">Năm năm một kỳ; chiến đội tự chọn đủ ${DOI} người, ai cũng từ ${DAI_TAI_TUOI} tuổi trở xuống. Ba vòng loại, bán kết, chung kết; vô địch được hồn cốt.</p>`;
+    if (info.block) s += `<p class="sub">${esc(info.block)}</p>`;
+    else s += btn('daitai', `Lên đài: ${VONG[info.vong]}`, false, true);
+  }
+  return `${s}</section>`;
+}

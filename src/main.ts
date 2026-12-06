@@ -23,6 +23,18 @@ import { originName, rootName } from './data/origins.ts';
 import { npcPath, PATHS } from './data/paths.ts';
 import { REALMS, realmName, useRules } from './data/realms.ts';
 import { cuopBox, honCotHtml, hsCultTab, namedBox, ringBox, voHonTab } from './ui/hon_su.ts';
+import { chienDoiSection, hocVienSection } from './ui/hoc_vien.ts';
+import { choSection } from './ui/cho.ts';
+import { dauHonSection } from './ui/dau_hon.ts';
+import { tongSection } from './ui/tong_hs.ts';
+import { truyenBtns, truyenSection, vhNote } from './ui/truyen.ts';
+import { daoLuBtns, daoLuNote, giaDinhSection } from './ui/dao_lu.ts';
+import type { ViecId } from './core/tong_hs.ts';
+import type { ANganViec } from './core/hoa_hinh.ts';
+import { bienCoNote } from './core/bien_co.ts';
+import type { LaSatViec } from './core/la_sat.ts';
+import { dangMac } from './core/cho.ts';
+import { tien } from './core/tien.ts';
 import worldJson from './data/world.json';
 import worldHonSuJson from './data/world_hon_su.json';
 import { badgeSvg, KIND, RING } from './ui/badges.ts';
@@ -70,7 +82,7 @@ let asking = false; // đang hỏi lại vì yêu thú quá sức
 const SIDE = { chinh: 'chính đạo', trung: 'trung lập', ma: 'ma đạo' };
 const elName = (e: string): string => EL_NAME[e as keyof typeof EL_NAME] ?? e;
 const DANGER = ['Yên ổn', 'Hơi hiểm', 'Hiểm', 'Rất hiểm', 'Tử địa', 'Tuyệt địa'];
-const regionName = (id: string) => world.def.regions?.find((r) => r.id === id)?.name ?? 'Ngoài biên';
+const regionName = (id: string) => world.regionName(id) ?? 'Ngoài biên';
 
 const battle = new BattleView($('battle'), game);
 // Seed (hộp tạo nhân vật gieo) là chỗ duy nhất dùng ngẫu nhiên thật: chọn kiếp, không phải luật chơi.
@@ -89,8 +101,8 @@ const map = new MapView($<HTMLCanvasElement>('map'), world, (id) => {
 
 function head(run: RunState): string {
   const p = run.player, ready = run.dead || HON_SU ? 0 : learnable(game, run).length, tv = HON_SU ? 'Hồn lực' : 'Tu vi';
-  return `<section><h1 class="nguoi"><i>${portraitHtml(p.path, p.gender, p.realm)}</i><span>${esc(p.name)} <span class="sub">${realmName(p.realm, p.stage)}</span></span></h1>
-    <p>${season(run.year).replace('mùa', 'Mùa')}. Tuổi ${Math.floor(age(run))} / ${Math.floor(lifespan(p))}. ${MONEY} ${coin(p.stones)}</p>
+  return `<section><h1 class="nguoi"><i>${portraitHtml(p.path, p.gender, p.realm)}</i><span>${esc(p.name)} <span class="sub">${p.hs?.than ? `Thần cấp 100, ${esc(p.hs.than.ten)}` : realmName(p.realm, p.stage)}</span></span></h1>
+    <p>${season(run.year).replace('mùa', 'Mùa')}. Tuổi ${Math.floor(age(run))} / ${Number.isFinite(lifespan(p)) ? Math.floor(lifespan(p)) : 'bất tận'}. ${HON_SU ? `Hồn tệ ${tien(p.stones)}` : `${MONEY} ${coin(p.stones)}`}</p>
     <div class="bar" role="img" aria-label="${tv} ${pct(p.progress)}"><i style="width:${p.progress * 100}%"></i></div>
     <p class="sub">${tv} ${pct(p.progress)}${HON_SU ? ` tới cấp kế, ${p.hs?.rings.length ?? 0} hồn hoàn` : ''}. Thương thế ${Math.round(p.injury)}${HON_SU ? '' : `. Tâm ma ${Math.round(p.demon)}`}${p.scar >= 0.5 ? `. Vết tổn ${Math.round(p.scar)}` : ''}</p>
     ${run.dead ? `<p class="mark">Kiếp này đã hết: ${esc(run.dead.cause)}.</p>` : ''}
@@ -107,10 +119,12 @@ const person = (run: RunState, n: NpcState, sub: string, why = ''): string => {
 function placeTab(run: RunState): string {
   const id = map.selected && run.map[map.selected] ? map.selected : run.place;
   const p = world.place(id), here = id === run.place, known = run.map[id] === 'den';
-  const facs = (world.def.factions ?? []).filter((f) => f.seat === id);
+  const facs = (world.def.factions ?? []).filter((f) => f.seat === id && !world.diet.has(f.id));
   let s = `${run.dead ? `<section><p>Chuyện của ${esc(run.player.name)} dừng ở đây.</p>${btn('new', 'Bắt đầu kiếp mới', false, true)}</section>` : ''}<section><h2>${badgeSvg(p.kind)} ${esc(p.name)} <span class="sub">${KIND[p.kind]?.name ?? p.kind}, nước ${esc(regionName(p.region))}</span></h2>`;
   if (known) {
     s += `<p>${HON_SU ? 'Hồn lực nơi này' : 'Linh khí'} ×${num(p.qi, 2)}. ${DANGER[p.danger]}.</p>`;
+    const bien = bienCoNote(run, id);
+    if (bien) s += `<p class="sub">${esc(bien)}</p>`;
     if (p.els && !HON_SU) s += `<p class="sub">Hệ đậm: ${Object.entries(p.els).map(([e, v]) => `${elName(e)} ×${num(v)}`).join(', ')}</p>`;
     for (const f of facs) s += `<p class="sub">${esc(f.name)}: ${HON_SU ? '' : `hệ ${elName(f.el)}, `}${f.kind === 'tong' ? ['', 'tông nhỏ', 'tông vừa', 'đại tông'][f.tier] : ['', 'gia tộc nhỏ', 'gia tộc lớn'][f.tier]}, ${SIDE[f.side]}</p>`;
   } else s += '<p class="sub">Mới nghe nói, chưa từng tới.</p>';
@@ -121,7 +135,7 @@ function placeTab(run: RunState): string {
     map.route = plan.route?.path ?? [];
     s += plan.block ? `<p class="msg">${esc(plan.block)}</p>` : `<p>${num(plan.route!.len, 0)} dặm, ${plan.route!.path.length - 1} chặng, mất ${years(plan.years)}.</p>`;
     s += btn('go', 'Lên đường', !!plan.block || !!run.dead, true, id) + btn('me', 'Về chỗ đang đứng');
-    return `${s}</section>${known && !HON_SU ? auctionSection(game, run, id) : ''}`;
+    return `${s}</section>${known ? auctionSection(game, run, id) : ''}`;
   }
   const hunt = game.huntBlock(), hint = hunt ? '' : huntHint(run, world), jobs = run.dead || HON_SU ? '' : homeSection(game);
   // Việc ở thôn cho quyển sách đầu tiên: đứng trước Dò xét.
@@ -135,11 +149,11 @@ function placeTab(run: RunState): string {
   if (hunt) s += run.dead ? '' : `<p class="sub">${esc(hunt)}</p>`;
   else if (asking) s += `<p class="msg" role="status">Nơi đây toàn ${esc(hint)}. Thua là dễ mất mạng. Ngươi vẫn muốn săn?</p>${btn('hunt', 'Vẫn săn', false, true, 'chac')}${btn('nohunt', 'Thôi')}`;
   else s += `<p class="${hint.includes('quá sức') ? 'msg mark' : 'sub'}">Săn ở đây: ${esc(hint)}; thua có thể mất mạng.</p>`;
-  s += `</section>${HON_SU ? '' : shelfSection(game, run) + auctionSection(game, run, id) + sectSection(game, run)}`;
+  s += `</section>${HON_SU ? truyenSection(game, run) + hocVienSection(game, run) + tongSection(game, run) + giaDinhSection(game, run) + chienDoiSection(run) + dauHonSection(game, run) + choSection(game, run) + auctionSection(game, run, id) : shelfSection(game, run) + auctionSection(game, run, id) + sectSection(game, run)}`;
   const ppl = peopleAt(run, id);
   s += `<section><h2>Người ở đây (${ppl.length})</h2>${ppl.length ? '' : '<p class="sub">Không thấy ai.</p>'}${ppl.some((n) => n.known) ? `<p class="sub">Một lần luận bàn mất ${years(sparYears(run.player.realm))}${HON_SU ? '' : `, xin truyền sách mất ${years(askYears(run.player.realm))}`}.</p>` : ''}<ul>${ppl.slice(0, 30).map((n) => {
     const ask = n.known && !HON_SU ? game.askBookBlock(n.id) : undefined;
-    return `<li>${person(run, n, `${realmName(n.realm, n.stage)}, ${Math.floor(run.year - n.born)} tuổi${n.faction ? `, ${world.factions.get(n.faction)?.name ?? ''}` : ''}${n.known ? `, hảo cảm ${Math.round(n.affinity)}` : ''}`, ask)}<span class="acts doc">${n.known ? btn('spar', 'Luận bàn', !!game.sparBlock(n.id), false, n.id, game.sparBlock(n.id)) + (HON_SU ? '' : btn('ask', 'Xin truyền', !!ask, !ask, n.id, ask)) : btn('meet', 'Làm quen', !!run.dead, false, n.id)}</span></li>`;
+    return `<li>${person(run, n, `${realmName(n.realm, n.stage)}, ${Math.floor(run.year - n.born)} tuổi${HON_SU ? vhNote(n) + daoLuNote(n) : ''}${n.faction ? `, ${world.factions.get(n.faction)?.name ?? ''}` : ''}${n.known ? `, hảo cảm ${Math.round(n.affinity)}` : ''}`, ask)}<span class="acts doc">${n.known ? btn('spar', 'Luận bàn', !!game.sparBlock(n.id), false, n.id, game.sparBlock(n.id)) + (HON_SU ? truyenBtns(game, run, n) + daoLuBtns(game, run, n) : btn('ask', 'Xin truyền', !!ask, !ask, n.id, ask)) : btn('meet', 'Làm quen', !!run.dead, false, n.id)}</span></li>`;
   }).join('')}</ul></section>`;
   const near = world.next(id).sort((a, b) => a.road.len - b.road.len);
   s += `<section><h2>Đường đi</h2><ul>${near.map(({ id: to, road }) =>
@@ -171,13 +185,20 @@ function bagTab(run: RunState): string {
     const i = game.items.get(id), b = BOOKS[id];
     if (!i) return '';
     const sell = game.sellBlock(id), off = run.dead ? 'Kiếp này đã hết.' : sell, state = b ? (inUse(p, id) ? 'đang vận hành' : p.books[id] !== undefined ? 'đã học' : 'chưa học') : '';
-    return `<li class="vat">${itemSvg(id, 42)}<span><b>${esc(i.name)}</b>${n > 1 ? ` ×${n}` : ''}${state ? ` <span class="an">${state}</span>` : ''}<br><span class="sub">${esc(i.about)}</span>${market && sell && sell !== 'Sách đang vận hành.' ? `<span class="ly">${esc(sell)}</span>` : ''}</span><span class="acts doc">${i.use || i.flag ? btn('use', 'Dùng', !!run.dead, true, id) : ''}${b ? btn('book', 'Xem', false, false, id) : ''}${market ? btn('sell', `Bán ${coin(game.price(id))}`, !!off, false, id, off) : ''}</span></li>`;
+    // Hồn sư: trang bị có nút đeo / tháo; đang đeo thì ghi rõ.
+    const mac = !!i.trang && dangMac(p, id), macOff = i.trang && !mac ? game.macBlock(id) : undefined;
+    const wear = i.trang ? (mac ? btn('thao', 'Tháo', !!run.dead || !!run.battle, false, id) : btn('mac', 'Đeo', !!macOff, true, id, macOff)) : '';
+    const tag = state || (mac ? 'đang đeo' : '');
+    return `<li class="vat">${itemSvg(id, 42)}<span><b>${esc(i.name)}</b>${n > 1 ? ` ×${n}` : ''}${tag ? ` <span class="an">${tag}</span>` : ''}<br><span class="sub">${esc(i.about)}</span>${market && sell && sell !== 'Sách đang vận hành.' ? `<span class="ly">${esc(sell)}</span>` : ''}</span><span class="acts doc">${wear}${i.use || i.flag ? btn('use', 'Dùng', !!run.dead, true, id) : i.tienThao && !i.fight ? btn('use', 'Ăn', !!run.dead || !!run.battle, true, id) : ''}${b ? btn('book', 'Xem', false, false, id) : ''}${market ? btn('sell', `Bán ${HON_SU ? tien(game.price(id)) : coin(game.price(id))}`, !!off, false, id, off) : ''}</span></li>`;
   };
   const group = (kind: string, name: string): string => {
-    const list = bag.filter(([id]) => (game.items.get(id)?.kind ?? 'lieu') === kind);
+    const kinds = kind.split(' '), list = bag.filter(([id]) => kinds.includes(game.items.get(id)?.kind ?? 'lieu'));
     return list.length ? `<section><h2>${name} (${list.reduce((a, [, n]) => a + n, 0)})</h2><ul>${list.map(row).join('')}</ul></section>` : '';
   };
-  return `${bag.length ? '' : '<section><h2>Hành trang</h2><p class="sub">Chưa có gì.</p></section>'}${group('sach', 'Sách')}${group('duoc', 'Đan dược, bùa')}${group('lieu', 'Nguyên liệu')}${market || !bag.length ? '' : '<section><p class="sub">Tới trấn, thành, kinh đô hoặc phường thị thì bán được; sách chỉ bán ở thành, kinh đô, phường thị.</p></section>'}`;
+  const groups = HON_SU
+    ? group('vu_khi giap hdk', 'Trang bị') + group('thuoc', 'Thuốc') + group('am_khi', 'Ám khí') + group('vat_lieu', 'Vật liệu hồn thú') + group('duoc lieu sach', 'Khác')
+    : group('sach', 'Sách') + group('duoc', 'Đan dược, bùa') + group('lieu', 'Nguyên liệu');
+  return `${bag.length ? '' : '<section><h2>Hành trang</h2><p class="sub">Chưa có gì.</p></section>'}${groups}${market || !bag.length ? '' : `<section><p class="sub">${HON_SU ? 'Tới trấn, thành, kinh đô hoặc Hồn Sư Thị thì bán được.' : 'Tới trấn, thành, kinh đô hoặc phường thị thì bán được; sách chỉ bán ở thành, kinh đô, phường thị.'}</p></section>`}`;
 }
 
 const STAT_LABEL = { can: 'căn cốt', ngo: 'ngộ tính', than: 'thần thức', khi: 'khí vận', luc: 'thực lực' };
@@ -310,6 +331,8 @@ const acts: Record<string, (arg: string) => void> = {
   tach: (vi) => void game.detachBone(Number(vi)),
   cuop: (i) => void game.robBone(i === '' ? undefined : Number(i)),
   dan: () => void game.condense(),
+  thangoi: (t) => { ($('than_ten') as HTMLInputElement).value = t; },
+  thancach: () => void game.ngungThanCach(($('than_ten') as HTMLInputElement).value, ($('than_thao') as HTMLSelectElement | null)?.value || undefined),
   use: (id) => void game.useItem(id),
   sell: (id) => void game.sell(id),
   meet: (id) => void game.visit(id),
@@ -319,6 +342,58 @@ const acts: Record<string, (arg: string) => void> = {
   },
   nohunt: () => render(),
   huntfit: () => void game.hunt(true),
+  hvvao: (cong) => void game.nhapHoc(cong === 'cong'),
+  hvthoi: () => void game.thoiHoc(),
+  thaysan: () => {
+    const [loai, huong] = ($('thay_loai') as HTMLSelectElement).value.split('|');
+    void game.thaySan(loai, Number(($('thay_nam') as HTMLInputElement).value), huong as Huong);
+  },
+  tonghosan: () => {
+    const [loai, huong] = ($('tl_loai') as HTMLSelectElement).value.split('|');
+    void game.nhoHoSan(loai, Number(($('tl_nam') as HTMLInputElement).value), huong as Huong);
+  },
+  tongvao: () => void game.giaNhap(),
+  tongroi: () => void game.roiTong(),
+  tongthang: () => void game.thangBac(),
+  tongviec: (id) => void game.lamViec(id as ViecId),
+  tongdoi: (id) => void game.doiCong(id),
+  daitai: () => void game.daiTai(),
+  xemmoc: (id) => void game.xemMoc(id),
+  giaidoc: (id) => void game.giaiDoc(id),
+  tuongtu: (id) => void game.tangTuongTu(id),
+  vaotq: (id) => void game.vaoThatQuai(id || undefined),
+  tulap: () => void game.tuLapDoi(),
+  haithan: () => void game.nhanHaiThan(),
+  haitt: (id) => void game.haiTienThao(id),
+  ketdl: (id) => void game.ketDaoLu(id),
+  dicung: (id) => void game.doiDiCung(id),
+  tangqua: (id) => void game.tangQua(id),
+  cautu: (id) => void game.cauTu(id),
+  huyettri: () => void game.nemHuyetTri(),
+  phuckich: () => void game.phucKich(),
+  khao: () => void game.thuKhao(),
+  songthan: () => void game.songThan(),
+  lasat: (id) => void game.laSat(id as LaSatViec),
+  hoasat: () => void game.haiHoaSat(),
+  detu: (id) => void game.nhanMoiDeTu(id === '1'),
+  bbdsan: () => {
+    const [loai, huong] = ($('bbd_loai') as HTMLSelectElement).value.split('|');
+    void game.deTuSan(loai, Number(($('bbd_nam') as HTMLInputElement).value), huong as Huong);
+  },
+  hogia: () => void game.hoGia(),
+  angan: (id) => void game.aNgan(id as ANganViec),
+  vongcho: () => void game.layVongCho(),
+  hiente: (id) => void game.hienTe(id),
+  mua: (id) => void game.mua(id),
+  muacot: (i) => void game.muaCot(Number(i)),
+  bancot: (i) => void game.banCot(Number(i)),
+  dhdangky: () => void game.dangKyDauHon(($('dh_ten') as HTMLInputElement).value),
+  dhdai: () => void game.lenDai(Number(($('dh_cuoc') as HTMLInputElement).value) || 0, ($('dh_ban') as HTMLSelectElement | null)?.value || undefined),
+  moidoi: (id) => void game.moiVaoDoi(id),
+  thach: (id) => void game.khieuChien(id, Number(($('dh_cuoc') as HTMLInputElement | null)?.value) || 0),
+  roidoi: (id) => void game.choRoiDoi(id),
+  mac: (id) => void game.mac(id),
+  thao: (id) => void game.thao(id),
   spar: (id) => void game.spar(id),
   pick: (id) => { map.selected = id; tab = 'noi'; panel.scrollTop = 0; map.centre(id); render(); },
   me: () => { map.selected = undefined; map.centre(game.run!.place); render(); },

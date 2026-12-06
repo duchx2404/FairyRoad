@@ -7,6 +7,7 @@ import { ITEM } from '../data/items.ts';
 import { ORIGINS, rootName } from '../data/origins.ts';
 import { isHonSu, REALMS } from '../data/realms.ts';
 import { awakenHtml } from './hon_su.ts';
+import { LOAI_HOA_HINH } from '../core/thuc_tinh.ts';
 import { elSvg } from './beast-art.ts';
 import { spriteHtml } from './battle.ts';
 import { esc, num } from './html.ts';
@@ -23,6 +24,8 @@ export class CreateBox {
   private name = '';
   private gender: 'nam' | 'nu' = 'nam';
   private seed = '';
+  /** Loài hồn thú hóa hình (thế giới hồn sư); rỗng = làm người. */
+  private hoaHinh = '';
 
   constructor(box: HTMLDialogElement, world: World, done: (o: NewRun) => void) {
     this.box = box;
@@ -36,6 +39,12 @@ export class CreateBox {
     box.addEventListener('change', (e) => {
       const i = e.target as HTMLInputElement;
       if (i.name === 'gioi') { this.gender = i.value as 'nam' | 'nu'; this.look(); }
+      // Thế giới hồn sư: đầu thai làm hồn thú mười vạn năm hóa hình (hoa_hinh.ts).
+      if (i.name === 'hoa_hinh') {
+        this.hoaHinh = i.value;
+        this.box.querySelector('.cr-info')!.innerHTML = this.fate();
+        this.look();
+      }
       // Đổi thế giới: tải lại trang ở thế giới kia rồi mở lại hộp này. Mỗi thế giới giữ kiếp riêng.
       if (i.name === 'the_gioi') {
         const q = new URLSearchParams(location.search);
@@ -59,7 +68,7 @@ export class CreateBox {
         localStorage.removeItem(SEED);
       } catch { /* không lưu được thì thôi */ }
       box.close();
-      this.done({ seed, name: this.name, gender: this.gender });
+      this.done({ seed, name: this.name, gender: this.gender, ...(isHonSu() && this.hoaHinh && { hoaHinh: this.hoaHinh }) });
     });
   }
 
@@ -73,7 +82,7 @@ export class CreateBox {
     this.box.querySelector('.cr-hinh')!.innerHTML = spriteHtml(run.player.path, this.gender, 'dung', 2);
   }
   private preview(): RunState {
-    return createRun({ seed: this.seed, name: '', gender: this.gender }, this.world);
+    return createRun({ seed: this.seed, name: '', gender: this.gender, ...(isHonSu() && this.hoaHinh && { hoaHinh: this.hoaHinh }) }, this.world);
   }
 
   private fate(): string {
@@ -109,6 +118,8 @@ export class CreateBox {
       <div class="cr-top"><label>Tên<input type="text" name="ten" maxlength="24" autocomplete="off" placeholder="Để trống thì trời đặt" value="${esc(this.name)}"></label>
         <button type="button" data-cr="rut">Rút tên</button>
         <div class="cr-sex" role="radiogroup" aria-label="Nam nữ">${([['nam', 'Nam'], ['nu', 'Nữ']] as const).map(([v, t]) => `<label><input type="radio" name="gioi" value="${v}" ${v === this.gender ? 'checked' : ''}>${t}</label>`).join('')}</div></div>
+      ${hs ? `<label class="cr-hh">Đầu thai<select name="hoa_hinh"><option value="">Làm người, trời gieo xuất thân</option>${LOAI_HOA_HINH.map((v) => `<option value="${v.id}" ${v.id === this.hoaHinh ? 'selected' : ''}>Hồn thú mười vạn năm hóa hình: ${esc(v.ten)}</option>`).join('')}</select></label>
+      <p class="sub">Hồn thú hóa hình: khí huyết dày hơn, đồng loại không đánh; gặp Phong Hào Đấu La Võ Hồn Điện là lộ, bị truy sát ở thành, kinh đô.</p>` : ''}
       <h3 class="cr-h">Trời gieo <span class="sub">mỗi kiếp một lần, không gieo lại</span></h3>
       <div class="cr-info">${this.fate()}</div>
       <p class="sub">${hs ? 'Hồn lực đầy cấp 10, 20, 30… là chạm bình cảnh: phải săn hồn thú, hấp thu hồn hoàn mới lên tiếp.' : 'Lối tu không chọn trước: luyện sách gì thì thành lối ấy. Chiêu chỉ có từ sách.'}</p>

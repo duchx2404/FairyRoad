@@ -2,6 +2,7 @@
 import { startEventFight } from './battle.ts';
 import type { PathId } from './battle-types.ts';
 import { die, passTime } from './cultivation.ts';
+import { tienNote } from './tien.ts';
 import { biCuop, boneMods, coCanh, nopCot } from './hon_cot.ts';
 import { addAffinity, meet } from './npc.ts';
 import { keyed, type Rng } from './rng.ts';
@@ -185,7 +186,8 @@ function lifeNpcs(run: RunState, def: EventDef): NpcState[] {
 /** Người hợp vai. Người quen xét theo điều đã biết, nhưng phải còn sống thật để chuyện không vô lý. */
 function whoNpcs(run: RunState, w: Who): NpcState[] {
   const p = run.player;
-  return Object.values(run.npcs).filter((n) => n.alive && (!w.quen || (n.known && !n.known.dead)) && (w.quen !== false || !n.known)
+  // Nhân vật truyện đi theo tuyến của truyện (truyen.ts), không bị chuyện ngẫu nhiên kéo vào.
+  return Object.values(run.npcs).filter((n) => n.alive && !n.truyen && !n.an && (!w.quen || (n.known && !n.known.dead)) && (w.quen !== false || !n.known)
     && (!w.here || n.place === run.place) && (!w.hc || (n.affinity >= w.hc[0] && n.affinity <= w.hc[1])) && (!w.cao || n.realm > p.realm)
     && (!w.realm || (n.realm >= w.realm[0] && n.realm <= w.realm[1])) && (!w.age || (run.year - n.born >= w.age[0] && run.year - n.born <= w.age[1])));
 }
@@ -329,12 +331,12 @@ export function applyEffects(ctx: Ctx, effects: readonly Effect[] | undefined, a
       case 'stones':
         if (p.stones + e.add < 0) throw new PlayerError('Không đủ linh thạch.');
         p.stones += e.add;
-        note(`Linh thạch ${signed(e.add)}`);
+        note(tienNote(e.add));
         break;
       case 'pay': {
         const got = Math.max(-p.stones, e.add * unit(run, ctx.world));
         p.stones += got;
-        if (got) note(`Linh thạch ${signed(got)}`);
+        if (got) note(tienNote(got));
         break;
       }
       case 'item':
@@ -420,12 +422,12 @@ export function fill(ctx: Pick<Ctx, 'run' | 'world'>, text: string, act: { npc?:
   const { run, world } = ctx;
   if (!text.includes('{')) return text;
   const here = world.place(run.place), name = (id?: string) => (id ? run.npcs[id]?.name : undefined) ?? 'người ấy';
-  const bigs = (world.def.factions ?? []).filter((f) => f.kind === 'tong' && f.tier === 3 && world.place(f.seat).region === here.region);
+  const bigs = (world.def.factions ?? []).filter((f) => f.kind === 'tong' && f.tier === 3 && !world.diet.has(f.id) && world.place(f.seat).region === here.region);
   const great = (bigs.find((f) => !NOT_SECT.includes(f.el)) ?? bigs[0])?.name ?? 'đại tông';
   const toc = (world.def.factions ?? []).find((f) => f.kind === 'toc' && f.seat === here.id);
   return text.replaceAll('{npc}', name(act.npc)).replaceAll('{npc2}', name(act.npc2)).replaceAll('{ta}', run.player.name)
     .replaceAll('{noi}', here.name).replaceAll('{o}', here.id).replaceAll('{cu}', act.from ? world.place(act.from).name : here.name)
-    .replaceAll('{nuoc}', world.def.regions?.find((r) => r.id === here.region)?.name ?? 'vùng này').replaceAll('{tong}', great)
+    .replaceAll('{nuoc}', world.regionName(here.region) ?? 'vùng này').replaceAll('{tong}', great)
     .replaceAll('{toc}', toc ? `${toc.family} gia` : 'gia tộc nơi này');
 }
 

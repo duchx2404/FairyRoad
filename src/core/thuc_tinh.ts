@@ -4,8 +4,10 @@ import { keyed } from './rng.ts';
 import type { World } from './world.ts';
 import type { PathId } from './battle-types.ts';
 import type { Cot } from './hon_cot.ts';
+import type { ThanState } from './than_cach.ts';
 import type { Huong, NhomVoHon, VoHonDef } from '../data/hon_su/kieu.ts';
 import { VO_HON_DU } from '../data/hon_su/tong_hop.ts';
+import { HON_THU_CO_TEN } from '../data/hon_su/hon_thu.ts';
 
 /** Một vòng hồn hoàn đã hấp thu. */
 export interface Ring {
@@ -31,6 +33,24 @@ export interface HonSu {
   cotTui?: Cot[];
   /** Hồn đan đã ngưng tụ ở cấp 99 (0–3): chuẩn Thần; phi thăng thì Thần vị cấp 4 − số hồn đan. */
   honDan?: number;
+  /** Đã thành Thần (than_cach.ts): kế thừa thần vị hoặc tự ngưng tụ thần cách. */
+  than?: ThanState;
+  /** Trang bị (cho.ts): một vũ khí, một giáp, hai hồn đạo khí; mã vật vẫn nằm trong túi. */
+  trang?: { vu_khi?: string; giap?: string; hdk?: string[] };
+  /** Tiên thảo đã ăn (tien_thao.ts): công dụng lâu dài tính từ danh sách này. */
+  tienThao?: string[];
+  /** Cấp hồn lực tiên thảo cộng còn dư vì gặp bình cảnh: cộng tiếp khi qua bình cảnh. */
+  du?: number;
+  /** Số bình cảnh được qua không cần hồn hoàn (Cửu Phẩm Tử Chi). */
+  boBinh?: number;
+  /** Tương Tư Đoạn Trường Hồng: giữ hồn một lần (chết thì hồn còn, gượng dậy được). */
+  giuHon?: boolean;
+  /** Người chơi là hồn thú hóa hình (hoa_hinh.ts): niên hạn bản thể. */
+  hoaHinh?: number;
+  /** Hóa hình bị lộ: năm lộ. */
+  lo?: number;
+  /** Hồn hoàn hiến tế đang giữ (không tan), hấp thu khi tới bình cảnh. */
+  vongCho?: Ring[];
 }
 
 /** Bảy gia tộc truyền thừa (user chốt). seat: tên nơi trên bản đồ hồn sư. */
@@ -61,6 +81,8 @@ export const XUAT_THAN: Record<string, XuatThan> = {
   hon_su: { id: 'hon_su', ten: 'Con nhà hồn sư', about: 'Cha mẹ là hồn sư bình thường ở thành. Từ nhỏ đã nghe chuyện hồn hoàn, hồn thú.', w: 15, stones: 20 },
   chi_thu: { id: 'chi_thu', ten: 'Chi thứ', about: 'Sinh trong một nhánh phụ của gia tộc truyền thừa. Mang họ tộc, nhưng không ở gần tông chủ.', w: 12, stones: 50, ke: [0.8, 0.1, 0.1] },
   dich_he: { id: 'dich_he', ten: 'Đích hệ', about: 'Sinh trong dòng chính của gia tộc truyền thừa, lớn lên ngay tại nơi tộc đóng.', w: 3, stones: 200, ke: [0.9, 0.05, 0.05] },
+  // Không gieo ngẫu nhiên: người chơi chọn lúc tạo kiếp (hoa_hinh.ts).
+  hoa_hinh: { id: 'hoa_hinh', ten: 'Hồn thú hóa hình', about: 'Một hồn thú mười vạn năm bỏ hết tu vi, hóa thành người. Bề ngoài sáu tuổi, không cha mẹ, võ hồn chính là bản thể.', w: 0, stones: 0 },
 };
 
 /** Tỉ lệ phẩm khi thức tỉnh (user duyệt): Phế, Phổ thông, Ưu tú, Cực phẩm, Đỉnh cấp; cấp thần riêng. */
@@ -112,6 +134,22 @@ function ttOf(seed: string, v: VoHonDef, top: boolean): number {
   if (v.tt20) return 20;
   const list = TT_OF[v.pham];
   return top ? list[list.length - 1][0] : keyed(seed, 'tien_thien').weighted(list, (x) => x[1])![0];
+}
+
+/** Loài được đầu thai làm hồn thú hóa hình (duyệt đề xuất B trong TONG_HOP): võ hồn thú, cây cỏ của mod,
+ *  trừ loài của con có tên trong truyện (Tiểu Vũ, A Ngân, hồn thú lớn), võ hồn riêng và võ hồn cấp thần. */
+const CO_TEN = new Set(HON_THU_CO_TEN.map((t) => t.loai));
+export const LOAI_HOA_HINH: readonly VoHonDef[] = VO_HON_DU.filter((v) => v.nguon === 'mod' && (v.nhom === 'thu' || v.nhom === 'thuc') && !RIENG.has(v.id) && !v.tt20 && !CO_TEN.has(v.id));
+/** Niên hạn bản thể của hồn thú vừa hóa hình. */
+export const NAM_HOA_HINH = 100000;
+/** Rìa Tinh Đấu Đại Sâm Lâm: nơi sinh của người chơi hóa hình. */
+const RIA_TINH_DAU = 'Tinh Đấu Đại Sâm Lâm (vòng ngoài)';
+export function thucTinhHoaHinh(seed: string, world: World, vhId: string): ThucTinh {
+  const v = LOAI_HOA_HINH.find((x) => x.id === vhId);
+  if (!v) throw new Error(`Không hóa hình được loài ${vhId}`);
+  const hs: HonSu = { vh: v.id, tt: ttOf(seed, v, false), rings: [], hoaHinh: NAM_HOA_HINH };
+  const home = placeNamed(world, RIA_TINH_DAU)?.id ?? keyed(seed, 'start').pick(world.def.starts ?? []) ?? world.def.start;
+  return { xt: 'hoa_hinh', hs, stones: 0, look: LOOK[v.nhom], home };
 }
 
 /** Lễ thức tỉnh: xuất thân, nơi sinh, võ hồn, tiên thiên, song sinh. */
