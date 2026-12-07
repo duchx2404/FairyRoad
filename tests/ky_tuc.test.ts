@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { Game } from '../src/core/game.ts';
-import { thanhTu } from '../src/core/ky_tuc.ts';
+import { cungPhungSan, thanhTu } from '../src/core/ky_tuc.ts';
+import { hsPos } from '../src/core/state.ts';
+import { HON_THU } from '../src/data/hon_su/hon_thu.ts';
 import { hieuLenh, lamViec } from '../src/core/lenh.ts';
 import type { Store } from '../src/core/save.ts';
 import type { RunState } from '../src/core/state.ts';
@@ -69,6 +71,31 @@ test('Tiểu Vũ ở ký túc xá thì không còn chuyện "Ồn ào ở dãy n
   assert.ok(mocTai(co.run!, noi).some((m) => m.id === 'nac_dinh'));
   assert.ok(khong.duaKyTuc(TV), khong.message);
   assert.ok(!mocTai(khong.run!, noi).some((m) => m.id === 'nac_dinh'));
+});
+
+test('Thánh Tử điều động cung phụng hộ săn: ở đâu cũng được, chọn vị nào thì sức vị ấy; người khác không được; lệnh gõ chữ', () => {
+  const g = gameAt(false), run = g.run!;
+  Object.assign(run.player, hsPos(20), { progress: 1 });
+  const info = cungPhungSan(run)!;
+  assert.ok(info.ds.some((x) => x.id === 'nv.thien_dao_luu') && info.ds.some((x) => x.id === 'nv.kim_ngac'), info.ds.map((x) => x.ten).join(', '));
+  assert.equal(info.block, undefined);
+  // Cung phụng đưa được tới hồn thú niên hạn cao hơn hẳn thầy học viện; ở thôn nào cũng nhờ được.
+  const kim = info.ds.find((x) => x.id === 'nv.kim_ngac')!;
+  assert.ok(kim.cap >= 50000, String(kim.cap));
+  const loai = HON_THU.find((t) => t.chac && t.nam[1] >= 1000)!;
+  assert.ok(g.nhoSan('cung_phung', loai.id, 800, loai.huong[0], 'nv.kim_ngac'), g.message);
+  assert.ok(g.run!.battle, 'vào trận săn');
+  assert.ok(g.run!.npcs['nv.kim_ngac'].affinity > 0, 'cung phụng thân thêm');
+  // Không phải Thánh Tử: không điều động được.
+  const k = gameAt(false, (r) => { r.player.hs!.toc = 'duong'; });
+  Object.assign(k.run!.player, hsPos(20), { progress: 1 });
+  assert.equal(cungPhungSan(k.run!), undefined);
+  assert.equal(k.nhoSan('cung_phung', loai.id, 800, loai.huong[0]), false);
+  // Lệnh: "nhờ cung phụng …" hoặc gọi tên một vị.
+  const lenh = (cau: string) => hieuLenh(cau, run, W).viec.map((v) => [v.lenh, v.dan, v.thay?.id]);
+  assert.deepEqual(lenh(`nhờ cung phụng săn ${loai.ten}`), [['nho_san', 'cung_phung', undefined]]);
+  run.npcs['nv.kim_ngac'].known = { year: run.year, realm: 10, stage: 0, place: run.place, dead: false, via: 'gap' };
+  assert.deepEqual(lenh(`nhờ Kim Ngạc Đấu La giúp săn ${loai.ten}`), [['nho_san', 'cung_phung', 'nv.kim_ngac']]);
 });
 
 test('người thường ở ký túc xá thì ở yên, không đi lại', () => {

@@ -2,7 +2,8 @@
 import { atPeak, healYears, noHonLuc, speed, speedSources, TU_NGOAI } from '../core/cultivation.ts';
 import { HO_DAO_TOI, hoDao } from '../core/ho_dao.ts';
 import { moTa, TUOI_THUC } from '../core/le_thuc_tinh.ts';
-import { kyTucOf, oKyTuc, thanhTu } from '../core/ky_tuc.ts';
+import { cungPhungSan, kyTucOf, oKyTuc, thanhTu } from '../core/ky_tuc.ts';
+import { hoSanForm } from './hoc_vien.ts';
 import type { Game } from '../core/game.ts';
 import { gioiHan, MAX_RINGS, namToRealm, ringColor, vungOf, type Day } from '../core/hon_su.ts';
 import type { NpcState, RunState } from '../core/state.ts';
@@ -12,7 +13,7 @@ import type { World } from '../core/world.ts';
 import { TEN_HUONG, TEN_NHOM, TEN_PHAM, type VoHonDef } from '../data/hon_su/kieu.ts';
 import { hsLevel, realmName, REALMS } from '../data/realms.ts';
 import { SKILLS } from '../data/skills.ts';
-import { HON_THU_CO_TEN } from '../data/hon_su/hon_thu.ts';
+import { HON_THU, HON_THU_CO_TEN } from '../data/hon_su/hon_thu.ts';
 import { boneKy, describe, dinhVi, honKyAll, ringBody, ROW_NAME, rowOf, type HonKy } from '../core/hon_ky.ts';
 import { tronChance } from '../core/battle.ts';
 import { cucHan, HON_DAN_K, HON_DAN_MAX, HON_DAN_YEARS, honDanK, honDanOf, honDanPlan, HONG_THUONG, thanVi } from '../core/hon_dan.ts';
@@ -210,6 +211,20 @@ export function kyTucSection(game: Game, run: RunState, nut: (n: NpcState) => st
   const rows = ds.map((n) => `<li><span><b>${esc(n.name)}</b> <span class="sub">${realmName(n.realm, n.stage)}, ${Math.floor(run.year - n.born)} tuổi${n.kyTuc !== noi ? `, ở ${esc(w.place(n.kyTuc!).name)}` : ''}${n.known ? `, hảo cảm ${Math.round(n.affinity)}` : ''}</span></span><span class="acts doc">${n.place === run.place ? nut(n) : ''}${btn('roikytuc', 'Cho rời đi', !!run.dead, false, n.id)}</span></li>`).join('');
   return `<section><h2>Ký túc xá riêng của ${tt}</h2>${noi ? `<p class="sub">Ở ${esc(w.place(noi).name)}. Gặp ai thì bấm "Đưa về ký túc xá" ở mục Người ở đây (hoặc gõ: Đưa Tiểu Vũ về ký túc xá): người của Võ Hồn Điện đưa về ở hẳn, không cần người ấy đồng ý.</p>` : ''}
     ${ds.length ? `<ul>${rows}</ul>` : '<p class="sub">Chưa có ai ở.</p>'}</section>`;
+}
+
+/** Cung phụng hộ săn (core/ky_tuc.ts cungPhungSan): Thánh Tử chọn một vị cung phụng, rồi chọn loài, niên hạn như nhờ thầy.
+ *  chon: id vị đang chọn (main.ts), chưa chọn thì vị mạnh nhất. */
+export function cungPhungSection(run: RunState, chon: string): string {
+  const info = cungPhungSan(run);
+  if (!info) return '';
+  if (!info.ds.length) return `<section><h2>Cung phụng hộ săn</h2><p class="sub">Không còn cung phụng nào điều động được.</p></section>`;
+  const c = info.ds.find((x) => x.id === chon) ?? [...info.ds].sort((a, b) => b.realm - a.realm)[0];
+  const nut = info.ds.map((x) => `<button data-act="cpchon" data-arg="${x.id}" aria-pressed="${x.id === c.id}">${esc(x.ten)} <span class="sub">cấp ${hsLevel(Math.floor(x.realm), Math.round((x.realm % 1) * 10))}</span></button>`).join('');
+  const form = hoSanForm(run, `Cung phụng hộ săn`, { ten: c.ten, realm: c.realm }, c.cap, HON_THU.filter((t) => t.chac && t.nam[0] <= c.cap), info.block, 'cp', 'cpsan',
+    `Thánh Tử điều động được mọi cung phụng Võ Hồn Điện, ở đâu cũng được. Cung phụng đánh con thú trọng thương trước, ngươi ra đòn quyết định; thua thì được kéo ra, không mất mạng.`);
+  // Chèn hàng chọn cung phụng ngay dưới tiêu đề của khung.
+  return form.replace('</h2>', `</h2><div class="cp-chon">${nut}</div>`);
 }
 
 /** Chữ để tìm: bỏ dấu, chữ thường ("Lục Dực" và "luc duc" đều khớp). */

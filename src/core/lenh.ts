@@ -9,6 +9,7 @@ import { travelPlan } from './travel.ts';
 import { atPeak } from './cultivation.ts';
 import { hangAt, tiemAt } from './cho.ts';
 import { chienDoi } from './hoc_vien.ts';
+import { CUNG_PHUNG_SAN } from './ky_tuc.ts';
 import { fitCap, noiSan } from './hon_su.ts';
 import { dangDiCung, loaiThu, noiNhoSan, TEN_DAN, type NguoiDan } from './san.ts';
 import { ITEMS } from '../data/items.ts';
@@ -217,7 +218,8 @@ export function hieuLenh(text: string, run: RunState, world: World): Hieu {
         // Người được nhờ đứng trước chữ săn: "nhờ thầy Đại Sư giúp săn…".
         const thay = timDoi(` ${cau} `.split(' san ')[0].trim(), ba, 'nguoi');
         if (thay) v.thay = thay;
-        v.dan = co(cau, 'giao hoang') ? 'giao_hoang' : co(cau, 'truong lao') ? 'truong_lao' : 'thay';
+        // Cung phụng Võ Hồn Điện (Thánh Tử điều động, ky_tuc.ts): nói "cung phụng" hoặc gọi đích danh một vị.
+        v.dan = co(cau, 'cung phung') || (v.thay && CUNG_PHUNG_SAN.includes(v.thay.id)) ? 'cung_phung' : co(cau, 'giao hoang') ? 'giao_hoang' : co(cau, 'truong lao') ? 'truong_lao' : 'thay';
         if (!thu) { khong.push(cau); continue; }
       }
       viec.push(v);

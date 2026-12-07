@@ -12,6 +12,7 @@ import { addLog, PlayerError, type Ctx, type RunState } from './state.ts';
 import { addAffinity } from './npc.ts';
 import { voHon } from './thuc_tinh.ts';
 import { hoSanInfo, nhoHoSan } from './tong_hs.ts';
+import { cungPhungSan } from './ky_tuc.ts';
 import type { World } from './world.ts';
 import { HON_THU } from '../data/hon_su/hon_thu.ts';
 import type { HonThuDef, Huong } from '../data/hon_su/kieu.ts';
@@ -80,8 +81,9 @@ export function ghiDiCung(ctx: Ctx, ids: readonly string[]): void {
 
 // ---------- Nhờ người lớn dẫn săn ----------
 
-export type NguoiDan = 'thay' | 'truong_lao' | 'giao_hoang';
-export const TEN_DAN: Record<NguoiDan, string> = { thay: 'thầy học viện', truong_lao: 'trưởng lão tông môn', giao_hoang: 'Giáo Hoàng' };
+/** cung_phung: Thánh Tử Võ Hồn Điện điều động cung phụng (ky_tuc.ts), ở đâu cũng được. */
+export type NguoiDan = 'thay' | 'truong_lao' | 'giao_hoang' | 'cung_phung';
+export const TEN_DAN: Record<NguoiDan, string> = { thay: 'thầy học viện', truong_lao: 'trưởng lão tông môn', giao_hoang: 'Giáo Hoàng', cung_phung: 'cung phụng Võ Hồn Điện' };
 
 /** Chỗ phải tới để nhờ được người này; không nhờ được thì lý do. thayId: thầy cụ thể (người của học viện đang học). */
 export function noiNhoSan(run: RunState, world: World, ai: NguoiDan, thayId?: string): { place?: string; block?: string } {
@@ -91,6 +93,7 @@ export function noiNhoSan(run: RunState, world: World, ai: NguoiDan, thayId?: st
     if (n && (n.faction !== d?.fac.id || !n.alive)) return { block: `${n.name} không phải thầy ở ${d?.fac.name ?? 'học viện của ngươi'}.` };
     return { place: run.hv.place };
   }
+  if (ai === 'cung_phung') return cungPhungSan(run) ? { place: run.place } : { block: 'Chỉ Thánh Tử Võ Hồn Điện mới điều động được cung phụng.' };
   if (ai === 'truong_lao') {
     const fac = run.tong && (world.def.factions ?? []).find((f) => f.id === run.tong!.fac);
     if (!fac) return { block: 'Ngươi chưa gia nhập tông môn nào, không có trưởng lão hộ săn.' };
@@ -115,6 +118,20 @@ export function macDinhSan(run: RunState, loai: HonThuDef, cap: number, nam?: nu
 export function nhoSan(ctx: Ctx, ai: NguoiDan, loaiId: string, nam?: number, huong?: Huong, thayId?: string): void {
   const { run, world } = ctx, loai = loaiThu(loaiId);
   if (!loai) throw new PlayerError('Không biết loài hồn thú này.');
+  if (ai === 'cung_phung') {
+    // Thánh Tử điều động cung phụng: vị được gọi đích danh, không thì vị mạnh nhất còn đi được.
+    const info = cungPhungSan(run);
+    if (!info) throw new PlayerError('Chỉ Thánh Tử Võ Hồn Điện mới điều động được cung phụng.');
+    if (info.block) throw new PlayerError(info.block);
+    const c = thayId ? info.ds.find((x) => x.id === thayId) : [...info.ds].sort((a, b) => b.realm - a.realm)[0];
+    if (!c) throw new PlayerError(thayId ? `${run.npcs[thayId]?.name ?? 'Người này'} không phải cung phụng Võ Hồn Điện.` : 'Không còn cung phụng nào điều động được.');
+    const list = HON_THU.filter((t) => t.chac && t.nam[0] <= c.cap);
+    if (!list.some((t) => t.id === loai.id)) throw new PlayerError(`${c.ten} không đưa đi săn ${loai.ten} được (quá sức).`);
+    const m = macDinhSan(run, loai, c.cap, nam, huong);
+    hoSan(ctx, { ten: c.ten, realm: c.realm }, c.cap, list, loai.id, m.nam, m.huong);
+    thanThem(ctx, [c.id], DAN_HAO_CAM, 'dan_san');
+    return;
+  }
   if (ai === 'thay') {
     const info = thaySanInfo(run, world);
     if (!info) throw new PlayerError('Phải ở học viện mới nhờ thầy được.');

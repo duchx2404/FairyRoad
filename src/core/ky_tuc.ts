@@ -4,6 +4,9 @@
 // - Thánh Tử ra lệnh là người của Võ Hồn Điện đưa một người (đang ở cùng chỗ với người chơi) về ở hẳn ký túc xá ấy, bất kể hảo cảm.
 //   Nhân vật truyện thì thoát tuyến truyện như khi vào chiến đội (truyen.ts vang); người thường thôi đi lại (npc.ts syncNpc).
 //   Cho rời đi thì người ấy trở về con đường của mình.
+import { CUNG_PHUNG } from './ho_dao.ts';
+import { thayCap } from './hoc_vien.ts';
+import { fitCap } from './hon_su.ts';
 import { meet } from './npc.ts';
 import { addLog, PlayerError, type Ctx, type NpcState, type RunState } from './state.ts';
 
@@ -40,6 +43,26 @@ export function duaKyTuc(ctx: Ctx, id: string): void {
   n.place = noi;
   // Chỉ ghi nhật ký, không mở hộp kết quả (như bảo khố); lệnh gõ chữ làm tiếp việc sau.
   addLog(ctx, `Theo lệnh ${thanhTu(run)}, người của Võ Hồn Điện đưa ${n.name} về ở ký túc xá riêng của ngươi ở ${world.place(noi).name}.`, 'mark');
+}
+
+// ---------- Cung phụng hộ săn (user 2026-12-07) ----------
+// Thánh Tử điều động được mọi cung phụng Võ Hồn Điện (đại cung phụng Thiên Đạo Lưu và các cung phụng) săn hồn hoàn cho mình, ở đâu
+// cũng được: chọn một vị, sức người ấy quyết định niên hạn tối đa (như thầy học viện, hoc_vien.ts thayCap); vị ấy thân thêm.
+
+/** Cung phụng Võ Hồn Điện trong truyện: đại cung phụng trước. */
+export const CUNG_PHUNG_SAN = ['nv.thien_dao_luu', ...CUNG_PHUNG, 'nv.xa_long', 'nv.thu_huyet'];
+export interface CungPhungSan { ds: { id: string; ten: string; realm: number; cap: number }[]; block?: string }
+/** Những cung phụng còn sống, gặp được, kèm niên hạn tối đa mỗi vị đưa được; không phải Thánh Tử thì undefined. */
+export function cungPhungSan(run: RunState): CungPhungSan | undefined {
+  if (!thanhTu(run) || !run.player.hs || run.player.hs.chuaThuc) return undefined;
+  const ds = CUNG_PHUNG_SAN.map((id) => run.npcs[id]).filter((n): n is NpcState => !!n?.alive && !n.an)
+    .map((n) => { const realm = n.realm + n.stage / 10; return { id: n.id, ten: n.name, realm, cap: thayCap(realm) }; });
+  let block: string | undefined;
+  if (run.dead) block = 'Kiếp này đã hết.';
+  else if (run.active || run.battle) block = 'Đang có việc dở.';
+  else if (!fitCap(run)) block = 'Cung phụng chỉ đi săn khi ngươi đã tới bình cảnh, cần hồn hoàn kế tiếp.';
+  else if (run.player.injury >= 60) block = 'Thương thế còn nặng, cung phụng không cho đi.';
+  return { ds, ...(block && { block }) };
 }
 
 /** Cho người đang ở ký túc xá riêng rời đi: trở về con đường của mình. */

@@ -22,7 +22,7 @@ import { ITEMS } from './data/items.ts';
 import { originName, rootName } from './data/origins.ts';
 import { npcPath, PATHS } from './data/paths.ts';
 import { REALMS, realmName, useRules } from './data/realms.ts';
-import { cuopBox, goiYVoHon, honCotHtml, hsCultTab, kyTucSection, namedBox, ringBox, thucTinhSection, voHonTab } from './ui/hon_su.ts';
+import { cungPhungSection, cuopBox, goiYVoHon, honCotHtml, hsCultTab, kyTucSection, namedBox, ringBox, thucTinhSection, voHonTab } from './ui/hon_su.ts';
 import { duaKyTucBlock } from './core/ky_tuc.ts';
 import { chienDoiSection, hocVienSection } from './ui/hoc_vien.ts';
 import { choSection } from './ui/cho.ts';
@@ -87,6 +87,8 @@ let tab: Tab = 'noi';
 let thu = false;
 /** Ô đang xem ở thẻ Trang bị · Túi đồ (ui/trang_bi.ts): 'v:<vật>', 'c:<vị trí>', 'h:<vòng>', 'o:<ô đồ>'. */
 let chonTb = '';
+/** Cung phụng đang chọn ở mục Cung phụng hộ săn (Thánh Tử). */
+let cpChon = '';
 let asking = false; // đang hỏi lại vì yêu thú quá sức
 let xacNhanChoiLai = false; // đã bấm Chơi lại từ đầu kiếp, chờ bấm lần hai
 
@@ -212,7 +214,7 @@ function placeTab(run: RunState): string {
   else s += `<p class="${hint.includes('quá sức') ? 'msg mark' : 'sub'}">Săn ở đây: ${esc(hint)}; thua có thể mất mạng.</p>`;
   // Nút làm việc với một người của thế giới hồn sư: quen rồi thì luận bàn, việc riêng với nhân vật truyện, đạo lữ; chưa thì làm quen.
   const nutHs = (n: NpcState): string => (n.known ? btn('spar', 'Luận bàn', !!game.sparBlock(n.id), false, n.id, game.sparBlock(n.id)) + truyenBtns(game, run, n) + daoLuBtns(game, run, n) : btn('meet', 'Làm quen', !!run.dead, false, n.id));
-  s += `</section>${HON_SU ? thucTinhSection(game, run) + truyenSection(game, run) + hocVienSection(game, run) + kyTucSection(game, run, nutHs) + tongSection(game, run) + giaDinhSection(game, run) + chienDoiSection(run) + dauHonSection(game, run) + choSection(game, run) + auctionSection(game, run, id) : shelfSection(game, run) + auctionSection(game, run, id) + sectSection(game, run)}`;
+  s += `</section>${HON_SU ? thucTinhSection(game, run) + truyenSection(game, run) + hocVienSection(game, run) + kyTucSection(game, run, nutHs) + cungPhungSection(run, cpChon) + tongSection(game, run) + giaDinhSection(game, run) + chienDoiSection(run) + dauHonSection(game, run) + choSection(game, run) + auctionSection(game, run, id) : shelfSection(game, run) + auctionSection(game, run, id) + sectSection(game, run)}`;
   // Người ở ký túc xá riêng của Thánh Tử hiện ở mục ấy, không lặp lại ở đây (user 2026-12-07).
   const ppl = peopleAt(run, id).filter((n) => !n.kyTuc);
   s += `<section><h2>Người ở đây (${ppl.length})</h2>${ppl.length ? '' : '<p class="sub">Không thấy ai.</p>'}${ppl.some((n) => n.known) ? `<p class="sub">Một lần luận bàn mất ${years(sparYears(run.player.realm))}${HON_SU ? '' : `, xin truyền sách mất ${years(askYears(run.player.realm))}`}.</p>` : ''}<ul>${ppl.slice(0, 30).map((n) => {
@@ -498,6 +500,12 @@ const acts: Record<string, (arg: string) => void> = {
   thaysan: () => {
     const [loai, huong] = ($('thay_loai') as HTMLSelectElement).value.split('|');
     void game.thaySan(loai, Number(($('thay_nam') as HTMLInputElement).value), huong as Huong);
+  },
+  // Thánh Tử: chọn cung phụng, rồi nhờ vị ấy hộ săn (ky_tuc.ts, san.ts nhoSan 'cung_phung').
+  cpchon: (id) => { cpChon = id; render(); },
+  cpsan: () => {
+    const [loai, huong] = ($('cp_loai') as HTMLSelectElement).value.split('|');
+    void game.nhoSan('cung_phung', loai, Number(($('cp_nam') as HTMLInputElement).value), huong as Huong, cpChon || undefined);
   },
   tonghosan: () => {
     const [loai, huong] = ($('tl_loai') as HTMLSelectElement).value.split('|');

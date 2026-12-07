@@ -116,6 +116,13 @@ td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
 #event p { margin: 8px 0; }
 .choices { display: grid; gap: 8px; margin-top: 14px; }
 .choices button { margin: 0; padding: 8px 14px; text-align: left; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 14px; }
+/* Ô chọn loài, niên hạn ở khung hộ săn: không rộng quá khung (tên loài dài làm khung Nơi chốn cuộn ngang). */
+#panel select, #panel input[type="number"] { max-width: 100%; }
+/* Cung phụng hộ săn (Thánh Tử): hàng nút chọn vị cung phụng. */
+.cp-chon { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 6px; }
+.cp-chon button { margin: 0; min-height: 34px; padding: 2px 10px; font-size: 15px; }
+.cp-chon button[aria-pressed="true"] { background: var(--son); border-color: var(--son); color: #fff7e6; }
+.cp-chon button[aria-pressed="true"] .sub { color: #f3dcc2; }
 /* Thẻ Trang bị · Túi đồ (ui/trang_bi.ts): bố cục theo mod Đấu La. */
 .tb { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(280px, 1fr); gap: 18px; padding: 14px 16px; }
 .tb-san { display: grid; grid-template-columns: auto minmax(170px, 1fr) auto; align-items: center; gap: 10px; }
