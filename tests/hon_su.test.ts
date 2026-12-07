@@ -248,7 +248,11 @@ test('hấp thu hồn hoàn, dung hợp hồn cốt đều tăng hồn lực the
   assert.equal(hsLevel(g.run!.player.realm, g.run!.player.stage), 53);
   // Hồn cốt 10 vạn năm: thêm 5 cấp, chặn ở bình cảnh cấp 60.
   g.run!.player.hs!.cotTui = [{ loai: 'lang', ten: 'Lang', nam: 100000, huong: 'cuong_cong', vi: 2 }, { loai: 'lang', ten: 'Lang', nam: 100000, huong: 'cuong_cong', vi: 3 }];
+  // Dung hợp hồn cốt cũng tăng bốn thuộc tính theo niên hạn (10 vạn năm: +5); không giới hạn theo căn cốt, tinh thần lực.
+  Object.assign(g.run!.player.stats, { can: 1, than: 1 });
+  const truoc = { ...g.run!.player.stats };
   assert.ok(g.fuseBone(0), g.message);
+  for (const k of ['can', 'ngo', 'than', 'khi'] as const) assert.equal(g.run!.player.stats[k], truoc[k] + 5, k);
   assert.equal(hsLevel(g.run!.player.realm, g.run!.player.stage), 58);
   assert.ok(g.fuseBone(0), g.message);
   assert.deepEqual([g.run!.player.realm, g.run!.player.stage, g.run!.player.progress], [6, 9, 1]);

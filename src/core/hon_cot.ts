@@ -92,7 +92,19 @@ export const OAN_CHET = 6;
 /** Số tháng dung hợp theo niên hạn. */
 export const fuseYears = (nam: number): number => (nam >= 100000 ? 0.5 : nam >= 10000 ? 0.25 : 1 / 12);
 
-/** Dung hợp khối thứ i trong túi vào vị trí của nó; vị trí đã có thì khối cũ vỡ mất. */
+/** Mỗi thuộc tính (căn cốt, ngộ tính, tinh thần lực, khí vận) tăng ngần này khi hấp thu thành công một hồn hoàn hay dung hợp một
+ *  khối hồn cốt (user 2026-12-07: niên hạn càng cao tăng càng nhiều): dưới nghìn năm +1, nghìn năm +2, vạn năm +3, mười vạn năm +5.
+ *  Đề xuất, đo lại bằng bot. */
+export const chiSoThem = (nam: number): number => (nam >= 100000 ? 5 : nam >= 10000 ? 3 : nam >= 1000 ? 2 : 1);
+/** Cộng mức tăng vào bốn thuộc tính, ghi dòng thay đổi vào kết quả. */
+export function tangChiSo(ctx: Ctx, nam: number): void {
+  const them = chiSoThem(nam), p = ctx.run.player;
+  for (const k of ['can', 'ngo', 'than', 'khi'] as const) p.stats[k] += them;
+  ctx.outcome?.changes.push(`Căn cốt, ngộ tính, tinh thần lực, khí vận +${them}`);
+}
+
+/** Dung hợp khối thứ i trong túi vào vị trí của nó; vị trí đã có thì khối cũ vỡ mất. Không giới hạn theo căn cốt hay tinh thần lực
+ *  (user 2026-12-07). */
 export function fuse(ctx: Ctx, i: number): void {
   const p = ctx.run.player, hs = p.hs;
   const c = hs?.cotTui?.[i];
@@ -107,6 +119,8 @@ export function fuse(ctx: Ctx, i: number): void {
   ctx.outcome = { title: 'Dung hợp hồn cốt', choice: boneName(c), result: 'success', text: [`${VI_TRI[c.vi]} hòa vào xương cốt ngươi.`], changes: [], items: [] };
   if (old) ctx.outcome.text.push(`Khối cũ (${boneName(old)}) bị đẩy ra, vỡ thành bột.`);
   addLog(ctx, `Dung hợp ${boneName(c)}.`, 'mark');
+  // Hồn cốt cũng cải tạo cả người: bốn thuộc tính tăng theo niên hạn như hồn hoàn.
+  tangChiSo(ctx, c.nam);
   // Cơ duyên: phàm nhân không có hồn lực, dung hợp hồn cốt từ vạn năm thì hồn lực sinh ra.
   if (p.realm === 0 && p.progress <= 0 && c.nam >= 10000) {
     const lv = c.nam >= 100000 ? 10 : 5;

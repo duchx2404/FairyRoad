@@ -1,7 +1,7 @@
 // Thế giới hồn sư: hồn thú theo vùng, niên hạn, hồn hoàn và hấp thu (thiết kế docs/THE_GIOI_HON_SU.md mục 3.4).
 // Số liệu (giới hạn niên hạn mỗi vòng, rủi ro, niên hạn theo vùng) là đề xuất, đo lại bằng bot.
 import { atPeak, die } from './cultivation.ts';
-import { honLucText, honLucThem, OAN_CHET, oanNiem, oanRisk, themHonLuc, tinhThan, ttlCanh } from './hon_cot.ts';
+import { honLucText, honLucThem, OAN_CHET, oanNiem, oanRisk, tangChiSo, themHonLuc, tinhThan, ttlCanh } from './hon_cot.ts';
 import type { Rng } from './rng.ts';
 import { addLog, PlayerError, type Ctx, type Player, type RunState } from './state.ts';
 import type { Ring } from './thuc_tinh.ts';
@@ -169,9 +169,8 @@ export function absorbPlan(run: RunState, ring: Ring, day: Day = 1): AbsorbPlan 
   return plan;
 }
 
-/** Mỗi thuộc tính (căn cốt, ngộ tính, tinh thần lực, khí vận) tăng ngần này khi hấp thu thành công một hồn hoàn (user 2026-12-07:
- *  niên hạn càng cao tăng càng nhiều): dưới nghìn năm +1, nghìn năm +2, vạn năm +3, mười vạn năm +5. Đề xuất, đo lại bằng bot. */
-export const chiSoThem = (nam: number): number => (nam >= 100000 ? 5 : nam >= 10000 ? 3 : nam >= 1000 ? 2 : 1);
+/** Mức tăng bốn thuộc tính khi hấp thu hồn hoàn (định nghĩa ở hon_cot.ts, dùng chung với dung hợp hồn cốt). */
+export { chiSoThem } from './hon_cot.ts';
 
 /** Hấp thu hồn hoàn đang chờ vào một dãy, hoặc để tan. */
 export function absorb(ctx: Ctx, take: boolean, day: Day = 1): void {
@@ -226,9 +225,7 @@ export function absorb(ctx: Ctx, take: boolean, day: Day = 1): void {
   } else if (ring.hienTe) ctx.outcome.text.push(`${ring.ten} tự nguyện hiến tế: không có chút oán niệm nào, hồn hoàn hòa vào ngươi êm như nước.`);
   ctx.outcome.result = 'success';
   // Hồn hoàn cải tạo cả người: bốn thuộc tính đều tăng, niên hạn càng cao tăng càng nhiều (user 2026-12-07).
-  const them = chiSoThem(ring.nam);
-  for (const k of ['can', 'ngo', 'than', 'khi'] as const) p.stats[k] += them;
-  ctx.outcome.changes.push(`Căn cốt, ngộ tính, tinh thần lực, khí vận +${them}`);
+  tangChiSo(ctx, ring.nam);
   if (day === 2) {
     const list = (p.hs!.rings2 ??= []);
     list.push(ring);
