@@ -148,9 +148,9 @@ test('hấp thu hồn hoàn qua bình cảnh; cấp thần cần bù hai vòng; 
   const truoc = { ...g.run!.player.stats };
   assert.ok(g.absorb(true), g.message);
   assert.equal(g.run!.player.hs!.rings.length, 1);
-  // Bốn thuộc tính đều tăng theo niên hạn (300 năm: +1); niên hạn càng cao càng nhiều.
-  for (const k of ['can', 'ngo', 'than', 'khi'] as const) assert.equal(g.run!.player.stats[k], truoc[k] + 1, k);
-  assert.deepEqual([300, 1500, 12000, 100000].map(chiSoThem), [1, 2, 3, 5]);
+  // Bốn thuộc tính đều tăng theo niên hạn (300 năm: +2); niên hạn càng cao càng nhiều.
+  for (const k of ['can', 'ngo', 'than', 'khi'] as const) assert.equal(g.run!.player.stats[k], truoc[k] + 2, k);
+  assert.deepEqual([10, 100, 300, 1000, 1500, 10000, 12000, 100000, 1000000].map(chiSoThem), [1, 1, 2, 3, 4, 10, 11, 32, 100]);
   assert.equal(hsLevel(g.run!.player.realm, g.run!.player.stage), 11);
   // Vượt giới hạn thì có rủi ro.
   assert.ok(absorbPlan(g.run!, { ...ring, nam: gioiHan(g.run!.player, 2) * 1.5 }).fail > 0.3);
@@ -248,12 +248,14 @@ test('hấp thu hồn hoàn, dung hợp hồn cốt đều tăng hồn lực the
   assert.equal(hsLevel(g.run!.player.realm, g.run!.player.stage), 53);
   // Hồn cốt 10 vạn năm: thêm 5 cấp, chặn ở bình cảnh cấp 60.
   g.run!.player.hs!.cotTui = [{ loai: 'lang', ten: 'Lang', nam: 100000, huong: 'cuong_cong', vi: 2 }, { loai: 'lang', ten: 'Lang', nam: 100000, huong: 'cuong_cong', vi: 3 }];
-  // Dung hợp hồn cốt cũng tăng bốn thuộc tính theo niên hạn (10 vạn năm: +5); không giới hạn theo căn cốt, tinh thần lực.
+  // Dung hợp hồn cốt cũng tăng bốn thuộc tính theo niên hạn (10 vạn năm: +32); không giới hạn theo căn cốt, tinh thần lực.
   Object.assign(g.run!.player.stats, { can: 1, than: 1 });
   const truoc = { ...g.run!.player.stats };
   assert.ok(g.fuseBone(0), g.message);
-  for (const k of ['can', 'ngo', 'than', 'khi'] as const) assert.equal(g.run!.player.stats[k], truoc[k] + 5, k);
-  assert.equal(hsLevel(g.run!.player.realm, g.run!.player.stage), 58);
+  for (const k of ['can', 'ngo', 'than', 'khi'] as const) assert.equal(g.run!.player.stats[k], truoc[k] + 32, k);
+  // +5 cấp từ hồn cốt; trong lúc dung hợp hồn lực vẫn tự tăng theo tốc độ tu luyện (chỉ số cao thì nhanh hơn) nên có thể nhỉnh hơn.
+  const lv = hsLevel(g.run!.player.realm, g.run!.player.stage);
+  assert.ok(lv >= 58 && lv <= 59, String(lv));
   assert.ok(g.fuseBone(0), g.message);
   assert.deepEqual([g.run!.player.realm, g.run!.player.stage, g.run!.player.progress], [6, 9, 1]);
 });
