@@ -72,6 +72,11 @@ export const DOC_NANG = 20, DOC_NHE = 6;
 export const conCay = (run: RunState, id: string): boolean => !run.flags[`tt_hai:${id}`] && !run.truyen?.ttLay?.includes(id);
 export const daAn = (p: Player, id: string): boolean => !!p.hs?.tienThao?.includes(id);
 
+/** Đã đánh thắng Độc Cô Bác (luận bàn hay giao chiến): cờ thắng luận bàn, hoặc dòng nhật ký "Thắng Độc Cô Bác." của bản lưu cũ. */
+const daThangDcb = (run: RunState): boolean => {
+  const dcb = run.npcs['nv.doc_co_bac'];
+  return run.flags['thang_luan:nv.doc_co_bac'] !== undefined || (!!dcb && run.log.some((l) => l.text === `Thắng ${dcb.name}.`));
+};
 export interface BangHoaInfo { cay: string[]; doc: number; block?: string }
 /** Ở Băng Hỏa Lưỡng Nghi Nhãn: cây còn lại, độc của hoa vòng ngoài, lý do chưa vào được. */
 export function bangHoaInfo(run: RunState): BangHoaInfo | undefined {
@@ -82,7 +87,8 @@ export function bangHoaInfo(run: RunState): BangHoaInfo | undefined {
   let block: string | undefined;
   if (run.dead) block = 'Kiếp này đã hết.';
   else if (run.battle || run.active) block = 'Đang có việc dở.';
-  else if (canh && !run.flags['giai_doc:doc_co_bac']) block = 'Độc Cô Bác canh giữ mắt suối, không cho người lạ bước vào. Phải có ơn với ông (giải độc cho ông) mới được vào.';
+  // Vào được khi có ơn với ông (giải độc) hoặc đã đánh thắng ông (user 2026-12-07). Bản lưu trước khi có cờ thắng: xét nhật ký.
+  else if (canh && !run.flags['giai_doc:doc_co_bac'] && !daThangDcb(run)) block = 'Độc Cô Bác canh giữ mắt suối, không cho người lạ bước vào. Phải có ơn với ông (giải độc cho ông) hoặc đánh thắng ông mới được vào.';
   else if (!cay.length) block = 'Mắt suối không còn cây tiên thảo nào.';
   return { cay, doc, ...(block && { block }) };
 }

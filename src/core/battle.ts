@@ -1362,6 +1362,8 @@ function settle(ctx: Ctx, b: BattleState): void {
       const got = addAffinity(run, n, ctx.rng.int(2, 4), 'luan', 8, 10);
       if (got) note(`${n.name}: hảo cảm +${got}`);
     }
+    // Đã thắng người này trong luận bàn (vd Độc Cô Bác chịu phục, cho vào mắt suối Băng Hỏa: tien_thao.ts).
+    if (end === 'thang') run.flags[`thang_luan:${cause.npc}`] = run.year;
     ctx.outcome.text.push({ thang: `Ngươi thắng nửa chiêu. ${foe} chắp tay nhận thua.`, thua: `${foe} thu tay, đỡ ngươi dậy.`, thoat: `Ngươi nhận thua trước. ${foe} không ép.`, hoa: 'Hai bên cùng thu tay, bất phân thắng bại.' }[end]);
   }
   if (c && (end === 'thoat' || end === 'hoa')) applyEffects(ctx, [{ do: 'say', text: end === 'thoat' ? 'Ngươi rút được khỏi vòng chiến, việc đành bỏ dở.' : 'Đánh mãi không phân thắng bại, hai bên cùng lui.' }]);

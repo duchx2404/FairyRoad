@@ -41,6 +41,12 @@ const lv = (g: Game) => hsLevel(g.run!.player.realm, g.run!.player.stage);
 test('vào mắt suối: Độc Cô Bác canh, phải giải độc cho ông; đủ 13 cây; mỗi cây hái một lần', () => {
   const chua = gameAt(BH, { vao: false });
   assert.match(chua.bangHoaInfo()?.block ?? '', /Độc Cô Bác/);
+  // Đánh thắng ông cũng được vào (user 2026-12-07): cờ thắng luận bàn, hoặc dòng nhật ký "Thắng Độc Cô Bác." của bản lưu cũ.
+  const thang = gameAt(BH, { vao: false, setup: (run) => { run.flags['thang_luan:nv.doc_co_bac'] = 1001; } });
+  assert.equal(thang.bangHoaInfo()?.block, undefined);
+  const cu = gameAt(BH, { vao: false });
+  cu.run!.log.push({ year: cu.run!.year, text: `Thắng ${cu.run!.npcs['nv.doc_co_bac'].name}.`, tone: 'good' });
+  assert.equal(cu.bangHoaInfo()?.block, undefined);
   const g = gameAt(BH);
   assert.equal(g.bangHoaInfo()?.block, undefined);
   assert.equal(g.bangHoaInfo()?.cay.length, TIEN_THAO.length);
