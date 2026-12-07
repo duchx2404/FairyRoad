@@ -24,7 +24,7 @@ import { ITEMS } from './data/items.ts';
 import { originName, rootName } from './data/origins.ts';
 import { npcPath, PATHS } from './data/paths.ts';
 import { REALMS, realmName, useRules } from './data/realms.ts';
-import { boDau, CHON_VH_TOI_DA, cuopBox, honCotHtml, hsCultTab, namedBox, ringBox, thucTinhSection, voHonTab } from './ui/hon_su.ts';
+import { cuopBox, goiYVoHon, honCotHtml, hsCultTab, namedBox, ringBox, thucTinhSection, voHonTab } from './ui/hon_su.ts';
 import { chienDoiSection, hocVienSection } from './ui/hoc_vien.ts';
 import { choSection } from './ui/cho.ts';
 import { dauHonSection } from './ui/dau_hon.ts';
@@ -153,8 +153,6 @@ async function chayLenh(): Promise<void> {
 }
 /** Giữ chữ đang gõ và con trỏ qua mỗi lần vẽ lại bảng bên phải. */
 let lenhGo = '';
-/** Chữ đang gõ ở ô tìm võ hồn (lễ thức tỉnh): giữ qua các lần vẽ lại. */
-let timVh = '';
 
 /** Một người trong danh sách: mặt nhỏ, tên, dòng phụ. */
 const person = (run: RunState, n: NpcState, sub: string, why = ''): string => {
@@ -307,8 +305,9 @@ function render(): void {
   if (tab !== 'noi') map.route = [];
   const cu = document.getElementById('lenh') as HTMLInputElement | null, dangGo = !!cu && document.activeElement === cu, cho = cu?.selectionStart ?? null;
   if (cu) lenhGo = cu.value;
-  const timCu = document.getElementById('tim_vh') as HTMLInputElement | null, dangTim = !!timCu && document.activeElement === timCu;
-  if (timCu) timVh = timCu.value;
+  // Ô chọn võ hồn đang gõ dở (lễ thức tỉnh): vẽ lại vẫn giữ chữ và gợi ý.
+  const oCu = document.activeElement instanceof HTMLInputElement && document.activeElement.classList.contains('goi-y-o') ? document.activeElement : null;
+  const goDo = oCu ? { id: oCu.id, go: oCu.value } : null;
   panel.innerHTML = head(run) + (HON_SU
     ? { noi: placeTab, phap: (r: RunState) => voHonTab(r) + honCotHtml(r), tu: (r: RunState) => hsCultTab(r, world, xacNhanChoiLai), tui: bagTab, nhatky: logTab }
     : { noi: placeTab, phap: (r: RunState) => soHocTab(game, r), tu: cultTab, tui: bagTab, nhatky: logTab })[tab](run);
@@ -318,12 +317,8 @@ function render(): void {
     moi.value = lenhGo;
     if (dangGo && !moi.disabled) { moi.focus({ preventScroll: true }); if (cho !== null) moi.setSelectionRange(cho, cho); }
   }
-  const tim = document.getElementById('tim_vh') as HTMLInputElement | null;
-  if (tim) {
-    tim.value = timVh;
-    if (dangTim) tim.focus({ preventScroll: true });
-    locVoHon();
-  }
+  const oMoi = goDo ? document.getElementById(goDo.id) as HTMLInputElement | null : null;
+  if (oMoi && goDo && !oMoi.disabled) { oMoi.value = goDo.go; oMoi.focus({ preventScroll: true }); moGoiY(oMoi); }
   // ?xem=toan: chỉ để duyệt bản đồ, bản đồ vẽ như đã tới mọi nơi; kiếp thật không đổi.
   map.show(XEM_TOAN ? { ...run, map: Object.fromEntries(world.def.places.map((p) => [p.id, 'den'])) } as RunState : run);
   battle.render();
@@ -333,18 +328,21 @@ function render(): void {
   show($('auction'), bidding ? auctionHtml(game, run) : '');
   if (bidding) { const l = document.querySelector('.dg-loi'); if (l) l.scrollTop = l.scrollHeight; }
 }
-/** Lễ thức tỉnh: lọc danh sách chọn võ hồn theo ô tìm (bỏ dấu), hiện nhiều nhất CHON_VH_TOI_DA dòng khớp. */
-function locVoHon(): void {
-  const tim = document.getElementById('tim_vh') as HTMLInputElement | null, dem = document.getElementById('tim_vh_dem');
-  if (!tim) return;
-  const tu = boDau(tim.value).split(/\s+/).filter(Boolean), li = [...document.querySelectorAll<HTMLLIElement>('.chon-vh-ds > li')];
-  let khop = 0;
-  for (const x of li) {
-    const ok = tu.every((w) => x.dataset.tim!.includes(w));
-    if (ok) khop++;
-    x.hidden = !ok || khop > CHON_VH_TOI_DA;
+/** Ô chọn võ hồn (lễ thức tỉnh): mở danh sách gợi ý theo chữ đang gõ; chữ vẫn là tên đang chọn thì gợi ý từ phẩm cao xuống. */
+function moGoiY(o: HTMLInputElement): void {
+  const ds = o.parentElement?.querySelector<HTMLUListElement>('.goi-y-ds');
+  if (!ds) return;
+  ds.innerHTML = goiYVoHon(game, o.dataset.o === 'song' ? 'song' : 'chon', o.value === o.dataset.ten ? '' : o.value);
+  ds.hidden = !ds.innerHTML;
+}
+/** Đóng gợi ý; bỏ chữ gõ dở, ô trở lại tên võ hồn đang chọn. */
+function dongGoiY(giu?: Element | null): void {
+  for (const g of document.querySelectorAll('.goi-y')) {
+    if (giu && g.contains(giu)) continue;
+    const ds = g.querySelector<HTMLUListElement>('.goi-y-ds'), o = g.querySelector<HTMLInputElement>('.goi-y-o');
+    if (ds) ds.hidden = true;
+    if (o && document.activeElement !== o) o.value = o.dataset.ten ?? '';
   }
-  if (dem) dem.textContent = !khop ? 'Không có võ hồn nào khớp.' : khop > CHON_VH_TOI_DA ? `${khop} võ hồn khớp, hiện ${CHON_VH_TOI_DA}; gõ thêm để thu hẹp.` : `${khop} võ hồn khớp.`;
 }
 function show(box: HTMLDialogElement, html: string): void {
   if (html) {
@@ -506,10 +504,32 @@ const acts: Record<string, (arg: string) => void> = {
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && (e.target as HTMLElement).id === 'lenh' && !e.isComposing) { e.preventDefault(); void chayLenh(); }
 });
-document.addEventListener('input', (e) => { if ((e.target as HTMLElement).id === 'tim_vh') locVoHon(); });
+// Ô chọn võ hồn: vào ô thì bôi đen tên để gõ đè và mở gợi ý; gõ thì lọc; mũi tên lên xuống, Enter chọn, Esc đóng.
+const laOGoiY = (x: EventTarget | null): x is HTMLInputElement => x instanceof HTMLInputElement && x.classList.contains('goi-y-o');
+document.addEventListener('focusin', (e) => { if (laOGoiY(e.target)) { e.target.select(); moGoiY(e.target); } dongGoiY(e.target as Element); });
+document.addEventListener('input', (e) => { if (laOGoiY(e.target)) moGoiY(e.target); });
+document.addEventListener('keydown', (e) => {
+  if (!laOGoiY(e.target)) return;
+  const o = e.target, nut = [...(o.parentElement?.querySelectorAll<HTMLButtonElement>('.goi-y-ds button') ?? [])], i = nut.findIndex((b) => b.classList.contains('on'));
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    if (!nut.length) return;
+    const k = (i + (e.key === 'ArrowDown' ? 1 : -1) + nut.length) % nut.length;
+    nut.forEach((b, j) => b.classList.toggle('on', j === k));
+    nut[k].scrollIntoView({ block: 'nearest' });
+  } else if (e.key === 'Enter' && !e.isComposing) {
+    e.preventDefault();
+    const b = nut[Math.max(0, i)];
+    if (b) { o.blur(); b.click(); }
+  }
+  else if (e.key === 'Escape') { o.value = o.dataset.ten ?? ''; o.blur(); dongGoiY(); }
+});
+document.addEventListener('pointerdown', (e) => { dongGoiY(e.target as Element); if (laOGoiY(e.target) && !e.target.disabled) moGoiY(e.target); });
 document.addEventListener('click', (e) => {
   const b =(e.target as HTMLElement).closest<HTMLButtonElement>('button[data-act]');
   if (!b || b.disabled) return;
+  // Bấm gợi ý / nút trong ô chọn võ hồn: rời ô trước (Safari không chuyển focus sang nút), vẽ lại không giữ chữ gõ dở.
+  if (b.closest('.goi-y') && laOGoiY(document.activeElement)) document.activeElement.blur();
   asking = false;
   leaving.on = false;
   acts[b.dataset.act!]?.(b.dataset.arg ?? '');

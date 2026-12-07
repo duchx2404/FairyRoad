@@ -199,9 +199,24 @@ export function ringBox(game: Game, run: RunState): string {
 }
 
 /** Chữ để tìm: bỏ dấu, chữ thường ("Lục Dực" và "luc duc" đều khớp). */
-export const boDau = (s: string): string => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'd').toLowerCase();
-/** Danh sách chọn võ hồn hiện nhiều nhất ngần này dòng khớp. */
-export const CHON_VH_TOI_DA = 30;
+export const boDau = (s: string): string => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd').toLowerCase();
+/** Ô chọn võ hồn hiện nhiều nhất ngần này gợi ý. */
+const GOI_Y_TOI_DA = 8;
+const taVoHon = (x: VoHonDef): string => `${x.tt20 ? 'Cấp thần' : TEN_PHAM[x.pham]}, ${TEN_NHOM[x.nhom].toLowerCase()}; hợp ${x.hop.map((h) => TEN_HUONG[h]).join(', ')}`;
+
+/** Gợi ý cho ô chọn võ hồn ở lễ thức tỉnh (o: 'chon' võ hồn chính, 'song' song sinh): võ hồn khớp mọi từ đã gõ (bỏ dấu),
+ *  khớp đầu tên xếp trước; bấm một gợi ý là chọn (data-act thuctinh). Gõ trống thì gợi ý từ phẩm cao xuống. */
+export function goiYVoHon(game: Game, o: 'chon' | 'song', go: string): string {
+  const t = game.thucTinhInfo();
+  if (!t?.daXem) return '';
+  const tu = boDau(go).split(/\s+/).filter(Boolean), dau = tu.join(' ');
+  const khop = t.chon.filter((id) => id !== t.vh && !(o === 'song' && id === t.vh2)).map((id) => voHon(id)!)
+    .filter((x) => { const s = boDau(`${x.ten} ${taVoHon(x)}`); return tu.every((w) => s.includes(w)); });
+  const ds = [...khop.filter((x) => boDau(x.ten).startsWith(dau)), ...khop.filter((x) => !boDau(x.ten).startsWith(dau))];
+  if (!ds.length) return '<li class="sub">Không có võ hồn nào khớp.</li>';
+  return ds.slice(0, GOI_Y_TOI_DA).map((x, i) => `<li><button type="button" data-act="thuctinh" data-arg="${o}:${esc(x.id)}"${i === 0 ? ' class="on"' : ''}><b>${esc(x.ten)}</b> <span class="sub">${esc(taVoHon(x))}</span></button></li>`).join('')
+    + (ds.length > GOI_Y_TOI_DA ? `<li class="sub">Còn ${ds.length - GOI_Y_TOI_DA} võ hồn khớp nữa, gõ thêm để thu hẹp.</li>` : '');
+}
 
 /** Lễ thức tỉnh (kiếp bắt đầu 5 tuổi; core/le_thuc_tinh.ts): 6 tuổi có nút Thức tỉnh; xem kết quả rồi đổi, mua, hay nhận. Màn Nơi chốn. */
 export function thucTinhSection(game: Game, run: RunState): string {
@@ -213,17 +228,13 @@ export function thucTinhSection(game: Game, run: RunState): string {
   // Loại và hướng hợp; có song sinh thì mỗi võ hồn một dòng, kèm tên (user 2026-12-07).
   const loai = (x: VoHonDef): string => `${TEN_NHOM[x.nhom]}; hợp ${x.hop.map((h) => TEN_HUONG[h]).join(', ')}.`;
   const loaiHtml = v ? `<p class="sub">${v2 ? `${esc(v.ten)}: ${loai(v).toLowerCase()}<br>Song sinh ${esc(v2.ten)}: ${loai(v2).toLowerCase()}` : loai(v)}</p>` : '';
-  // Chọn võ hồn (user 2026-12-07): tìm rồi chọn, miễn phí, chọn được song sinh. Lọc ngay khi gõ (main.ts locVoHon).
+  // Chọn võ hồn (user 2026-12-07): hai ô ghi tên võ hồn chính và song sinh; gõ thì hiện gợi ý (main.ts moGoiY), bấm là chọn.
   const off = !!t.block;
-  const rows = t.chon.map((id) => {
-    const x = voHon(id)!, pham = x.tt20 ? 'Cấp thần' : TEN_PHAM[x.pham], tag = id === t.vh ? 'võ hồn chính' : id === t.vh2 ? 'song sinh' : '';
-    const ta = `${pham}, ${TEN_NHOM[x.nhom].toLowerCase()}; hợp ${x.hop.map((h) => TEN_HUONG[h]).join(', ')}`;
-    return `<li data-tim="${esc(boDau(`${x.ten} ${ta}`))}"><span><b>${esc(x.ten)}</b>${tag ? ` <span class="an hop">${tag}</span>` : ''}<br><span class="sub">${esc(ta)}</span></span><span class="acts doc">${btn('thuctinh', 'Chọn', off || id === t.vh, false, `chon:${id}`)}${btn('thuctinh', 'Song sinh', off || id === t.vh || id === t.vh2, false, `song:${id}`)}</span></li>`;
-  }).join('');
+  const o = (id: 'chon' | 'song', nhan: string, ten: string, cho: string, them = ''): string => `<div class="chon-vh-o"><label for="vh_${id}">${nhan}</label>
+    <div class="lenh goi-y"><input id="vh_${id}" class="goi-y-o" data-o="${id}" data-ten="${esc(ten)}" type="text" value="${esc(ten)}" autocomplete="off" spellcheck="false" placeholder="${esc(cho)}"${off ? ' disabled' : ''}>${them}<ul class="goi-y-ds" hidden></ul></div></div>`;
   return `<section><h2>Lễ thức tỉnh</h2><p>${esc(moTa(t.vh, t.tt, t.vh2))}</p>${loaiHtml}
-    <p class="sub">Chưa ưng thì đổi (lần nào cũng ra võ hồn khác) hoặc tìm rồi chọn võ hồn ở dưới; ưng thì nhận. Nhận rồi mới có hồn lực.</p>
-    ${btn('thuctinh', 'Nhận võ hồn này', off, !off, 'nhan')}${btn('thuctinh', 'Đổi võ hồn', off, false, 'doi')}${t.vh2 ? btn('thuctinh', 'Bỏ song sinh', off, false, 'bo_song') : ''}</section>
-  <section class="chon-vh"><h2>Chọn võ hồn</h2><p class="sub">Miễn phí. Tiên thiên hồn lực theo phẩm võ hồn chính; chọn thêm một võ hồn làm song sinh nếu muốn.</p>
-    <div class="lenh"><input id="tim_vh" type="text" autocomplete="off" spellcheck="false" placeholder="Tìm võ hồn: tên, phẩm, loại, hướng hợp…" aria-label="Tìm võ hồn"></div>
-    <p class="sub" id="tim_vh_dem"></p><ul class="chon-vh-ds">${rows}</ul></section>`;
+    ${o('chon', 'Võ hồn chính', v?.ten ?? '', 'Gõ tên võ hồn để tìm')}
+    ${o('song', 'Song sinh', v2?.ten ?? '', 'Không có; gõ tên để chọn', t.vh2 ? btn('thuctinh', 'Bỏ', off, false, 'bo_song') : '')}
+    <p class="sub">Gõ vào ô để tìm (không dấu cũng được), bấm một gợi ý là chọn. Miễn phí; tiên thiên hồn lực theo phẩm võ hồn chính. Hoặc đổi ngẫu nhiên (lần nào cũng ra võ hồn khác). Ưng thì nhận; nhận rồi mới có hồn lực.</p>
+    ${btn('thuctinh', 'Nhận võ hồn này', off, !off, 'nhan')}${btn('thuctinh', 'Đổi võ hồn', off, false, 'doi')}</section>`;
 }
