@@ -1,5 +1,6 @@
 // Giao diện riêng của thế giới hồn sư: thẻ Võ hồn, thẻ Tu luyện, hộp hồn hoàn, phần thức tỉnh trong hộp tạo nhân vật.
 import { atPeak, healYears, noHonLuc, speed, speedSources, TU_NGOAI } from '../core/cultivation.ts';
+import { HO_DAO_TOI, hoDao } from '../core/ho_dao.ts';
 import type { Game } from '../core/game.ts';
 import { namToRealm, ringColor, ringLimit, vungOf, type Day } from '../core/hon_su.ts';
 import type { RunState } from '../core/state.ts';
@@ -78,7 +79,7 @@ export function hsCultTab(run: RunState, world: World): string {
     ? `<p class="mark">Đã tới bình cảnh cấp ${hsLevel(p.realm, p.stage)}: cần hồn hoàn thứ ${k}. Niên hạn an toàn tới ${fmt(ringLimit(k))} năm.</p>
        <p class="sub">Săn hồn thú ở rừng núi có hồn thú. Gần đây: ${near.map(esc).join(', ')}.</p>`
     : `<p class="sub">Hồn lực cấp ${hsLevel(p.realm, p.stage)}, ${pct(p.progress)} tới cấp kế. Mỗi khi đầy cấp ${Math.max(10, Math.ceil(hsLevel(p.realm, p.stage) / 10) * 10)} phải hấp thu hồn hoàn mới lên tiếp.</p>`}</section>
-  <section><h2>Thân thế</h2><p>${esc(xuatThanName(p.origin.replace(/^hs:/, ''), hs.toc))}.</p>${btn('tab', 'Xem võ hồn', false, false, 'phap')}</section>
+  <section><h2>Thân thế</h2><p>${esc(xuatThanName(p.origin.replace(/^hs:/, ''), hs.toc))}.</p>${hoDao(run, world) ? `<p class="sub">Hộ đạo giả: <b>${esc(hoDao(run, world)!)}</b>. Theo sát ngươi: kẻ phục kích dọc đường thấy là tản đi; thua trận thì được cứu, chỉ mang thương. Săn, đánh nhau vẫn tự làm. Tự tới Phong Hào Đấu La (cấp ${HO_DAO_TOI}) thì hộ đạo giả về.</p>` : ''}${btn('tab', 'Xem võ hồn', false, false, 'phap')}</section>
   <section>${btn('new', 'Bắt đầu kiếp mới')}</section>`;
 }
 

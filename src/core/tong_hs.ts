@@ -201,7 +201,10 @@ export function viecList(run: RunState, world: World): Viec[] {
   if (!t || !d || t.khach) return [];
   const p = run.player, r = p.realm, left = VIEC_MOI_KY - (t.viec?.[0] === ky(run) ? t.viec[1] : 0);
   const shared = run.dead ? 'Kiếp này đã hết.' : run.active || run.battle ? 'Đang có việc dở.' : here?.fac.id !== t.fac ? `Phải tới ${d.loai === 'vhd' ? 'một phân điện Võ Hồn Điện' : d.fac.name} mới nhận việc.` : left <= 0 ? `Kỳ này đã hết việc (mỗi ${VIEC_KY} năm ${VIEC_MOI_KY} việc).` : undefined;
-  const hurt = p.injury >= 60 ? 'Thương thế còn nặng.' : undefined;
+  // Việc phải đánh nhau chỉ giao cho người đủ cấp mà người ngoài cần để vào tông này (user 2026-12-07: trẻ con
+  // trong tộc có tên từ nhỏ thì chưa phải làm gì). Việc là tùy ý: không làm cũng không bị phạt.
+  const lv = hsLevel(p.realm, p.stage), tu = canBac(d)[0][1];
+  const hurt = lv < tu ? `Còn nhỏ: từ cấp ${tu} mới nhận việc này (đang cấp ${lv}).` : p.injury >= 60 ? 'Thương thế còn nặng.' : undefined;
   const vb = vlBac(r), vl = vlCo(run, vb).reduce((s, id) => s + p.bag[id], 0);
   const mk = (v: Viec, why?: string): Viec => ({ ...v, ...((shared ?? why) && { block: shared ?? why }) });
   if (d.loai === 'vhd') return [

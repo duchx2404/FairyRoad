@@ -15,6 +15,7 @@ import { CHINH, npcEl, npcPath, npcSkills, PATH_IDS } from '../data/paths.ts';
 import { isHonSu, LAST_STAGE, REALMS, topStage, unitOf, WORLD_CAP } from '../data/realms.ts';
 import { gapHonThu, gapLoai, hsHuntBlock, hsHuntHint, namToRealm, realmToNam, ringColor, vungOf, type HonThuGap } from './hon_su.ts';
 import type { HonThuCoTen, HonThuDef, NhomThu } from '../data/hon_su/kieu.ts';
+import { hoDao } from './ho_dao.ts';
 import { voHon, type Ring } from './thuc_tinh.ts';
 import { dinhVi, hsSkills, npcHonSu, npcHonSuOf, ringBody, rowOf } from './hon_ky.ts';
 import { boneMods, boneName, coCanh, FLEE_CANH, markNamed, NAMED_CHANCE, namedGap, namedHere, npcCot, rollBone, tinhThan, ttlCanh, ttlThu, VI_TRI, type Cot } from './hon_cot.ts';
@@ -1284,6 +1285,11 @@ function settle(ctx: Ctx, b: BattleState): void {
       if (cause.by === 'san') ctx.outcome.text.push('Ngươi gục xuống. Quân canh bãi săn kịp kéo ngươi ra, nhặt lại được cái mạng.');
       if (cause.by === 'thay') ctx.outcome.text.push(`Ngươi gục xuống. ${cause.thay} ra tay kéo ngươi ra, con hồn thú bỏ chạy.`);
       if (cause.by === 'dau_hon') ctx.outcome.text.push('Ngươi gục trên đài. Quản sự đấu hồn trường hô dừng trận, người khiêng cáng chạy lên.');
+    } else if (!b.chet && hoDao(run, ctx.world)) {
+      // Hộ đạo giả (ho_dao.ts) ra tay giữ mạng: chỉ mang thương nặng, không mất tiền.
+      p.injury = Math.max(p.injury, 70);
+      ctx.outcome.text.push(`Ngươi gục xuống. Hộ đạo giả của ngươi, ${hoDao(run, ctx.world)}, từ trong bóng tối bước ra, uy áp Phong Hào trùm xuống; ${foe} không dám ra tay thêm. Ngươi được đưa về dưỡng thương.`);
+      addLog(ctx, `Thua ${foe}; hộ đạo giả ra tay giữ mạng.`, 'mark');
     } else if (!b.chet && ctx.rng.chance(0.35 + (p.stats.khi - 10) * 0.02)) {
       const lost = Math.floor(p.stones * 0.4);
       p.injury = Math.max(p.injury, 92);

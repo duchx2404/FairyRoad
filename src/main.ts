@@ -36,7 +36,7 @@ import type { LaSatViec } from './core/la_sat.ts';
 import { hieuLenh, lamViec, MAU, taViec } from './core/lenh.ts';
 import { hoiOllama, tenGoiY } from './core/lenh_ai.ts';
 import { dangMac } from './core/cho.ts';
-import { tien } from './core/tien.ts';
+import { soTien, tien } from './core/tien.ts';
 import worldJson from './data/world.json';
 import worldHonSuJson from './data/world_hon_su.json';
 import { badgeSvg, KIND, RING } from './ui/badges.ts';
@@ -254,7 +254,7 @@ function eventBox(run: RunState): string {
     return `<h2 id="evt">${esc(fill(ctx, def.title, act))}</h2><p>${esc(fill(ctx, def.text, act))}</p>${game.message ? `<p class="msg" role="status">${esc(game.message)}</p>` : ''}<div class="choices">${def.choices.map((c, i) => {
       const why = choiceBlock(run, c, world), worst = worstInjury(run, c);
       const tags = [
-        ...(c.effects ?? []).flatMap((e) => (e.do === 'pay' && e.add < 0 ? [`tốn ${-e.add * game.unit()} linh thạch`] : e.do === 'item' && e.add < 0 ? [`tốn ${-e.add} ${game.eventItemName(e.id).toLowerCase()}`] : [])),
+        ...(c.effects ?? []).flatMap((e) => (e.do === 'pay' && e.add < 0 ? [`tốn ${soTien(-e.add * game.unit())}`] : e.do === 'item' && e.add < 0 ? [`tốn ${-e.add} ${game.eventItemName(e.id).toLowerCase()}`] : [])),
         ...(c.fight ? [fightPreview(run, c, world)] : c.check ? [`${statLabel(c.check.stat)}:${chanceLabel(run, checkChance(run, c.check, world))}`] : []),
         ...(c.fight ? (c.foe?.spare ? [] : ['thua có thể mất mạng']) : run.player.injury + worst >= 100 ? ['có thể mất mạng'] : worst >= 15 ? ['dễ bị thương nặng'] : []),
       ];

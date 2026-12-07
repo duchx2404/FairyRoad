@@ -2,7 +2,7 @@
 import { startEventFight } from './battle.ts';
 import type { PathId } from './battle-types.ts';
 import { die, passTime } from './cultivation.ts';
-import { tienNote } from './tien.ts';
+import { soTien, tenTien, tienNote } from './tien.ts';
 import { biCuop, boneMods, coCanh, nopCot } from './hon_cot.ts';
 import { addAffinity, meet } from './npc.ts';
 import { keyed, type Rng } from './rng.ts';
@@ -152,7 +152,7 @@ export function failReason(run: RunState, c: Cond | undefined, world: World): st
   if (c.danger && (here.danger < c.danger[0] || here.danger > c.danger[1])) return 'Không ở đúng nơi.';
   if (c.fac && !(world.def.factions ?? []).some((f) => f.kind === c.fac && f.seat === here.id && !(c.fac === 'tong' && NOT_SECT.includes(f.el)))) return 'Không ở đúng nơi.';
   if (c.el && !c.el.some((e) => here.els?.[e] !== undefined)) return 'Không ở đúng nơi.';
-  if (c.stones && p.stones < c.stones) return `Cần ${c.stones} linh thạch.`;
+  if (c.stones && p.stones < c.stones) return `Cần ${soTien(c.stones)}.`;
   if (c.item && !countItem(run, world, c.item)) return lack(run, world, c.item, 1);
   if (c.flag && !run.flags[c.flag]) return 'Chưa đủ cơ duyên.';
   if (c.notFlag && run.flags[c.notFlag]) return 'Việc này đã qua.';
@@ -168,7 +168,7 @@ export function choiceBlock(run: RunState, c: Choice, world: World): string | un
   const why = failReason(run, c.need, world);
   if (why) return why;
   for (const e of c.effects ?? []) {
-    if (e.do === 'pay' && e.add < 0 && run.player.stones < -e.add * unit(run, world)) return `Cần ${-e.add * unit(run, world)} linh thạch.`;
+    if (e.do === 'pay' && e.add < 0 && run.player.stones < -e.add * unit(run, world)) return `Cần ${soTien(-e.add * unit(run, world))}.`;
     if (e.do === 'item' && e.add < 0 && countItem(run, world, e.id) < -e.add) return lack(run, world, e.id, -e.add);
   }
   return undefined;
@@ -329,7 +329,7 @@ export function applyEffects(ctx: Ctx, effects: readonly Effect[] | undefined, a
     switch (e.do) {
       case 'time': passTime(ctx, e.years); note(e.years >= 1 ? `Mất ${e.years} năm` : `Mất ${Math.max(1, Math.round(e.years * 12))} tháng`); break;
       case 'stones':
-        if (p.stones + e.add < 0) throw new PlayerError('Không đủ linh thạch.');
+        if (p.stones + e.add < 0) throw new PlayerError(`Không đủ ${tenTien()}.`);
         p.stones += e.add;
         note(tienNote(e.add));
         break;

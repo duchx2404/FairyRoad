@@ -13,6 +13,10 @@ export function tien(kim: number): string {
   return am ? `−${s}` : s;
 }
 /** Dòng thay đổi tiền trong kết quả: "Linh thạch +5" hoặc "Hồn tệ +1 kim 5 ngân". */
+/** Số tiền theo thế giới: hồn sư "10 kim" (kim hồn tệ), tu tiên "10 linh thạch". */
+export const soTien = (n: number): string => (isHonSu() ? tien(n) : `${n} linh thạch`);
+/** Tên đồng tiền theo thế giới. */
+export const tenTien = (): string => (isHonSu() ? 'hồn tệ' : 'linh thạch');
 export function tienNote(add: number): string {
   if (!isHonSu()) return `Linh thạch ${add >= 0 ? '+' : ''}${add}`;
   return `Hồn tệ ${add >= 0 ? '+' : '−'}${tien(Math.abs(add))}`;

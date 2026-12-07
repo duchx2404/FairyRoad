@@ -4,7 +4,8 @@ import { passTime } from './cultivation.ts';
 import { drawEvent, hasEvent } from './events.ts';
 import { flyRealm } from './hon_cot.ts';
 import { diNhanh } from './cho.ts';
-import { PlayerError, type Ctx, type RunState } from './state.ts';
+import { addLog, PlayerError, type Ctx, type RunState } from './state.ts';
+import { hoDao } from './ho_dao.ts';
 import { travelYears, type Route, type World } from './world.ts';
 
 /** Xác suất gặp chuyện mỗi chặng cho một bậc nguy hiểm. */
@@ -58,6 +59,8 @@ export function travel(ctx: Ctx, to: string, hoi = false): boolean {
       return i === path.length - 1;
     }
     if (danger >= 2 && ctx.rng.chance(danger * AMBUSH)) {
+      // Có hộ đạo giả Phong Hào theo sát (ho_dao.ts): kẻ phục kích thấy uy áp là tản đi, đi tiếp.
+      if (hoDao(run, world)) { addLog(ctx, `Gần ${world.place(path[i]).name} có kẻ rình phục kích, thấy uy áp của hộ đạo giả thì lặng lẽ tản đi.`); continue; }
       startAmbush(ctx);
       return i === path.length - 1;
     }

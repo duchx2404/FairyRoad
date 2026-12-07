@@ -15,7 +15,7 @@ import { SKILLS } from '../src/data/skills.ts';
 import { atPeak, healYears, speed, TU_NGOAI } from '../src/core/cultivation.ts';
 import { Game } from '../src/core/game.ts';
 import { absorbPlan, gapHonThu, namToRealm, ringLimit, vungOf } from '../src/core/hon_su.ts';
-import { applyEffects, failReason, validateEvents } from '../src/core/events.ts';
+import { applyEffects, choiceBlock, failReason, validateEvents } from '../src/core/events.ts';
 import { fromSeed } from '../src/core/rng.ts';
 import { HS_EVENTS } from '../src/data/events_hon_su/index.ts';
 import { ITEMS } from '../src/data/items.ts';
@@ -405,6 +405,14 @@ test('Đế Thiên có 2 hồn đan, mạnh hơn Thâm Hải Ma Kình Vương; T
   const lo = tronChance(g.run!, t);
   g.run!.player.stats.than = 40;
   assert.ok(tronChance(g.run!, t) < lo);
+});
+
+test('sự kiện hồn sư nói tiền bằng hồn tệ, không phải linh thạch', () => {
+  const g = gameAt('tien', undefined, (run) => { run.player.stones = 0; });
+  const why = choiceBlock(g.run!, { text: 'Nộp tiền', effects: [{ do: 'pay', add: -3 }] }, W)!;
+  assert.match(why, /^Cần .*kim/);
+  assert.doesNotMatch(why, /linh thạch/);
+  assert.match(choiceBlock(g.run!, { text: 'Trả', need: { stones: 5 } }, W)!, /^Cần 5 kim/);
 });
 
 test('lô 6: sự kiện nhòm ngó hồn cốt chỉ đến với người có hồn cốt; nộp khối kém, bán khối quý, bay đi cần cánh', () => {

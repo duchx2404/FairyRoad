@@ -11,6 +11,7 @@ import type { Store } from '../src/core/save.ts';
 import { hsPos, type RunState } from '../src/core/state.ts';
 import { thucTinh, type Ring } from '../src/core/thuc_tinh.ts';
 import { CAN_TONG, HO_SAN_CONG, tenBac, tongAt, VIEC_MOI_KY } from '../src/core/tong_hs.ts';
+import { CUNG_PHUNG, hoDao } from '../src/core/ho_dao.ts';
 import { World, type WorldDef } from '../src/core/world.ts';
 import { ITEMS } from '../src/data/items.ts';
 import { useRules } from '../src/data/realms.ts';
@@ -126,6 +127,70 @@ test('đích hệ của tộc giữ tông sinh ra đã có tên trong tông (b�
     g.newRun({ seed: tim(xt, [...tocs]), name: 'Thử', gender: 'nam' });
     assert.equal(g.run!.tong, undefined, `${xt} ${g.run!.player.hs!.toc}: chưa có tên`);
   }
+});
+
+test('việc tông là tùy ý; trẻ trong tộc chưa đủ cấp người ngoài vào tông thì không nhận việc phải đánh nhau', () => {
+  const nho = gameAt(VHD, { cap: 7, setup: (run) => { run.player.hs!.toc = 'thien'; run.player.origin = 'hs:dich_he'; } });
+  assert.ok(nho.giaNhap(), nho.message);
+  const ds = nho.viecList(), danh = ds.filter((v) => v.id !== 'nop');
+  assert.ok(danh.length && danh.every((v) => v.block?.startsWith('Còn nhỏ: từ cấp 21')), JSON.stringify(ds));
+  assert.equal(nho.lamViec('truy'), false);
+  // Không làm việc nhiều năm: vẫn là Chấp sự, bổng lộc vẫn đủ, không bị đuổi.
+  const tien = nho.run!.player.stones;
+  nho.rest(4);
+  assert.deepEqual([nho.run!.tong?.bac, nho.run!.player.stones > tien], [1, true]);
+  // Đủ cấp thì nhận được.
+  const lon = gameAt(VHD, { cap: 25, setup: (run) => { run.player.hs!.toc = 'thien'; run.player.origin = 'hs:dich_he'; } });
+  assert.ok(lon.giaNhap(), lon.message);
+  assert.equal(lon.viecList().find((v) => v.id === 'truy')?.block, undefined);
+});
+
+test('hộ đạo giả: đích hệ Thiên gia trong Võ Hồn Điện có Phong Hào theo sát; thua trận sinh tử được cứu; phục kích dọc đường tản đi', () => {
+  const thien = (o: { cap?: number; place?: string; xt?: string } = {}) => {
+    const g = gameAt(VHD, { cap: o.cap ?? 7, setup: (run) => { run.player.hs!.toc = 'thien'; run.player.origin = `hs:${o.xt ?? 'dich_he'}`; } });
+    g.giaNhap(); // ghi tên ở Võ Hồn Điện rồi mới tới chỗ cần thử
+    if (o.place) g.run!.place = o.place;
+    return g;
+  };
+  // Võ Hồn Điện: một cung phụng, cố định theo kiếp; vị ấy mất thì vị khác còn sống thay.
+  const vhd = thien(), ten = hoDao(vhd.run!, W)!;
+  assert.match(ten, /^(Kim Ngạc|Thiên Quân|Hàng Ma) Đấu La, cung phụng Võ Hồn Điện$/);
+  assert.equal(hoDao(vhd.run!, W), ten, 'cố định theo kiếp');
+  const chet = CUNG_PHUNG.find((id) => ten.startsWith(vhd.run!.npcs[id].name))!;
+  vhd.run!.npcs[chet].alive = false;
+  const thay = hoDao(vhd.run!, W)!;
+  assert.ok(thay !== ten && /cung phụng Võ Hồn Điện$/.test(thay), thay);
+  for (const id of CUNG_PHUNG) vhd.run!.npcs[id].alive = false;
+  assert.match(hoDao(vhd.run!, W)!, /^Thiên .+, Phong Hào Đấu La của Võ Hồn Điện$/, 'hết cung phụng thì người khác của Thiên gia');
+  assert.equal(hoDao(thien({ xt: 'chi_thu' }).run!, W), undefined, 'chi thứ không có');
+  assert.equal(hoDao(thien({ cap: 91 }).run!, W), undefined, 'tự tới Phong Hào thì hộ đạo giả về');
+  const roi = thien();
+  assert.ok(roi.roiTong(), roi.message);
+  assert.equal(hoDao(roi.run!, W), undefined, 'rời Võ Hồn Điện thì không còn');
+  // Đích hệ Đường, Ninh, Ngọc gia ở tông nhà mình cũng có; tộc không giữ tông (Độc Cô) thì không.
+  for (const [toc, tong] of [['duong', 'Hạo Thiên Tông'], ['ninh', 'Thất Bảo Lưu Ly Tông'], ['ngoc', 'Lam Điện Bá Vương Long Tông']]) {
+    const g = gameAt(named(tong).id, { cap: 7, setup: (run) => { run.player.hs!.toc = toc; run.player.origin = 'hs:dich_he'; } });
+    assert.ok(g.giaNhap(), g.message);
+    // Tên đặt bừa, họ của tộc, cố định theo kiếp.
+    const ten = hoDao(g.run!, W)!;
+    assert.match(ten, new RegExp(`^${{ duong: 'Đường', ninh: 'Ninh', ngoc: 'Ngọc' }[toc]} .+, Phong Hào Đấu La của ${tong}$`), ten);
+    assert.equal(hoDao(g.run!, W), ten);
+  }
+  assert.equal(hoDao(gameAt(TD, { setup: (run) => { run.player.hs!.toc = 'doc_co'; run.player.origin = 'hs:dich_he'; } }).run!, W), undefined);
+  // Thua trận sinh tử: không chết, chỉ mang thương.
+  const g = thien({ place: 'rung29' });
+  assert.ok(g.hunt(), g.message);
+  assert.equal(g.run!.battle?.lethal, true);
+  g.run!.battle!.end = 'thua';
+  assert.ok(g.battle({ do: 'dong' }), g.message);
+  assert.ok(!g.run!.dead && g.run!.player.injury >= 70);
+  assert.ok(g.run!.log.some((l) => l.text.includes('hộ đạo giả ra tay giữ mạng')));
+  // Đi đi lại lại qua đường hiểm: không bị phục kích, có lúc kẻ phục kích tản đi.
+  const [a, b] = W.def.places.flatMap((p) => W.next(p.id).filter((n) => p.danger >= 2 && W.place(n.id).danger >= 2 && !(n.road.minRealm ?? 0)).map((n) => [p.id, n.id]))[0];
+  const d = thien({ place: a });
+  for (const p of W.def.places) d.run!.map[p.id] = 'den';
+  for (let k = 0; k < 40; k++) { assert.ok(d.travel(k % 2 ? a : b), d.message); assert.equal(d.run!.battle, undefined, 'không bị phục kích'); d.run!.player.injury = 0; }
+  assert.ok(d.run!.log.some((l) => l.text.includes('lặng lẽ tản đi')), 'có lần kẻ phục kích tản đi');
 });
 
 test('Võ Hồn Điện: vào ở phân điện từ cấp 21, đặt cờ cho sự kiện, bổng lộc theo chức; cờ cũ từ sự kiện được ghi tên Hồn sư phục vụ', () => {
