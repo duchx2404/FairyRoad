@@ -57,6 +57,7 @@ test('sáu tuổi (năm 1000): Thức tỉnh, đổi tự do (luôn khác, giữ
     const cu = g.run!.player.hs!.vh;
     assert.ok(g.thucTinhViec('doi'), g.message);
     assert.notEqual(g.run!.player.hs!.vh, cu, 'đổi là ra võ hồn khác');
+    assert.equal(g.outcome, undefined, 'đổi võ hồn không mở hộp kết quả');
     assert.deepEqual([g.run!.player.origin, g.run!.player.hs!.toc], [origin, toc], 'thân phận giữ nguyên');
   }
   // Mua một võ hồn Ưu tú: 50 kim.

@@ -61,7 +61,7 @@ export function thucTinhViec(ctx: Ctx, viec: ViecThucTinh): void {
     for (let i = 0; t.hs.vh === cu && i < 50; i++) t = thucTinh(run.seed, world, { seed: `${run.seed}|doi|${++n}` });
     hs.doiLan = n;
     datVoHon(run, t.hs.vh, t.hs.tt, t.hs.vh2);
-    ra('Đổi võ hồn', `Chấp sự làm lại lễ thức tỉnh. ${moTa(hs.vh, hs.tt, hs.vh2)}`);
+    // Không mở hộp kết quả (user 2026-12-07): mục Lễ thức tỉnh đã hiện ngay võ hồn mới.
     return;
   }
   if (viec === 'nhan') {
