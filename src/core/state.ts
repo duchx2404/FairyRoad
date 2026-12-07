@@ -12,7 +12,7 @@ import { EL_NAME } from '../data/els.ts';
 import { ORIGIN_IDS, ORIGIN_LOOK, ORIGINS, rootName } from '../data/origins.ts';
 import { playerEl } from '../data/paths.ts';
 import { isHonSu, REALMS } from '../data/realms.ts';
-import { thucTinh, thucTinhHoaHinh, voHon, xuatThanName, type GieoVoHon, type HonSu, type Ring } from './thuc_tinh.ts';
+import { thucTinh, thucTinhHoaHinh, voHon, XUAT_THAN, xuatThanName, type GieoVoHon, type HonSu, type Ring } from './thuc_tinh.ts';
 
 export const SAVE_VERSION = 5;
 
@@ -331,11 +331,23 @@ export interface NewRun {
   voHon?: GieoVoHon;
   /** Hồn sư: bắt đầu 5 tuổi năm 999, chưa thức tỉnh; 6 tuổi làm lễ thức tỉnh trong game (le_thuc_tinh.ts). */
   nho?: boolean;
+  /** Xuất thân người chơi tự chọn (user 2026-12-07); không có = trời gieo. Tu tiên: mã trong ORIGINS.
+   *  Hồn sư: mã trong XUAT_THAN, gia tộc thì kèm tộc "chi_thu:duong", "dich_he:ninh". */
+  xuatThan?: string;
+  /** Tư chất người chơi tự chỉnh (căn cốt, ngộ tính, thần thức / tinh thần lực, khí vận); không có = trời gieo. */
+  tuChat?: Record<Stat, number>;
 }
+/** Khoảng tư chất người chơi tự chỉnh lúc tạo kiếp. */
+export const TU_CHAT: [number, number] = [1, 20];
+const tuChatOf = (t: Record<Stat, number> | undefined, goc: Record<Stat, number>): Record<Stat, number> => {
+  if (!t) return goc;
+  const k = (x: number) => Math.max(TU_CHAT[0], Math.min(TU_CHAT[1], Math.round(Number.isFinite(x) ? x : 10)));
+  return { can: k(t.can), ngo: k(t.ngo), than: k(t.than), khi: k(t.khi) };
+};
 
-/** Trời gieo: xuất thân, linh căn, bốn chỉ số. Tất định theo seed, không gieo lại. */
-export function birthOf(seed: string): { origin: string; el: El; root: number; stats: Record<Stat, number>; rng: RngState } {
-  const rng = fromSeed(`${seed}|run`), origin = keyed(seed, 'origin').pick(ORIGIN_IDS)!, add = ORIGINS[origin].stat;
+/** Trời gieo: xuất thân, linh căn, bốn chỉ số. Tất định theo seed, không gieo lại. chon: xuất thân người chơi chọn (tu tiên). */
+export function birthOf(seed: string, chon?: string): { origin: string; el: El; root: number; stats: Record<Stat, number>; rng: RngState } {
+  const rng = fromSeed(`${seed}|run`), goc = keyed(seed, 'origin').pick(ORIGIN_IDS)!, origin = chon && ORIGINS[chon] ? chon : goc, add = ORIGINS[origin].stat;
   const stat = (id: Stat) => rng.int(8, 14) + (add[id] ?? 0);
   const stats = { can: stat('can'), ngo: stat('ngo'), than: stat('than'), khi: stat('khi') };
   return { origin, el: playerEl(seed), root: Math.round(rng.range(0.6, 1.6) * 100) / 100, stats, rng: rng.state };
@@ -357,7 +369,10 @@ export function hsPos(level: number): { realm: number; stage: number; progress: 
 /** Kiếp hồn sư: 6 tuổi năm 1000 (cùng tuổi Đường Tam), làm lễ thức tỉnh ngay. */
 function createHonSuRun(o: NewRun, world: World): RunState {
   // Đầu thai làm hồn thú hóa hình: võ hồn là bản thể, không cha mẹ, sinh ở rìa Tinh Đấu.
-  const { el, stats, rng } = birthOf(o.seed), t = o.hoaHinh ? thucTinhHoaHinh(o.seed, world, o.hoaHinh) : thucTinh(o.seed, world, o.voHon), pos = hsPos(t.hs.tt), v = voHon(t.hs.vh)!;
+  const [xtChon, tocChon] = (o.xuatThan ?? '').split(':');
+  const chon = xtChon && XUAT_THAN[xtChon] && xtChon !== 'hoa_hinh' ? { xt: xtChon, ...(tocChon && { toc: tocChon }) } : undefined;
+  const b = birthOf(o.seed), { el, rng } = b, stats = tuChatOf(o.tuChat, b.stats);
+  const t = o.hoaHinh ? thucTinhHoaHinh(o.seed, world, o.hoaHinh) : thucTinh(o.seed, world, o.voHon, chon), pos = hsPos(t.hs.tt), v = voHon(t.hs.vh)!;
   const v2 = t.hs.vh2 ? voHon(t.hs.vh2) : undefined;
   const tt = String(t.hs.tt).replace('.', ',');
   if (o.hoaHinh) {
@@ -389,7 +404,7 @@ function createHonSuRun(o: NewRun, world: World): RunState {
 
 export function createRun(o: NewRun, world: World): RunState {
   if (isHonSu()) return createHonSuRun(o, world);
-  const { origin, el, root, stats, rng } = birthOf(o.seed), from = ORIGINS[origin], gift = giftOf(origin, el);
+  const b = birthOf(o.seed, o.xuatThan), { origin, el, root, rng } = b, stats = tuChatOf(o.tuChat, b.stats), from = ORIGINS[origin], gift = giftOf(origin, el);
   const home = keyed(o.seed, 'start').pick(world.def.starts ?? []) ?? world.def.start;
   const map: RunState['map'] = {};
   if (from.gift === 'duong') {

@@ -176,10 +176,11 @@ export interface GieoVoHon {
 export const tocCuaVoHon = (vh: string): string | undefined => TOC_IDS.find((id) => TOC[id].vh === vh);
 
 /** Lễ thức tỉnh: xuất thân, nơi sinh, võ hồn, tiên thiên, song sinh. */
-export function thucTinh(seed: string, world: World, g: GieoVoHon = {}): ThucTinh {
+/** chon: xuất thân người chơi tự chọn ở hộp tạo kiếp (gia tộc thì chọn được cả tộc); không có thì trời gieo. */
+export function thucTinh(seed: string, world: World, g: GieoVoHon = {}, chon?: { xt: string; toc?: string }): ThucTinh {
   const rng = keyed(seed, 'xuat_than');
-  const xt = rng.weighted(Object.values(XUAT_THAN), (x) => x.w)!;
-  const toc = xt.ke ? rng.pick(TOC_IDS)! : undefined;
+  const xt = chon && XUAT_THAN[chon.xt] ? XUAT_THAN[chon.xt] : rng.weighted(Object.values(XUAT_THAN), (x) => x.w)!;
+  const toc = xt.ke ? (chon?.toc && TOC[chon.toc] ? chon.toc : rng.pick(TOC_IDS)!) : undefined;
   // Không gieo riêng thì võ hồn đi chung một dòng ngẫu nhiên với thân phận như cũ (seed cũ ra đúng kiếp cũ).
   const vs = g.seed ?? seed, rv = g.seed ? keyed(g.seed, 'xuat_than', 'vo_hon') : rng;
   let v: VoHonDef;

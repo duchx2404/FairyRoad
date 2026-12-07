@@ -68,6 +68,10 @@ li.sach:last-child, li.vat:last-child { border-bottom: 0; }
 .cr-hinh { text-align: center; } .cr-menh p { margin: 0 0 8px; } .cr-ten { font-size: 20px; color: #5a1712; }
 .cr-can { display: flex; align-items: center; gap: 8px; } .cr-can .sub { margin-left: 6px; }
 .cr-so { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 20px; margin: 0 0 10px; } .cr-so dd { position: relative; display: flex; align-items: center; justify-content: flex-end; height: 18px; margin: 0; background: #e2d3ad; border-radius: 3px; overflow: hidden; } .cr-so dd i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(#b98e58, #8a6238); } .cr-so dd b { position: relative; padding: 0 8px; font-size: 14px; } .cr-so dt { font-size: 15px; line-height: 1.3; }
+/* Tư chất chỉnh tay (2026-12-07): ô số nằm trên thanh, chọn xuất thân ngay đầu khung. */
+.cr-so dd { height: 28px; } .cr-so dd input { position: relative; width: 56px; height: 24px; margin: 0 2px 0 0; padding: 0 4px; font: inherit; font-size: 14px; text-align: right; color: inherit; background: rgba(255, 250, 235, .9); border: 1px solid #a08a5f; border-radius: 3px; }
+.cr-menh .cr-h { display: flex; align-items: center; gap: 8px; margin: 8px 0 4px; } .cr-menh .cr-h button { min-height: 28px; margin: 0 0 0 auto; padding: 0 10px; font-size: 14px; }
+.cr-xt { display: block; margin: 0 0 8px; } .cr-xt select { display: block; width: 100%; margin-top: 4px; font: inherit; min-height: 38px; padding: 4px 8px; color: inherit; background: var(--sang); border: 1px solid #a08a5f; border-radius: 4px; }
 .cr-sach { display: flex; align-items: center; gap: 14px; padding-top: 8px; border-top: 1px dashed var(--vien); line-height: 1.4; } p.cr-sach { margin: 0 !important; }
 .duoc { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 8px 0; padding: 8px 12px; background: var(--sang); border: 1px solid var(--vien); border-radius: 4px; } .duoc li { justify-content: flex-start; font-weight: 600; color: #23512f; padding: 0; }
 @media (max-width: 720px) {
