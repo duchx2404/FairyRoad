@@ -61,15 +61,18 @@ function thaySection(game: Game, run: RunState): string {
 export function hoSanForm(run: RunState, title: string, thay: { ten: string; realm: number }, cap: number, loai: readonly HonThuDef[], block: string | undefined, id: string, act: string, note: string, ten: readonly HonThuCoTen[] = []): string {
   let s = `<section><h2>${esc(title)}</h2><p><b>${esc(thay.ten)}</b>${thay.ten.includes('(') ? '' : ` (${REALMS[Math.floor(thay.realm)]?.n ?? ''})`} đưa được tới hồn thú ${fmt(cap)} năm. ${esc(note)}</p>`;
   if (block) return `${s}<p class="sub">${esc(block)}</p></section>`;
+  // Mỗi lựa chọn mang khoảng niên hạn của nó (data-min, data-max): ô niên hạn không vượt khoảng của loài đang chọn (main.ts chinhNam).
   const opts = loai.flatMap((l) => l.huong.map((h) => {
     const hi = Math.min(l.nam[1], cap);
-    return `<option value="${l.id}|${h}">${esc(l.ten)}, ${TEN_HUONG[h]} (${fmt(l.nam[0])} tới ${fmt(hi)} năm)</option>`;
+    return `<option value="${l.id}|${h}" data-min="${l.nam[0]}" data-max="${hi}">${esc(l.ten)}, ${TEN_HUONG[h]} (${fmt(l.nam[0])} tới ${fmt(hi)} năm)</option>`;
   })).join('')
     // Hồn thú có tên người dẫn tìm tới được (core/hoc_vien.ts conTenDuoc): niên hạn cố định, hướng theo loài.
-    + (ten.length ? `<optgroup label="Hồn thú có tên (niên hạn cố định)">${ten.map((t) => `<option value="ten:${t.id}">${esc(t.ten)}, ${fmt(t.nam)} năm (${esc(t.vung)})</option>`).join('')}</optgroup>` : '');
-  const k = (run.player.hs?.rings.length ?? 0) + 1;
-  s += `<p class="sub">Vòng ${k} an toàn tới ${fmt(gioiHan(run.player, k))} năm; chọn cao hơn thì hấp thu có thể hỏng.</p>`;
-  s += `<p><label>Loài và hướng hồn hoàn <select id="${id}_loai">${opts}</select></label></p><p><label>Niên hạn <input id="${id}_nam" type="number" min="10" step="1" value="${Math.min(cap, gioiHan(run.player, k))}"></label></p>`;
+    + (ten.length ? `<optgroup label="Hồn thú có tên (niên hạn cố định)">${ten.map((t) => `<option value="ten:${t.id}" data-min="${t.nam}" data-max="${t.nam}">${esc(t.ten)}, ${fmt(t.nam)} năm (${esc(t.vung)})</option>`).join('')}</optgroup>` : '');
+  const k = (run.player.hs?.rings.length ?? 0) + 1, an = gioiHan(run.player, k), dau = loai[0];
+  // Mặc định: mức an toàn của vòng kế, nhưng trong khoảng niên hạn của lựa chọn đầu.
+  const mac = dau ? Math.max(dau.nam[0], Math.min(an, dau.nam[1], cap)) : Math.min(an, cap);
+  s += `<p class="sub">Vòng ${k} an toàn tới ${fmt(an)} năm; chọn cao hơn thì hấp thu có thể hỏng.</p>`;
+  s += `<p><label>Loài và hướng hồn hoàn <select id="${id}_loai" class="ho-san-loai">${opts}</select></label></p><p><label>Niên hạn <input id="${id}_nam" type="number" step="1" min="${dau?.nam[0] ?? 10}" max="${dau ? Math.min(dau.nam[1], cap) : cap}" data-an="${an}" value="${mac}"></label></p>`;
   s += btn(act, `Đi săn (${years(THAY_SAN_TIME)})`, false, true);
   return `${s}</section>`;
 }

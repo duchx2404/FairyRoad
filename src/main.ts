@@ -568,6 +568,19 @@ document.addEventListener('keydown', (e) => {
 const laOGoiY = (x: EventTarget | null): x is HTMLInputElement => x instanceof HTMLInputElement && x.classList.contains('goi-y-o');
 document.addEventListener('focusin', (e) => { if (laOGoiY(e.target)) { e.target.select(); moGoiY(e.target); } dongGoiY(e.target as Element); });
 document.addEventListener('input', (e) => { if (laOGoiY(e.target)) moGoiY(e.target); });
+// Khung hộ săn (ui/hoc_vien.ts hoSanForm): đổi loài thì ô niên hạn theo khoảng của loài ấy (mặc định mức an toàn, không vượt khoảng);
+// hồn thú có tên thì niên hạn cố định, khóa ô.
+document.addEventListener('change', (e) => {
+  const sel = e.target as HTMLSelectElement;
+  if (!sel.classList?.contains('ho-san-loai')) return;
+  const o = sel.selectedOptions[0], nam = document.getElementById(sel.id.replace(/_loai$/, '_nam')) as HTMLInputElement | null;
+  if (!o || !nam) return;
+  const lo = Number(o.dataset.min), hi = Number(o.dataset.max);
+  nam.min = String(lo);
+  nam.max = String(hi);
+  nam.value = String(Math.max(lo, Math.min(hi, Number(nam.dataset.an) || hi)));
+  nam.disabled = sel.value.startsWith('ten:');
+});
 document.addEventListener('keydown', (e) => {
   if (!laOGoiY(e.target)) return;
   const o = e.target, nut = [...(o.parentElement?.querySelectorAll<HTMLButtonElement>('.goi-y-ds button') ?? [])], i = nut.findIndex((b) => b.classList.contains('on'));
