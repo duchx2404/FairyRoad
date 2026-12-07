@@ -3,7 +3,7 @@ import { atPeak, healYears, noHonLuc, speed, speedSources, TU_NGOAI } from '../c
 import { HO_DAO_TOI, hoDao } from '../core/ho_dao.ts';
 import { moTa, TUOI_THUC } from '../core/le_thuc_tinh.ts';
 import type { Game } from '../core/game.ts';
-import { gioiHan, namToRealm, ringColor, vungOf, type Day } from '../core/hon_su.ts';
+import { gioiHan, MAX_RINGS, namToRealm, ringColor, vungOf, type Day } from '../core/hon_su.ts';
 import type { RunState } from '../core/state.ts';
 import { tien } from '../core/tien.ts';
 import { voHon, XUAT_THAN, xuatThanName, type HonSu } from '../core/thuc_tinh.ts';
@@ -75,7 +75,7 @@ export function hsCultTab(run: RunState, world: World, xacNhanChoiLai = false): 
   const chua = !!hs.chuaThuc;
   return `<section><h2>${chua ? 'Tu luyện' : `Tốc độ tu luyện ×${num(speed(run, world), 2)}`}</h2>
     ${chua ? '' : `<p class="sub">${speedSources(run, world).map((s) => `${esc(s.label)} ×${num(s.mult, 2)}`).join(', ')}</p>`}
-    <p class="sub">Căn cốt ${p.stats.can}, ngộ tính ${p.stats.ngo}, tinh thần lực ${tinhThan(p).tong}, khí vận ${p.stats.khi}</p>
+    <p>Căn cốt <b>${p.stats.can}</b>${gioiHanDong(run)}<br>Ngộ tính <b>${p.stats.ngo}</b><br>Tinh thần lực <b>${tinhThan(p).tong}</b><br>Khí vận <b>${p.stats.khi}</b></p>
     <p class="sub">Căn cốt là thể chất: mỗi điểm hơn kém 10 thì niên hạn hồn hoàn chịu được thêm bớt 5%; hồn hoàn từ vạn năm xét thêm tinh thần lực. Luyện hóa tinh giao thì căn cốt tăng.</p>
     ${none ? '' : `<p class="sub">Làm việc khác (đi đường, dò xét, săn, học, tĩnh dưỡng…) hồn lực vẫn tăng, bằng ${Math.round(TU_NGOAI * 100)}% tốc độ bế quan.</p>`}
     ${chua ? `<p class="msg">Chưa thức tỉnh võ hồn: sáu tuổi (năm ${Math.ceil(p.born + TUOI_THUC)}) làm lễ thức tỉnh ở mục Lễ thức tỉnh, màn Nơi chốn, rồi mới tu luyện được.</p>` : none ? '<p class="msg">Tiên thiên hồn lực bằng không: chưa tu luyện được. Phải có cơ duyên (hồn cốt, tiên thảo…) mới có hồn lực.</p>' : ''}
@@ -93,6 +93,17 @@ export function hsCultTab(run: RunState, world: World, xacNhanChoiLai = false): 
   <section>${btn('new', 'Bắt đầu kiếp mới')}${xacNhanChoiLai
     ? `<p class="msg">Chơi lại từ đầu kiếp này: bỏ hết những gì đã làm, bắt đầu lại ${p.origin === 'hs:hoa_hinh' ? 'lúc mới hóa hình' : 'từ năm tuổi, chưa thức tỉnh'}, giữ tên, giới tính, thân phận.</p>${btn('choilaiok', 'Chơi lại', false, true)}${btn('choilaithoi', 'Thôi')}`
     : btn('choilai', 'Chơi lại từ đầu kiếp này')}</section>`;
+}
+
+/** Sau căn cốt (thẻ Tu luyện, user 2026-12-07): vòng hồn hoàn kế tiếp hấp thu an toàn tới bao nhiêu năm với căn cốt hiện tại;
+ *  từ vạn năm mà tinh thần lực giữ kém hơn thân thì nói rõ. Đủ chín vòng thì thôi. */
+function gioiHanDong(run: RunState): string {
+  const p = run.player, k = (p.hs?.rings.length ?? 0) + 1;
+  if (k > MAX_RINGS) return '';
+  // than: chỉ xét căn cốt (hồn hoàn dưới vạn năm); hon: hồn hoàn từ vạn năm, xét cả tinh thần lực.
+  const than = gioiHan(p, k, 0), hon = gioiHan(p, k, 10000);
+  const an = hon >= than ? than : hon >= 10000 ? hon : Math.min(than, 9999);
+  return `<span class="sub">: vòng ${k} hấp thu an toàn tới <b>${fmt(an)}</b> năm${than >= 10000 && hon < than ? `; thân chịu tới ${fmt(than)} năm, nhưng từ vạn năm phải xét tinh thần lực, chỉ giữ được ${fmt(hon)} năm` : ''}</span>`;
 }
 
 /** Mục hồn đan (thẻ Tu luyện): chỉ hiện từ cấp 95, hoặc khi đã có hồn đan. */
