@@ -9,6 +9,7 @@ import type { SkillDef, SkillState } from './battle-types.ts';
 import { TEN_HUONG, type Huong, type VoHonDef } from '../data/hon_su/kieu.ts';
 import { VO_HON_DU } from '../data/hon_su/tong_hop.ts';
 import { BANG_LNT } from '../data/hon_su/ky_lam_ngan_thao.ts';
+import { COT_RIENG } from '../data/hon_su/cot_rieng.ts';
 import { SKILLS } from '../data/skills.ts';
 import { boneTier, VI_TRI, type Cot } from './hon_cot.ts';
 
@@ -134,6 +135,16 @@ export function boneKy(cot: readonly (Cot | null)[] | undefined, used: Set<strin
   for (const c of cot ?? []) {
     if (!c) continue;
     const tier = Math.round(boneTier(c.nam)) - 1 + (c.vi === 6 ? 1 : 0), core = coreName(c.ten);
+    // Hồn cốt riêng của truyện: hồn kỹ đặt sẵn; chiêu đã có ở hồn hoàn thì lùi sang chiêu khác cùng hướng.
+    const rieng = c.rieng ? COT_RIENG[c.rieng] : undefined;
+    if (rieng) {
+      for (const [want, ten] of rieng.ky) {
+        const id = used.has(want) ? skillFor(c.huong, tier, used) : want;
+        used.add(id);
+        out.push({ id, thu: VI_TRI[c.vi], ten: id === want ? ten : `${core} ${ACT[id] ?? 'Hồn Kỹ'}`, vong: 0, power: powerOf(c), ring: c });
+      }
+      continue;
+    }
     for (let n = 0; n < (c.nam >= 100000 ? 2 : 1); n++) {
       const id = skillFor(c.huong, tier + n * 2, used);
       used.add(id);

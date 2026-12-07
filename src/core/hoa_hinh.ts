@@ -12,7 +12,8 @@ import type { BattleEnd, Unit } from './battle-types.ts';
 import { atPeak, die } from './cultivation.ts';
 import { TINH_TRUYEN } from './dao_lu.ts';
 import { chienDoi, doiUnits } from './hoc_vien.ts';
-import { boneName, rollBone } from './hon_cot.ts';
+import { boneName, rollBone, type Cot } from './hon_cot.ts';
+import { COT_A_NGAN } from '../data/hon_su/cot_rieng.ts';
 import { addNpc, kill, meet } from './npc.ts';
 import { addLog, lifespan, PlayerError, type Ctx, type NpcState, type RunState } from './state.ts';
 import { voHon, type Ring } from './thuc_tinh.ts';
@@ -87,8 +88,12 @@ export function hoaHinhTick(ctx: Ctx): void {
     }
     // Hiến tế cho người chơi: hồi sinh ở Hồn khảo của Hải Thần Cửu Khảo (hai_than.ts gọi tvHoiSinhTa).
   }
-  // A Ngân: Đường Hạo mang đi năm 1009 nếu Đường Tam còn theo truyện; Đường Tam đưa tới Băng Hỏa năm 1013,75.
-  if (!t.aNgan && run.year >= 1009.25 && theoTruyen(run, DT) && run.npcs[DH]?.alive) t.aNgan = 'duong_tam';
+  // A Ngân: Đường Hạo mang đi năm 1009 nếu Đường Tam còn theo truyện (cùng khối hồn cốt, nếu người chơi chưa lấy);
+  // Đường Tam đưa tới Băng Hỏa năm 1013,75.
+  if (run.year >= 1009.25 && theoTruyen(run, DT) && run.npcs[DH]?.alive) {
+    if (!t.aNgan) t.aNgan = 'duong_tam';
+    t.aNganCot ??= 'duong_tam';
+  }
   if (t.aNgan === 'duong_tam' && run.year >= 1013.75 && theoTruyen(run, DT)) Object.assign(t, { aNgan: 'bh', aNganBoi: 'duong_tam', aNganNam: 1013.75 });
   if (t.aNgan === 'bh' && run.year >= (t.aNganNam ?? 0) + A_NGAN_HOI) aNganHoiSinh(ctx, t.aNganBoi === 'ta' ? BH : HTT, t.aNganBoi === 'ta', (t.aNganNam ?? 0) + A_NGAN_HOI);
 }
@@ -192,14 +197,19 @@ export function layVongCho(ctx: Ctx): void {
 
 // ---------- A Ngân ----------
 
-export type ANganViec = 'tim' | 'mang' | 'gui' | 'vuong';
+export type ANganViec = 'tim' | 'mang' | 'cot' | 'gui' | 'vuong';
+/** Khối hồn cốt A Ngân còn nằm trong hang sau thác: chưa ai lấy (Đường Hạo lấy năm 1009 cùng lúc mang bản thể, kể cả bản lưu cũ). */
+const cotConTrongHang = (t: NonNullable<RunState['truyen']>): boolean => !t.aNganCot && t.aNgan !== 'duong_tam' && t.aNganBoi !== 'duong_tam';
 /** Việc làm được với bản thể A Ngân ở chỗ đang đứng. */
 export function aNganViec(run: RunState): { viec: ANganViec; block?: string }[] {
   const t = run.truyen;
-  if (!t || !run.player.hs || t.aNgan === 'song') return [];
+  if (!t || !run.player.hs) return [];
   const busy = run.dead ? 'Kiếp này đã hết.' : run.battle || run.active ? 'Đang có việc dở.' : undefined;
   const out: { viec: ANganViec; block?: string }[] = [];
   if (run.place === THAC && !t.aNgan) out.push({ viec: 'tim', ...(busy && { block: busy }) }, ...(t.aNganGap ? [{ viec: 'mang' as const, ...(busy && { block: busy }) }] : []));
+  // Hồn cốt lấy riêng: trước hay sau khi mang bản thể đi đều được, miễn đã tìm thấy hang.
+  if (run.place === THAC && t.aNganGap && cotConTrongHang(t)) out.push({ viec: 'cot', ...(busy && { block: busy }) });
+  if (t.aNgan === 'song') return out;
   if (t.aNgan === 'ta' && run.place === BH) {
     const bh = bangHoaInfo(run)?.block;
     const why = busy ?? (bh && !bh.startsWith('Mắt suối không còn') ? bh : undefined);
@@ -217,12 +227,21 @@ export function aNgan(ctx: Ctx, viec: ANganViec): void {
     t.aNganGap = true;
     ra(['Sau màn nước có một hang đá khô. Giữa hang mọc một khóm Lam Ngân Thảo ánh vàng nhạt, sinh khí yếu như ngọn đèn sắp tắt.',
       'Một giọng nữ dịu dàng vang lên trong đầu ngươi: "Ta là A Ngân, Lam Ngân Hoàng. Ta đang chờ chồng con ta… Nếu có ngày gặp họ, nói giúp rằng ta vẫn còn đây."',
-      'Bản thể của nàng sống được nếu được đưa tới Băng Hỏa Lưỡng Nghi Nhãn hồi phục, hoặc tới Lam Ngân Sâm Lâm để Lam Ngân Vương hiến tế.']);
+      'Bản thể của nàng sống được nếu được đưa tới Băng Hỏa Lưỡng Nghi Nhãn hồi phục, hoặc tới Lam Ngân Sâm Lâm để Lam Ngân Vương hiến tế.',
+      ...(cotConTrongHang(t) ? ['Trong hốc đá cạnh khóm cỏ còn một khối hồn cốt ánh lam: Hữu thối cốt Lam Ngân Hoàng mười vạn năm, Đường Hạo giấu ở đây.'] : [])]);
     addLog(ctx, 'Tìm thấy bản thể A Ngân sau thác nước.', 'mark');
   } else if (viec === 'mang') {
     t.aNgan = 'ta';
-    ra(['Ngươi đào cả khóm Lam Ngân Thảo cùng đất gốc, bọc kỹ mang theo. Hồn cốt Đường Hạo giấu trong hang thì ngươi để nguyên.']);
+    ra(['Ngươi đào cả khóm Lam Ngân Thảo cùng đất gốc, bọc kỹ mang theo.', ...(cotConTrongHang(t) ? ['Khối hồn cốt trong hốc đá vẫn nằm đó.'] : [])]);
     addLog(ctx, 'Mang bản thể A Ngân theo người.', 'mark');
+  } else if (viec === 'cot') {
+    t.aNganCot = 'ta';
+    const c: Cot = { ...COT_A_NGAN };
+    (run.player.hs!.cotTui ??= []).push(c);
+    ra(['Ngươi lấy khối Hữu thối cốt Lam Ngân Hoàng mười vạn năm ra khỏi hốc đá. Sinh khí trong xương dồi dào như cả một cánh đồng cỏ mùa xuân.',
+      ...(!t.aNgan ? ['Giọng A Ngân khẽ thở dài: "Đó là thứ ta để lại cho con ta… Thôi, ngươi đã tới được đây thì cũng là duyên."'] : []),
+      'Hai hồn kỹ: Xuân Phong Hựu Sinh (thân thể tự hồi phục, thương thế lành nhanh gấp đôi) và Lam Ngân Phi Hành (bay được). Cất vào túi, dung hợp lúc nào cũng được.']);
+    addLog(ctx, `Được hồn cốt: ${boneName(c)}.`, 'mark');
   } else if (viec === 'gui') {
     Object.assign(t, { aNgan: 'bh', aNganBoi: 'ta', aNganNam: run.year });
     ra([`Ngươi trồng khóm Lam Ngân Thảo bên mép mắt suối Băng Hỏa. Âm dương nuôi nhau, sau chừng ${A_NGAN_HOI} năm nàng sẽ hồi phục.`]);

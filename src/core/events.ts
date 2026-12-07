@@ -159,7 +159,7 @@ export function failReason(run: RunState, c: Cond | undefined, world: World): st
   if (c.injury && p.injury < c.injury) return 'Không hợp lúc này.';
   if (c.demon && p.demon < c.demon) return 'Không hợp lúc này.';
   if (c.cot && (p.hs?.cot ?? []).filter(Boolean).length < c.cot) return 'Cần có hồn cốt trên người.';
-  if (c.canh && !coCanh(p)) return 'Cần bay được (ngoại phụ hồn cốt dạng cánh).';
+  if (c.canh && !coCanh(p)) return 'Cần bay được (hồn cốt dạng cánh hoặc có phi hành).';
   return undefined;
 }
 

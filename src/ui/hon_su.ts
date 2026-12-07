@@ -13,6 +13,7 @@ import { HON_THU_CO_TEN } from '../data/hon_su/hon_thu.ts';
 import { boneKy, describe, dinhVi, honKyAll, ringBody, ROW_NAME, rowOf, type HonKy } from '../core/hon_ky.ts';
 import { tronChance } from '../core/battle.ts';
 import { cucHan, HON_DAN_K, HON_DAN_MAX, HON_DAN_YEARS, honDanK, honDanOf, honDanPlan, HONG_THUONG, thanVi } from '../core/hon_dan.ts';
+import { COT_RIENG } from '../data/hon_su/cot_rieng.ts';
 import { boneName, fuseYears, laCanh, OAN_CHET, TACH_THUONG, TACH_YEARS, tachBlock, tinhThan, VI_TAC_DUNG, VI_TRI } from '../core/hon_cot.ts';
 import { btn, esc, num, pct, years } from './html.ts';
 import { goiYTen, THAN_CACH_THAO, THAN_CACH_YEARS, THAN_LUC, thanCachPlan } from '../core/than_cach.ts';
@@ -117,12 +118,12 @@ export function honCotHtml(run: RunState): string {
     const c = cot[vi];
     const mine = c ? ky.filter((k) => k.ring === c) : [];
     const why = c && tachBlock(run, vi);
-    return `<p>${c ? dot(c.nam) : '<i class="hh" style="display:inline-block;width:.8em;height:.8em;border-radius:50%;border:2px dashed #b9b09c;vertical-align:-.1em"></i>'} <b>${VI_TRI[vi]}</b>: ${c ? `${c.than ? `<b class="good">${esc(c.than)} thần trang</b> <span class="sub">(từ ${esc(c.ten)})</span>` : `${esc(c.ten)} ${fmt(c.nam)} năm`} <span class="sub">(${VI_TAC_DUNG[vi]})</span>${laCanh(c) ? ' <span class="good">dạng cánh: bay được</span>' : ''}${mine.map((k) => `<br><span style="margin-left:1.2em">Hồn kỹ <b>${esc(k.ten)}</b>: ${esc(describe(SKILLS[k.id]))}</span>`).join('')}
+    return `<p>${c ? dot(c.nam) : '<i class="hh" style="display:inline-block;width:.8em;height:.8em;border-radius:50%;border:2px dashed #b9b09c;vertical-align:-.1em"></i>'} <b>${VI_TRI[vi]}</b>: ${c ? `${c.than ? `<b class="good">${esc(c.than)} thần trang</b> <span class="sub">(từ ${esc(c.ten)})</span>` : `${esc(c.ten)} ${fmt(c.nam)} năm`} <span class="sub">(${VI_TAC_DUNG[vi]})</span>${c.rieng && COT_RIENG[c.rieng] ? ` <span class="good">${esc(COT_RIENG[c.rieng].tac)}</span>` : laCanh(c) ? ' <span class="good">dạng cánh: bay được</span>' : ''}${mine.map((k) => `<br><span style="margin-left:1.2em">Hồn kỹ <b>${esc(k.ten)}</b>: ${esc(describe(SKILLS[k.id]))}</span>`).join('')}
       <br><span class="sub">Tự tách: thương thế +${TACH_THUONG.tu[vi]} (bị cướp thì +${TACH_THUONG.cuop[vi]}), mất ${years(TACH_YEARS)}.</span> ${btn('tach', 'Tách', dead || !!why, false, String(vi), why || '')}` : `<span class="sub">trống (${VI_TAC_DUNG[vi]})</span>`}</p>`;
   };
   const bag = tui.length ? `<h3>Đang cất (${tui.length})</h3>${tui.map((c, i) => `<p>${dot(c.nam)} ${esc(boneName(c))} <span class="sub">dung hợp mất ${years(fuseYears(c.nam))}${cot[c.vi] ? ', khối cũ ở vị trí này sẽ vỡ' : ''}</span> ${btn('fuse', 'Dung hợp', dead, false, String(i))}</p>`).join('')}` : '';
   return `<section><h2>Hồn cốt</h2>${VI_TRI.map((_, vi) => slot(vi)).join('')}${bag}
-    <p class="sub">Hạ hồn thú có thể rơi hồn cốt (nghìn năm hiếm, 10 vạn năm trở lên chắc chắn). Hạ chết hồn sư thì thu được hồn cốt người ấy mang. Mỗi khối tăng chỉ số theo vị trí và ban một hồn kỹ; từ 10 vạn năm ban hai. Ngoại phụ hồn cốt từ hồn thú có cánh thì bay được: đi đường nhanh như Phong Hào, bỏ chạy dễ hơn. Phàm nhân dung hợp hồn cốt từ vạn năm thì hồn lực sinh ra.</p>
+    <p class="sub">Hạ hồn thú có thể rơi hồn cốt (nghìn năm hiếm, 10 vạn năm trở lên chắc chắn). Hạ chết hồn sư thì thu được hồn cốt người ấy mang. Mỗi khối tăng chỉ số theo vị trí và ban một hồn kỹ; từ 10 vạn năm ban hai. Ngoại phụ hồn cốt từ hồn thú có cánh (hoặc hồn cốt có phi hành) thì bay được: đi đường nhanh như Phong Hào, bỏ chạy dễ hơn. Phàm nhân dung hợp hồn cốt từ vạn năm thì hồn lực sinh ra.</p>
     <p class="sub">Tách hồn cốt (tự tách hay bị cướp) đều bị thương theo vị trí; đầu cốt và khu cán cốt nặng nhất, bị cướp nặng gần gấp đôi tự tách.</p></section>`;
 }
 

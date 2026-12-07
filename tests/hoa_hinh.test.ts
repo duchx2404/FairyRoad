@@ -9,6 +9,9 @@ import { LOAI_HOA_HINH } from '../src/core/thuc_tinh.ts';
 import { nvId } from '../src/core/truyen.ts';
 import { playerUnit } from '../src/core/battle.ts';
 import { dongLoai, A_NGAN_HOI } from '../src/core/hoa_hinh.ts';
+import { coCanh, flyRealm } from '../src/core/hon_cot.ts';
+import { boneKy } from '../src/core/hon_ky.ts';
+import { lanhK } from '../src/core/cultivation.ts';
 import { World, type WorldDef } from '../src/core/world.ts';
 import { HON_THU } from '../src/data/hon_su/hon_thu.ts';
 import { useRules } from '../src/data/realms.ts';
@@ -146,6 +149,47 @@ test('A Ngân: tìm sau thác nước, mang theo, Lam Ngân Vương hiến tế 
   // Đường Hạo không còn mang được A Ngân đi.
   g.rest(10);
   assert.equal(g.run!.truyen!.aNgan, 'song');
+});
+
+test('hồn cốt A Ngân: lấy riêng ở thác; dung hợp thì có hai hồn kỹ theo truyện, bay được, thương thế lành nhanh gấp đôi', () => {
+  const g = gameAt('coc21');
+  assert.ok(g.aNgan('tim'), g.message);
+  assert.deepEqual(g.aNganViec().map((v) => v.viec), ['tim', 'mang', 'cot']);
+  assert.ok(g.aNgan('cot'), g.message);
+  const tui = g.run!.player.hs!.cotTui!;
+  assert.deepEqual([tui.length, tui[0].vi, tui[0].nam, tui[0].rieng], [1, 5, 100000, 'a_ngan']);
+  assert.equal(g.run!.truyen!.aNganCot, 'ta');
+  // Lấy rồi thì hết; bản thể vẫn mang đi được.
+  assert.deepEqual(g.aNganViec().map((v) => v.viec), ['tim', 'mang']);
+  assert.ok(g.aNgan('mang'), g.message);
+  assert.ok(!coCanh(g.run!.player));
+  assert.equal(lanhK(g.run!.player), 1);
+  assert.ok(g.fuseBone(0), g.message);
+  const p = g.run!.player;
+  assert.equal(p.hs!.cot![5]?.rieng, 'a_ngan');
+  assert.ok(coCanh(p), 'phi hành: bay được');
+  assert.equal(lanhK(p), 2);
+  assert.equal(flyRealm(p), Math.max(p.realm, 10));
+  assert.deepEqual(boneKy(p.hs!.cot, new Set()).map((k) => [k.id, k.ten]), [['tich_huyet', 'Xuân Phong Hựu Sinh'], ['phu_van', 'Lam Ngân Phi Hành']]);
+  // Chiêu trùng với hồn hoàn thì lùi sang chiêu khác, không trùng mã.
+  const ky = boneKy(p.hs!.cot, new Set(['tich_huyet']));
+  assert.equal(new Set(ky.map((k) => k.id)).size, 2);
+  assert.ok(!ky.some((k) => k.id === 'tich_huyet'));
+  assert.ok(playerUnit(g.run!).skills.includes('phu_van'));
+});
+
+test('hồn cốt A Ngân: tới 1009 người chơi chưa lấy thì Đường Hạo lấy cho Đường Tam, kể cả khi bản thể đã bị mang đi', () => {
+  const g = gameAt('coc21');
+  assert.ok(g.aNgan('tim'), g.message);
+  assert.ok(g.aNgan('mang'), g.message);
+  assert.ok(g.aNganViec().some((v) => v.viec === 'cot'), 'mang bản thể rồi vẫn lấy được hồn cốt');
+  g.rest(9.5);
+  assert.equal(g.run!.truyen!.aNganCot, 'duong_tam');
+  g.run!.place = 'coc21';
+  assert.ok(!g.aNganViec().some((v) => v.viec === 'cot'));
+  // Bản lưu cũ: Đường Hạo đã mang bản thể đi từ trước khi có trường aNganCot.
+  const cu = gameAt('coc21', (run) => { run.truyen!.aNganGap = true; run.truyen!.aNgan = 'bh'; run.truyen!.aNganBoi = 'duong_tam'; });
+  assert.ok(!cu.aNganViec().some((v) => v.viec === 'cot'));
 });
 
 test('A Ngân như truyện: Đường Hạo mang đi 1009, Đường Tam gửi Băng Hỏa, hồi sinh sau ' + A_NGAN_HOI + ' năm', () => {

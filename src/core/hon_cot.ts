@@ -9,6 +9,7 @@ import type { Ring } from './thuc_tinh.ts';
 import { voHon } from './thuc_tinh.ts';
 import type { HonThuGap, VungSan } from './hon_su.ts';
 import { HON_THU, HON_THU_CO_TEN } from '../data/hon_su/hon_thu.ts';
+import { COT_RIENG } from '../data/hon_su/cot_rieng.ts';
 import type { HonThuCoTen, HonThuDef, Huong, NhomThu, Vung } from '../data/hon_su/kieu.ts';
 import { hsLevel, topStage } from '../data/realms.ts';
 
@@ -23,6 +24,8 @@ export interface Cot extends Ring {
   vi: number; // 0..6
   /** Đã hóa thần trang của thần vị này (vd Hải Thần, khảo 9 của Hải Thần Cửu Khảo). */
   than?: string;
+  /** Hồn cốt riêng của truyện (data/hon_su/cot_rieng.ts): hồn kỹ đặt sẵn, năng lực riêng. */
+  rieng?: string;
 }
 /** Bậc sức của một khối thần trang (hồn cốt thường tối đa bậc 4 ở trăm vạn năm). Đề xuất. */
 export const THAN_TRANG_BAC = 6;
@@ -148,8 +151,10 @@ export function laCanh(c: Cot): boolean {
   if (c.vi !== 6) return false;
   return HON_THU.find((x) => x.id === c.loai)?.nhom === 'dieu' || /Dực/.test(c.ten);
 }
-/** Có ngoại phụ hồn cốt dạng cánh thì bay được, cấp thấp cũng vậy. */
-export const coCanh = (p: Player): boolean => !!p.hs?.cot?.some((c) => c && laCanh(c));
+/** Khối này cho bay được: ngoại phụ dạng cánh, hoặc hồn cốt riêng có phi hành (Lam Ngân Hoàng của A Ngân). */
+export const bayDuoc = (c: Cot): boolean => laCanh(c) || !!(c.rieng && COT_RIENG[c.rieng]?.bay);
+/** Có hồn cốt bay được đã dung hợp thì bay được, cấp thấp cũng vậy. */
+export const coCanh = (p: Player): boolean => !!p.hs?.cot?.some((c) => c && bayDuoc(c));
 /** Cảnh giới tính tốc độ đi đường: bay được thì đi nhanh như Phong Hào. */
 export const flyRealm = (p: Player): number => (coCanh(p) ? Math.max(p.realm, 10) : p.realm);
 /** Bay được thì bỏ chạy dễ hơn. */

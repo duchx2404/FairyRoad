@@ -12,6 +12,7 @@ import { addLog, age, lifespan, PlayerError, type Ctx, type Outcome, type Player
 import { grow, INNATE, slotsOf, tamPower, type Part } from './study.ts';
 import { BREAK_BASE, hsLevel, LAST_STAGE, REALMS, realmName, stageYears, topStage, WORLD_CAP } from '../data/realms.ts';
 import { SKILLS } from '../data/skills.ts';
+import { COT_RIENG } from '../data/hon_su/cot_rieng.ts';
 
 /** Tiền tháng: cờ, số kim hồn tệ mỗi tháng, cờ ghi số tháng đã trả. */
 // Bổng lộc Võ Hồn Điện (cờ vo_hon_dien) chuyển sang tong_hs.ts từ H5d: trả theo chức.
@@ -33,7 +34,7 @@ export function passTime(ctx: Ctx, years: number): number {
     const due = Math.floor((run.year - since) * 12 + 1e-9), paid = Number(run.flags[paidKey] ?? 0);
     if (due > paid) { run.player.stones += (due - paid) * per; run.flags[paidKey] = due; }
   }
-  run.player.injury = Math.max(0, run.player.injury - real * HEAL * hoiK(run.player));
+  run.player.injury = Math.max(0, run.player.injury - real * HEAL * lanhK(run.player));
   hocVienTick(ctx);
   dauHonTick(ctx);
   tongTick(ctx);
@@ -169,8 +170,11 @@ export const restHeal = (realm: number): number => HEAL + REST_HEAL / REALMS[rea
 /** Hồn sư có hồn đan: hồi phục nhanh thêm 50% (lành thương, hồi hồn lực trong trận). */
 export const HON_DAN_HOI = 1.5;
 export const hoiK = (p: Player): number => (p.hs?.honDan ? HON_DAN_HOI : 1);
+/** Thương thế lành nhanh: hồn đan, và hồn cốt riêng có tự hồi phục (Lam Ngân Hoàng của A Ngân). Hồn lực trong trận vẫn theo hoiK. */
+export const lanhK = (p: Player): number =>
+  (p.hs?.cot ?? []).reduce((k, c) => k * (c?.rieng ? COT_RIENG[c.rieng]?.lanh ?? 1 : 1), hoiK(p));
 /** Số năm tĩnh dưỡng để lành hẳn thương thế. */
-export const healYears = (p: Player): number => p.injury / (restHeal(p.realm) * hoiK(p));
+export const healYears = (p: Player): number => p.injury / (restHeal(p.realm) * lanhK(p));
 /** Vết tổn lành trong một nhịp cảnh giới tĩnh dưỡng. */
 export const SCAR_HEAL = 12.5;
 /** Tĩnh dưỡng: lúc nào cũng làm được, nên không thể kẹt (đỉnh cảnh giới mà thương nặng, hoặc chạm trần giới). */
@@ -178,7 +182,7 @@ export function rest(ctx: Ctx, years: number): number {
   if (years <= 0) throw new PlayerError('Phải chọn số năm tĩnh dưỡng.');
   const p = ctx.run.player;
   const real = passTime(ctx, years);
-  p.injury = Math.max(0, p.injury - real * (restHeal(p.realm) - HEAL) * hoiK(p));
+  p.injury = Math.max(0, p.injury - real * (restHeal(p.realm) - HEAL) * lanhK(p));
   p.demon = Math.max(0, p.demon - real);
   p.scar = Math.max(0, p.scar - (real / REALMS[p.realm].turn) * SCAR_HEAL);
   return real;

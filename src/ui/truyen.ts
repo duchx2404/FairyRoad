@@ -51,6 +51,7 @@ function phucKichSection(game: Game): string {
 const A_NGAN: Record<ANganViec, [string, string]> = {
   tim: ['Sau thác nước', 'Tìm sau màn nước'],
   mang: ['Bản thể Lam Ngân Hoàng', 'Mang bản thể A Ngân theo'],
+  cot: ['Sau thác nước', 'Lấy hồn cốt trong hốc đá'],
   gui: ['Bản thể Lam Ngân Hoàng', `Gửi ở mắt suối hồi phục (${A_NGAN_HOI} năm)`],
   vuong: ['Bản thể Lam Ngân Hoàng', 'Xin Lam Ngân Vương hiến tế'],
 };

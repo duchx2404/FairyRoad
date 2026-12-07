@@ -277,6 +277,8 @@ export interface TruyenState {
   aNganBoi?: 'ta' | 'duong_tam';
   /** Đã tìm sau thác nước, nói chuyện với bản thể A Ngân. */
   aNganGap?: boolean;
+  /** Hồn cốt A Ngân sau thác nước đã bị lấy: ta = người chơi; duong_tam = Đường Hạo lấy cho Đường Tam năm 1009. */
+  aNganCot?: 'ta' | 'duong_tam';
 }
 
 export interface News {
