@@ -1,5 +1,5 @@
 // Giao diện riêng của thế giới hồn sư: thẻ Võ hồn, thẻ Tu luyện, hộp hồn hoàn, phần thức tỉnh trong hộp tạo nhân vật.
-import { atPeak, healYears, noHonLuc, speed, speedSources } from '../core/cultivation.ts';
+import { atPeak, healYears, noHonLuc, speed, speedSources, TU_NGOAI } from '../core/cultivation.ts';
 import type { Game } from '../core/game.ts';
 import { namToRealm, ringColor, ringLimit, vungOf, type Day } from '../core/hon_su.ts';
 import type { RunState } from '../core/state.ts';
@@ -66,6 +66,7 @@ export function hsCultTab(run: RunState, world: World): string {
   return `<section><h2>Tốc độ tu luyện ×${num(speed(run, world), 2)}</h2>
     <p class="sub">${speedSources(run, world).map((s) => `${esc(s.label)} ×${num(s.mult, 2)}`).join(', ')}</p>
     <p class="sub">Căn cốt ${p.stats.can}, ngộ tính ${p.stats.ngo}, tinh thần lực ${tinhThan(p).tong}, khí vận ${p.stats.khi}</p>
+    ${none ? '' : `<p class="sub">Làm việc khác (đi đường, dò xét, săn, học, tĩnh dưỡng…) hồn lực vẫn tăng, bằng ${Math.round(TU_NGOAI * 100)}% tốc độ bế quan.</p>`}
     ${none ? '<p class="msg">Tiên thiên hồn lực bằng không: chưa tu luyện được. Phải có cơ duyên (hồn cốt, tiên thảo…) mới có hồn lực.</p>' : ''}
     ${btn('cult', 'Bế quan 1 tháng', off, !off, String(1 / 12))}${btn('cult', 'Bế quan 1 năm', off, false, '1')}${btn('cult', 'Bế quan tới bình cảnh', off, false, '100')}
     ${btn('rest', 'Tĩnh dưỡng 1 tháng', dead, false, String(1 / 12))}${btn('rest', 'Tĩnh dưỡng 1 năm', dead, false, '1')}

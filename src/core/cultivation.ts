@@ -18,9 +18,16 @@ import { COT_RIENG } from '../data/hon_su/cot_rieng.ts';
 // Bổng lộc Võ Hồn Điện (cờ vo_hon_dien) chuyển sang tong_hs.ts từ H5d: trả theo chức.
 const PAY: [string, number, string][] = [['huy_chuong', 1, 'tro_cap']];
 
-/** Thời gian trôi: thế giới tính bù; hết thọ thì dừng đúng năm hết thọ. Trả số năm thật sự trôi. */
-export function passTime(ctx: Ctx, years: number): number {
+/** Hồn sư làm việc khác (đi đường, dò xét, săn, học, tĩnh dưỡng…) vẫn tăng hồn lực, bằng ngần này phần tốc độ khi bế quan
+ *  (user 2026-12-07: làm gì cũng tăng nhưng chậm hơn tập trung tu luyện). Đề xuất, đo lại bằng bot. */
+export const TU_NGOAI = 0.3;
+
+/** Thời gian trôi: thế giới tính bù; hết thọ thì dừng đúng năm hết thọ. Trả số năm thật sự trôi.
+ *  tu: đang bế quan (cultivateHonSu tự cộng hồn lực đủ tốc độ), không cộng phần tu ngoài nữa. */
+export function passTime(ctx: Ctx, years: number, tu = false): number {
   const { run } = ctx;
+  // Tốc độ tính ở chỗ đứng trước khi thời gian trôi (đi đường thì là chặng vừa rời).
+  const tuNgoai = !tu && run.player.hs && !noHonLuc(run.player) && !atPeak(run) ? speed(run, ctx.world) * TU_NGOAI : 0;
   if (!(years >= 0) || !Number.isFinite(years)) throw new Error(`Số năm không hợp lệ: ${years}`);
   const left = run.player.born + lifespan(run.player) - run.year;
   const real = Math.max(0, Math.min(years, left));
@@ -35,6 +42,7 @@ export function passTime(ctx: Ctx, years: number): number {
     if (due > paid) { run.player.stones += (due - paid) * per; run.flags[paidKey] = due; }
   }
   run.player.injury = Math.max(0, run.player.injury - real * HEAL * lanhK(run.player));
+  if (tuNgoai > 0 && real > 0) tangHonLuc(ctx, real * tuNgoai);
   hocVienTick(ctx);
   dauHonTick(ctx);
   tongTick(ctx);
@@ -112,9 +120,16 @@ function cultivateHonSu(ctx: Ctx, years: number): number {
   let need = (1 - p.progress) * stageYears(p.realm);
   if (p.realm === 0) need += LAST_STAGE * stageYears(1) + stageYears(1);
   else need += (top - p.stage) * stageYears(p.realm);
-  const real = passTime(ctx, Math.min(years, need / v));
+  const real = passTime(ctx, Math.min(years, need / v), true);
   if (run.dead) return real;
-  let left = real * v + 1e-9; // năm tu ở tốc độ ×1
+  tangHonLuc(ctx, real * v + 1e-9);
+  return real;
+}
+
+/** Cộng hồn lực ứng với ngần này năm tu ở tốc độ ×1: lên từng cấp, cấp 1 tới thẳng, dừng ở bình cảnh (bế quan và tu ngoài dùng chung). */
+function tangHonLuc(ctx: Ctx, x1Years: number): void {
+  const { run } = ctx, p = run.player, top = topStage(p.realm);
+  let left = x1Years;
   while (left > 0 && !atPeak(run)) {
     const per = stageYears(p.realm), step = Math.min(left, (1 - p.progress) * per);
     p.progress += step / per;
@@ -138,7 +153,6 @@ function cultivateHonSu(ctx: Ctx, years: number): number {
     }
   }
   p.progress = Math.min(1, p.progress);
-  return real;
 }
 
 /** Bế quan. Dừng sớm khi chạm đỉnh cảnh giới để khỏi phí thọ. */

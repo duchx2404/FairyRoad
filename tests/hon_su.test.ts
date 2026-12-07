@@ -12,7 +12,7 @@ import { biCuop, boneMods, coCanh, dropChance, flyRealm, honLucThem, namedHere, 
 import { HON_THU_CO_TEN } from '../src/data/hon_su/hon_thu.ts';
 import type { Ring } from '../src/core/thuc_tinh.ts';
 import { SKILLS } from '../src/data/skills.ts';
-import { atPeak, healYears } from '../src/core/cultivation.ts';
+import { atPeak, healYears, speed, TU_NGOAI } from '../src/core/cultivation.ts';
 import { Game } from '../src/core/game.ts';
 import { absorbPlan, gapHonThu, namToRealm, ringLimit, vungOf } from '../src/core/hon_su.ts';
 import { applyEffects, failReason, validateEvents } from '../src/core/events.ts';
@@ -23,7 +23,7 @@ import type { Store } from '../src/core/save.ts';
 import { createRun, hsPos, lifespan, type RunState } from '../src/core/state.ts';
 import { thucTinh, TOC, voHon } from '../src/core/thuc_tinh.ts';
 import { World, type WorldDef } from '../src/core/world.ts';
-import { hsLevel, useRules } from '../src/data/realms.ts';
+import { hsLevel, stageYears, useRules } from '../src/data/realms.ts';
 
 useRules('hon_su');
 const W = new World(JSON.parse(readFileSync(new URL('../src/data/world_hon_su.json', import.meta.url), 'utf8')) as WorldDef);
@@ -116,6 +116,27 @@ test('phàm nhân không tu được', () => {
   const g = gameAt(seedWhere((t) => t.hs.tt === 0));
   assert.equal(g.cultivate(1), false);
   assert.match(g.message!, /cơ duyên/);
+  // Làm việc khác cũng không sinh ra hồn lực.
+  assert.ok(g.rest(1), g.message);
+  assert.deepEqual([g.run!.player.realm, g.run!.player.progress], [0, 0]);
+});
+
+test('làm việc khác vẫn tăng hồn lực, bằng ' + TU_NGOAI + ' tốc độ bế quan; tới bình cảnh thì dừng', () => {
+  const seed = seedWhere((t) => t.hs.tt >= 1 && t.hs.tt <= 5), cap = (g: Game) => { const p = g.run!.player; return hsLevel(p.realm, p.stage) + p.progress; };
+  const at = (lv: number) => gameAt(seed, undefined, (run) => { Object.assign(run.player, hsPos(lv)); run.player.injury = 0; });
+  const tu = at(12), nghi = at(12);
+  assert.ok(tu.cultivate(0.5), tu.message);
+  assert.ok(nghi.rest(0.5), nghi.message);
+  const a = cap(tu) - 12, b = cap(nghi) - 12;
+  assert.ok(a > 0 && b > 0, `bế quan +${a}, tĩnh dưỡng +${b}`);
+  assert.ok(Math.abs(b / a - TU_NGOAI) < 0.01, `tỉ lệ ${b / a}`);
+  // Không cộng hai lần khi bế quan: bế quan nửa năm đúng bằng tốc độ × nửa năm.
+  assert.ok(Math.abs(a - (0.5 * speed(at(12).run!, W)) / stageYears(2)) < 1e-6, `bế quan +${a}`);
+  // Tu ngoài cũng lên cấp, nhưng gặp bình cảnh thì dừng, không vượt.
+  const gan = at(19.9);
+  assert.ok(gan.rest(5), gan.message);
+  assert.ok(atPeak(gan.run!));
+  assert.equal(hsLevel(gan.run!.player.realm, gan.run!.player.stage), 20);
 });
 
 test('hấp thu hồn hoàn qua bình cảnh; cấp thần cần bù hai vòng; làm việc khác thì hồn hoàn tan', () => {

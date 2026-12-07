@@ -66,6 +66,7 @@ test('ăn Kỳ Nhung Thông Thiên Cúc: +6 cấp, giảm 20% sát thương nh�
 test('cấp cộng gặp bình cảnh thì dừng, phần dư cộng tiếp khi qua bình cảnh', () => {
   const g = gameAt(BH, { cap: 37 });
   assert.ok(g.haiTienThao('vong_xuyen_thu_thuy_lo'));
+  g.run!.player.progress = 0; // lúc hái hồn lực cũng tăng chút ít (tu ngoài); đưa về đúng cấp 37 để đo phần dư
   assert.ok(g.useItem('tt_vong_xuyen_thu_thuy_lo'));
   assert.equal(lv(g), 40);
   assert.equal(g.run!.player.hs!.du, 2, 'cấp 37 + 6: dừng ở 40 (đầy bình cảnh), dư 2');
