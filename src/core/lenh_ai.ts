@@ -1,6 +1,7 @@
 // Hỏi Ollama trên máy người chơi khi bộ hiểu lệnh (lenh.ts) không hiểu câu gõ: nhờ viết lại thành các câu lệnh mẫu, rồi hiểu lại.
 // Không có Ollama (hoặc trình duyệt bị chặn CORS) thì thôi, game gợi ý câu mẫu. Chạy từ link GitHub Pages thì Ollama phải cho phép
 // nguồn ấy: đặt biến môi trường OLLAMA_ORIGINS=https://duchx2404.github.io (hoặc *) rồi khởi động lại Ollama.
+import { cauHinhGemini, goiGemini } from './gemini.ts';
 import type { RunState } from './state.ts';
 import type { World } from './world.ts';
 
@@ -41,8 +42,9 @@ const MAU_LENH = [
 ];
 /** Viết lại câu người chơi thành các câu lệnh mẫu (mỗi dòng một việc). undefined: không có Ollama hoặc không làm được. */
 export async function hoiOllama(cau: string, goiY: { noi: string[]; nguoi: string[] }): Promise<string[] | undefined> {
-  const model = await chonModel();
-  if (!model) return undefined;
+  const gem = cauHinhGemini();
+  const model = gem ? undefined : await chonModel();
+  if (!gem && !model) return undefined;
   const prompt = [
     'Bạn chuyển câu của người chơi game nhập vai thành các câu lệnh theo mẫu, mỗi dòng một lệnh, theo đúng thứ tự người chơi muốn làm.',
     `Mẫu lệnh: ${MAU_LENH.join(' | ')}.`,
@@ -53,11 +55,18 @@ export async function hoiOllama(cau: string, goiY: { noi: string[]; nguoi: strin
     'Chỉ trả các dòng lệnh, không giải thích, không đánh số. Không chuyển được thì trả đúng một chữ: KHONG.',
     `Câu của người chơi: ${cau}`,
   ].join('\n');
-  const r = await goi(`${OLLAMA}/api/generate`, CHO_TRA_LOI, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model, prompt, stream: false, think: false, keep_alive: '15m', options: { temperature: 0 } }),
-  });
-  const text = ((await r?.json().catch(() => undefined)) as { response?: string } | undefined)?.response;
+  let text: string | undefined;
+  // Có API key Gemini (gemini.ts) thì nhờ Gemini, không thì Ollama trên máy.
+  if (gem) {
+    const kq = await goiGemini(gem, 'Ngươi chuyển câu người chơi thành câu lệnh game theo mẫu.', [{ role: 'user', content: prompt }], { nhiet: 0 });
+    text = 'text' in kq ? kq.text : undefined;
+  } else {
+    const r = await goi(`${OLLAMA}/api/generate`, CHO_TRA_LOI, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model, prompt, stream: false, think: false, keep_alive: '15m', options: { temperature: 0 } }),
+    });
+    text = ((await r?.json().catch(() => undefined)) as { response?: string } | undefined)?.response;
+  }
   if (!text) return undefined;
   const dong = text.replace(/<think>[\s\S]*?<\/think>/g, '').split('\n').map((s) => s.replace(/^[\s\-*•\d.)]+/, '').trim()).filter(Boolean);
   if (!dong.length || /^KHONG$/i.test(dong[0])) return undefined;

@@ -249,4 +249,8 @@ button.bu:disabled { opacity: 1; cursor: default; pointer-events: none; }
 .ch-cu { font-style: italic; color: #6b5a3c; font-size: 14px; margin-bottom: 2px !important; }
 .ch-go { display: flex; gap: 8px; align-items: stretch; } .ch-go textarea { flex: 1; font: inherit; padding: 6px 10px; color: inherit; background: var(--sang); border: 1px solid #a08a5f; border-radius: 4px; resize: none; } .ch-go button { margin: 0; }
 #chat .sub:last-child { margin: 0; font-size: 13px; }
+#chat form > p.sub { margin: 0; font-size: 13px; } .ch-cai-nut { min-height: 26px; margin: 0 0 0 6px; padding: 0 8px; font-size: 13px; }
+.ch-cai { display: grid; gap: 6px; margin: 0; padding: 8px 10px; border: 1px solid var(--vien); border-radius: 4px; } .ch-cai legend { padding: 0 4px; font-weight: 600; }
+.ch-cai label { display: grid; gap: 2px; font-size: 14px; } .ch-cai input { font: inherit; min-height: 34px; padding: 2px 8px; color: inherit; background: var(--sang); border: 1px solid #a08a5f; border-radius: 4px; }
+.ch-cai div { display: flex; gap: 8px; } .ch-cai div button { margin: 0; }
 .bt-order .muc, .bt-nhip .muc { border-radius: 50%; background: #f4e9cd; object-fit: contain; object-position: center; padding: 3px; box-sizing: border-box; }

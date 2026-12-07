@@ -48,6 +48,7 @@ import { elSvg } from './ui/beast-art.ts';
 import { CreateBox } from './ui/create.ts';
 import { ChatBox } from './ui/tro_chuyen.ts';
 import { lenhTroChuyen } from './core/tro_chuyen.ts';
+import { cauHinhGemini } from './core/gemini.ts';
 import { btn, coin, esc, ngayThang, num, pct, years } from './ui/html.ts';
 import { MapView } from './ui/map.ts';
 import { auctionHtml, auctionSection, farNote, homeSection, leaving, openGroups, readBtn, sectSection, shelfSection } from './ui/nguon_sach.ts';
@@ -165,12 +166,13 @@ async function chayLenh(): Promise<void> {
   const kq: string[] = [];
   if (h.khong.length) {
     lenhBan = true;
-    lenhKq = ['Chưa hiểu hết câu này, đang hỏi Ollama trên máy…'];
+    const ai = cauHinhGemini() ? 'Gemini' : 'Ollama';
+    lenhKq = [`Chưa hiểu hết câu này, đang hỏi ${ai}…`];
     render();
     const viet = await hoiOllama(text, tenGoiY(game.run, world));
     lenhBan = false;
     const h2 = viet?.length && game.run ? hieuLenh(viet.join('. '), game.run, world) : undefined;
-    if (h2?.viec.length) { kq.push(`Ollama hiểu thành: ${viet!.join('; ')}`); h = h2; }
+    if (h2?.viec.length) { kq.push(`${ai} hiểu thành: ${viet!.join('; ')}`); h = h2; }
   }
   if (!h.viec.length) {
     lenhKq = [`Chưa hiểu: "${text}".`, `Thử gõ: ${MAU.slice(0, 5).join('; ')}.`];

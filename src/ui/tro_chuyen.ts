@@ -1,7 +1,9 @@
-// Hộp trò chuyện với một NPC (core/tro_chuyen.ts, core/tro_chuyen_ai.ts): lịch sử các câu, ô gõ, NPC trả lời qua Ollama trên máy.
+// Hộp trò chuyện với một NPC (core/tro_chuyen.ts, core/tro_chuyen_ai.ts): lịch sử các câu, ô gõ, NPC trả lời qua Gemini (có API key,
+// core/gemini.ts) hoặc Ollama trên máy; nút "Cài AI" để dán key.
 import type { Game } from '../core/game.ts';
 import { A_NGAN, bacHaoCam, DAI_NHAT, tenNguoiNoi } from '../core/tro_chuyen.ts';
 import { hoiNv } from '../core/tro_chuyen_ai.ts';
+import { cauHinhGemini, GEMINI_MAC_DINH, luuGemini } from '../core/gemini.ts';
 import { hinhNv, hinhTa } from '../core/truyen.ts';
 import { npcPath } from '../data/paths.ts';
 import { matAnimeHtml, portraitHtml } from './battle.ts';
@@ -13,12 +15,26 @@ export class ChatBox {
   private id = '';
   private cho = false;
   private bao = '';
+  /** Đang mở ô cài AI (Gemini). */
+  private caiAi = false;
 
   constructor(box: HTMLDialogElement, game: Game) {
     this.box = box;
     this.game = game;
     box.addEventListener('submit', (e) => { e.preventDefault(); void this.noi(); });
-    box.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('[data-chat=dong]')) box.close(); });
+    box.addEventListener('click', (e) => {
+      const nut = (e.target as HTMLElement).closest<HTMLElement>('[data-chat]')?.dataset.chat;
+      if (nut === 'dong') box.close();
+      // Cài AI: dán API key Gemini (lưu ở trình duyệt), đổi model; xoá key thì về Ollama.
+      else if (nut === 'cai') { this.caiAi = !this.caiAi; this.ve(this.o()?.value ?? ''); }
+      else if (nut === 'luu' || nut === 'xoa') {
+        const v = (k: string) => box.querySelector<HTMLInputElement>(`[name=${k}]`)?.value ?? '';
+        luuGemini(nut === 'luu' ? { key: v('gem_key'), model: v('gem_model') } : undefined);
+        this.caiAi = false;
+        this.bao = cauHinhGemini() ? 'Đã lưu: NPC trả lời bằng Gemini.' : 'Đã xoá key: NPC trả lời bằng Ollama trên máy.';
+        this.ve(this.o()?.value ?? '');
+      }
+    });
     box.addEventListener('keydown', (e) => {
       // Enter gửi, Shift+Enter xuống dòng.
       const t = e.target as HTMLElement;
@@ -50,7 +66,7 @@ export class ChatBox {
   private ve(giu = ''): void {
     const run = this.game.run, nv = run?.npcs[this.id];
     if (!run || (!nv && this.id !== A_NGAN)) { this.box.close(); return; }
-    const n = { name: tenNguoiNoi(run, this.id) };
+    const n = { name: tenNguoiNoi(run, this.id) }, gem = cauHinhGemini();
     const ds = run.troChuyen?.[this.id] ?? [], why = this.game.troChuyenBlock(this.id), hc = Math.round(nv?.affinity ?? 0);
     const phu = nv ? `Hảo cảm ${hc} (${bacHaoCam(hc, nv.gender, run.player.gender)})` : 'Hồn Lam Ngân Hoàng trong bản thể, nói bằng thần niệm';
     const cau = ds.map((c) => `<li class="ch-${c.ai}"><i class="nguoi-mat">${this.mat(c.ai)}</i><div>${c.cu ? `<p class="ch-cu">${esc(c.cu)}</p>` : ''}<p>${esc(c.loi)}</p></div></li>`).join('');
@@ -61,7 +77,12 @@ export class ChatBox {
       ${why ? `<p class="msg">${esc(why)}</p>` : ''}
       <div class="ch-go"><textarea rows="2" maxlength="${DAI_NHAT}" placeholder="Nói với ${esc(n.name)}… (Enter gửi, Shift+Enter xuống dòng)" ${why || this.cho ? 'disabled' : ''}>${esc(giu)}</textarea>
         <button class="main" ${why || this.cho ? 'disabled' : ''}>Nói</button></div>
-      <p class="sub">Lời của NPC do AI (Ollama) trên máy này viết theo hồ sơ trong game. Hảo cảm qua trò chuyện tăng tối đa +3 mỗi câu, +6 mỗi năm.</p></form>`;
+      <p class="sub">Lời NPC do AI viết theo hồ sơ trong game, đang dùng <b>${gem ? `Gemini (${esc(gem.model)})` : 'Ollama trên máy'}</b>. Hảo cảm qua trò chuyện tăng tối đa +3 mỗi câu, +6 mỗi năm. <button type="button" class="ch-cai-nut" data-chat="cai" aria-expanded="${this.caiAi}">Cài AI</button></p>
+      ${this.caiAi ? `<fieldset class="ch-cai"><legend>Gemini (dùng tạm)</legend>
+        <label>API key<input type="password" name="gem_key" autocomplete="off" spellcheck="false" placeholder="Dán API key Gemini" value="${esc(gem?.key ?? '')}"></label>
+        <label>Model<input type="text" name="gem_model" autocomplete="off" spellcheck="false" value="${esc(gem?.model ?? GEMINI_MAC_DINH)}"></label>
+        <div><button type="button" class="main" data-chat="luu">Lưu</button><button type="button" data-chat="xoa">Xoá key, dùng Ollama</button></div>
+        <p class="sub">Key chỉ lưu trong trình duyệt này (không gửi đi đâu ngoài Google, không nằm trong mã game). Lời trò chuyện sẽ gửi tới Google để Gemini trả lời.</p></fieldset>` : ''}</form>`;
     const l = this.box.querySelector('.ch-ds');
     if (l) l.scrollTop = l.scrollHeight;
   }
