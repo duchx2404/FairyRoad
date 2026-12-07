@@ -192,13 +192,16 @@ function placeTab(run: RunState): string {
   if (hunt) s += run.dead ? '' : `<p class="sub">${esc(hunt)}</p>`;
   else if (asking) s += `<p class="msg" role="status">Nơi đây toàn ${esc(hint)}. Thua là dễ mất mạng. Ngươi vẫn muốn săn?</p>${btn('hunt', 'Vẫn săn', false, true, 'chac')}${btn('nohunt', 'Thôi')}`;
   else s += `<p class="${hint.includes('quá sức') ? 'msg mark' : 'sub'}">Săn ở đây: ${esc(hint)}; thua có thể mất mạng.</p>`;
-  s += `</section>${HON_SU ? thucTinhSection(game, run) + truyenSection(game, run) + hocVienSection(game, run) + kyTucSection(game, run) + tongSection(game, run) + giaDinhSection(game, run) + chienDoiSection(run) + dauHonSection(game, run) + choSection(game, run) + auctionSection(game, run, id) : shelfSection(game, run) + auctionSection(game, run, id) + sectSection(game, run)}`;
-  const ppl = peopleAt(run, id);
+  // Nút làm việc với một người của thế giới hồn sư: quen rồi thì luận bàn, việc riêng với nhân vật truyện, đạo lữ; chưa thì làm quen.
+  const nutHs = (n: NpcState): string => (n.known ? btn('spar', 'Luận bàn', !!game.sparBlock(n.id), false, n.id, game.sparBlock(n.id)) + truyenBtns(game, run, n) + daoLuBtns(game, run, n) : btn('meet', 'Làm quen', !!run.dead, false, n.id));
+  s += `</section>${HON_SU ? thucTinhSection(game, run) + truyenSection(game, run) + hocVienSection(game, run) + kyTucSection(game, run, nutHs) + tongSection(game, run) + giaDinhSection(game, run) + chienDoiSection(run) + dauHonSection(game, run) + choSection(game, run) + auctionSection(game, run, id) : shelfSection(game, run) + auctionSection(game, run, id) + sectSection(game, run)}`;
+  // Người ở ký túc xá riêng của Thánh Tử hiện ở mục ấy, không lặp lại ở đây (user 2026-12-07).
+  const ppl = peopleAt(run, id).filter((n) => !n.kyTuc);
   s += `<section><h2>Người ở đây (${ppl.length})</h2>${ppl.length ? '' : '<p class="sub">Không thấy ai.</p>'}${ppl.some((n) => n.known) ? `<p class="sub">Một lần luận bàn mất ${years(sparYears(run.player.realm))}${HON_SU ? '' : `, xin truyền sách mất ${years(askYears(run.player.realm))}`}.</p>` : ''}<ul>${ppl.slice(0, 30).map((n) => {
     const ask = n.known && !HON_SU ? game.askBookBlock(n.id) : undefined;
     // Thánh Tử: đưa người ở đây về ký túc xá riêng (core/ky_tuc.ts); người đang ở đó thì ghi rõ.
     const kyTuc = HON_SU && n.place === run.place && !duaKyTucBlock(run, n) ? btn('kytuc', 'Đưa về ký túc xá', false, false, n.id) : '';
-    return `<li>${person(run, n, `${realmName(n.realm, n.stage)}, ${Math.floor(run.year - n.born)} tuổi${HON_SU ? vhNote(n) + daoLuNote(n) : ''}${n.faction ? `, ${world.factions.get(n.faction)?.name ?? ''}` : ''}${n.kyTuc ? ', ở ký túc xá riêng của ngươi' : ''}${n.known ? `, hảo cảm ${Math.round(n.affinity)}` : ''}`, ask)}<span class="acts doc">${n.known ? btn('spar', 'Luận bàn', !!game.sparBlock(n.id), false, n.id, game.sparBlock(n.id)) + (HON_SU ? truyenBtns(game, run, n) + daoLuBtns(game, run, n) : btn('ask', 'Xin truyền', !!ask, !ask, n.id, ask)) : btn('meet', 'Làm quen', !!run.dead, false, n.id)}${kyTuc}</span></li>`;
+    return `<li>${person(run, n, `${realmName(n.realm, n.stage)}, ${Math.floor(run.year - n.born)} tuổi${HON_SU ? vhNote(n) + daoLuNote(n) : ''}${n.faction ? `, ${world.factions.get(n.faction)?.name ?? ''}` : ''}${n.known ? `, hảo cảm ${Math.round(n.affinity)}` : ''}`, ask)}<span class="acts doc">${n.known ? btn('spar', 'Luận bàn', !!game.sparBlock(n.id), false, n.id, game.sparBlock(n.id)) + (HON_SU ? truyenBtns(game, run, n) + daoLuBtns(game, run, n) : btn('ask', 'Xin truyền', !!ask, !ask, n.id, ask)) : btn('meet', 'Làm quen', !!run.dead, false, n.id)}${kyTuc}</span></li>`;
   }).join('')}</ul></section>`;
   const near = world.next(id).sort((a, b) => a.road.len - b.road.len);
   s += `<section><h2>Đường đi</h2><ul>${near.map(({ id: to, road }) =>

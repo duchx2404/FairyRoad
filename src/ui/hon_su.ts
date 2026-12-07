@@ -5,7 +5,7 @@ import { moTa, TUOI_THUC } from '../core/le_thuc_tinh.ts';
 import { kyTucOf, oKyTuc, thanhTu } from '../core/ky_tuc.ts';
 import type { Game } from '../core/game.ts';
 import { gioiHan, MAX_RINGS, namToRealm, ringColor, vungOf, type Day } from '../core/hon_su.ts';
-import type { RunState } from '../core/state.ts';
+import type { NpcState, RunState } from '../core/state.ts';
 import { tien } from '../core/tien.ts';
 import { voHon, XUAT_THAN, xuatThanName, type HonSu } from '../core/thuc_tinh.ts';
 import type { World } from '../core/world.ts';
@@ -200,12 +200,14 @@ export function ringBox(game: Game, run: RunState): string {
 }
 
 /** Ký túc xá riêng của Thánh Tử (core/ky_tuc.ts), màn Nơi chốn: ở đâu, ai đang ở, nút cho rời đi. Không phải Thánh Tử thì không hiện. */
-export function kyTucSection(game: Game, run: RunState): string {
+/** nut: các nút làm việc với một người (luận bàn, tặng quà…; main.ts), hiện khi người chơi đang ở cùng chỗ với người ấy,
+ *  vì người ở ký túc xá không còn hiện ở mục Người ở đây (user 2026-12-07). */
+export function kyTucSection(game: Game, run: RunState, nut: (n: NpcState) => string = () => ''): string {
   const tt = thanhTu(run);
   if (!tt) return '';
   const noi = kyTucOf(run), ds = oKyTuc(run), w = game.world;
   if (!noi && !ds.length) return `<section><h2>Ký túc xá riêng</h2><p class="sub">${tt} Võ Hồn Điện theo học ở học viện nào thì có ký túc xá riêng ở đó.</p></section>`;
-  const rows = ds.map((n) => `<li><span><b>${esc(n.name)}</b> <span class="sub">${realmName(n.realm, n.stage)}, ${Math.floor(run.year - n.born)} tuổi${n.kyTuc !== noi ? `, ở ${esc(w.place(n.kyTuc!).name)}` : ''}</span></span><span class="acts doc">${btn('roikytuc', 'Cho rời đi', !!run.dead, false, n.id)}</span></li>`).join('');
+  const rows = ds.map((n) => `<li><span><b>${esc(n.name)}</b> <span class="sub">${realmName(n.realm, n.stage)}, ${Math.floor(run.year - n.born)} tuổi${n.kyTuc !== noi ? `, ở ${esc(w.place(n.kyTuc!).name)}` : ''}${n.known ? `, hảo cảm ${Math.round(n.affinity)}` : ''}</span></span><span class="acts doc">${n.place === run.place ? nut(n) : ''}${btn('roikytuc', 'Cho rời đi', !!run.dead, false, n.id)}</span></li>`).join('');
   return `<section><h2>Ký túc xá riêng của ${tt}</h2>${noi ? `<p class="sub">Ở ${esc(w.place(noi).name)}. Gặp ai thì bấm "Đưa về ký túc xá" ở mục Người ở đây (hoặc gõ: Đưa Tiểu Vũ về ký túc xá): người của Võ Hồn Điện đưa về ở hẳn, không cần người ấy đồng ý.</p>` : ''}
     ${ds.length ? `<ul>${rows}</ul>` : '<p class="sub">Chưa có ai ở.</p>'}</section>`;
 }
