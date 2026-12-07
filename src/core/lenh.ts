@@ -21,12 +21,13 @@ export const bo = (s: string): string => s.normalize('NFD').replace(/[̀-ͯ]/g, 
   .replace(/[^a-z0-9.,\s]/g, ' ').replace(/\s+/g, ' ').trim();
 
 export type LenhId = 'di' | 'tim' | 'lam_quen' | 'luan_ban' | 'tang_qua' | 'moi_doi' | 'ket_dao_lu' | 'giai_doc' | 'tu_luyen' | 'tinh_duong'
-  | 'san' | 'nho_san' | 'do_xet' | 'nhap_hoc' | 'gia_nhap' | 'hap_thu' | 'bo_vong' | 'mua' | 'bao_kho' | 'dung';
+  | 'san' | 'nho_san' | 'do_xet' | 'nhap_hoc' | 'gia_nhap' | 'hap_thu' | 'bo_vong' | 'mua' | 'bao_kho' | 'thuc_tinh' | 'dung';
 type Can = 'noi' | 'nguoi' | 'vat' | 'tuy';
 /** Động từ (đã bỏ dấu), việc, loại đối tượng cần. Cụm dài xét trước. */
 const DONG_TU: [string[], LenhId, Can][] = [
   // "Nhờ thầy A giúp săn hồn thú B": chữ "nhờ" đứng đầu; câu không có chữ săn thì bỏ "nhờ" mà hiểu lại.
   [['nho'], 'nho_san', 'tuy'],
+  [['thuc tinh vo hon', 'thuc tinh', 'lam le thuc tinh'], 'thuc_tinh', 'tuy'],
   [['lam quen', 'ket ban', 'chao hoi', 'bat chuyen', 'tro chuyen', 'noi chuyen', 'chao'], 'lam_quen', 'nguoi'],
   [['luan ban', 'so tai', 'ty thi', 'so chieu'], 'luan_ban', 'nguoi'],
   [['tang qua', 'bieu qua', 'tang'], 'tang_qua', 'nguoi'],
@@ -48,7 +49,7 @@ const DONG_TU: [string[], LenhId, Can][] = [
 ];
 const TEN_LENH: Record<LenhId, string> = {
   di: 'Đi tới', tim: 'Tìm', lam_quen: 'Làm quen', luan_ban: 'Luận bàn với', tang_qua: 'Tặng quà', moi_doi: 'Mời vào chiến đội', ket_dao_lu: 'Kết đạo lữ với',
-  giai_doc: 'Giải độc cho', tu_luyen: 'Tu luyện', tinh_duong: 'Tĩnh dưỡng', san: 'Săn hồn thú', nho_san: 'Nhờ dẫn đi săn', bao_kho: 'Nhờ gia tộc điều động', do_xet: 'Dò xét quanh đây', nhap_hoc: 'Nhập học',
+  giai_doc: 'Giải độc cho', tu_luyen: 'Tu luyện', tinh_duong: 'Tĩnh dưỡng', san: 'Săn hồn thú', nho_san: 'Nhờ dẫn đi săn', bao_kho: 'Nhờ gia tộc điều động', thuc_tinh: 'Thức tỉnh võ hồn', do_xet: 'Dò xét quanh đây', nhap_hoc: 'Nhập học',
   gia_nhap: 'Gia nhập', hap_thu: 'Hấp thu hồn hoàn', bo_vong: 'Để hồn hoàn tan', mua: 'Mua', dung: 'Dùng',
 };
 
@@ -377,6 +378,7 @@ export function lamViec(game: Game, list: Viec[]): string[] {
       case 'bo_vong': ok = goi(game.absorb(false), ta); break;
       case 'mua': ok = muaViec(v, ta); break;
       case 'bao_kho': ok = goi(game.layBaoKho(id, v.so ?? 1), ta); break;
+      case 'thuc_tinh': ok = goi(game.thucTinhViec('xem'), ta); break;
       case 'dung': ok = goi(game.useItem(id), ta); break;
     }
     if (!ok) {

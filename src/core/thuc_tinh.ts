@@ -25,6 +25,11 @@ export interface HonSu {
   tt: number; // tiên thiên hồn lực (cấp)
   /** Phần lẻ căn cốt tích lũy từ luyện hóa tinh giao (core/the_chat.ts), đủ 1 thì căn cốt +1. */
   canLe?: number;
+  /** Kiếp bắt đầu 5 tuổi (user 2026-12-07): chưa thức tỉnh; vh, tt, vh2 là kết quả gieo sẵn, giấu tới lễ thức tỉnh (le_thuc_tinh.ts). */
+  chuaThuc?: boolean;
+  /** Đã làm lễ, đang xem kết quả (đổi, mua, hay nhận); số lần đã đổi. */
+  daXem?: boolean;
+  doiLan?: number;
   toc?: string; // gia tộc truyền thừa (id trong TOC)
   rings: Ring[];
   /** Dãy hồn hoàn của võ hồn thứ hai (song sinh): không qua bình cảnh, chỉ cho thêm hồn kỹ; không vượt số vòng dãy chính. */
@@ -110,7 +115,7 @@ const POOL = VO_HON_DU.filter((v) => !RIENG.has(v.id));
 export const voHon = (id: string): VoHonDef | undefined => VO_HON_DU.find((v) => v.id === id);
 
 /** Dáng vẽ theo loại võ hồn (chưa có hình riêng cho hồn sư). */
-const LOOK: Record<NhomVoHon, PathId> = { khi: 'kiem', thu: 'the', thuc: 'dan', thuc_an: 'dan', ban_the: 'the' };
+export const LOOK: Record<NhomVoHon, PathId> = { khi: 'kiem', thu: 'the', thuc: 'dan', thuc_an: 'dan', ban_the: 'the' };
 
 export interface ThucTinh {
   xt: string; // id xuất thân
@@ -130,8 +135,10 @@ function rollVoHon(seed: string, key: string): VoHonDef {
   const pham = rng.weighted([0, 1, 2, 3, 4], (p) => PHAM_W[p])!;
   return rng.pick(POOL.filter((v) => !v.tt20 && v.pham === pham))!;
 }
+/** Võ hồn mua được lúc thức tỉnh (le_thuc_tinh.ts): mọi võ hồn rút được, trừ võ hồn riêng và cấp thần. */
+export const VO_HON_MUA: readonly VoHonDef[] = POOL.filter((v) => !v.tt20);
 /** Tiên thiên của một võ hồn; đích hệ lấy mức cao nhất của phẩm. */
-function ttOf(seed: string, v: VoHonDef, top: boolean): number {
+export function ttOf(seed: string, v: VoHonDef, top: boolean): number {
   if (v.ttCo !== undefined) return v.ttCo;
   if (v.tt20) return 20;
   const list = TT_OF[v.pham];

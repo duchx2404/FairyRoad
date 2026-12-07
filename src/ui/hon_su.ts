@@ -1,6 +1,7 @@
 // Giao diện riêng của thế giới hồn sư: thẻ Võ hồn, thẻ Tu luyện, hộp hồn hoàn, phần thức tỉnh trong hộp tạo nhân vật.
 import { atPeak, healYears, noHonLuc, speed, speedSources, TU_NGOAI } from '../core/cultivation.ts';
 import { HO_DAO_TOI, hoDao } from '../core/ho_dao.ts';
+import { moTa, TUOI_THUC } from '../core/le_thuc_tinh.ts';
 import type { Game } from '../core/game.ts';
 import { gioiHan, namToRealm, ringColor, vungOf, type Day } from '../core/hon_su.ts';
 import type { RunState } from '../core/state.ts';
@@ -33,6 +34,10 @@ export function voHonLine(v: VoHonDef): string {
 /** Phần thức tỉnh trong hộp tạo nhân vật. */
 export function awakenHtml(run: RunState, world: World): string {
   const p = run.player, hs = p.hs!, xt = p.origin.replace(/^hs:/, ''), v = voHon(hs.vh)!, v2 = hs.vh2 ? voHon(hs.vh2) : undefined;
+  // Kiếp bắt đầu 5 tuổi: đầu kiếp không thấy võ hồn; sáu tuổi làm lễ thức tỉnh trong game (đổi, mua được lúc ấy).
+  if (hs.chuaThuc) return `<p><b class="cr-ten">${esc(xuatThanName(xt, hs.toc))}</b><br>${esc(XUAT_THAN[xt]?.about ?? '')}</p>
+    <p>Sinh ở <b>${esc(world.place(run.place).name)}</b>, năm nay 5 tuổi. Trong túi có ${tien(p.stones)} hồn tệ.</p>
+    <p class="sub">Sang năm (năm ${Math.ceil(p.born + TUOI_THUC)}), sáu tuổi, làm lễ thức tỉnh: lúc ấy mới biết võ hồn, tiên thiên hồn lực; chưa ưng thì đổi hoặc mua võ hồn khác.</p>`;
   return `<p><b class="cr-ten">${esc(xuatThanName(xt, hs.toc))}</b><br>${esc(XUAT_THAN[xt]?.about ?? '')}</p>
     <p>Sinh ở <b>${esc(world.place(run.place).name)}</b>, năm nay 6 tuổi. Trong túi có ${tien(p.stones)} hồn tệ.</p>
     <p>Lễ thức tỉnh: võ hồn ${voHonLine(v)}${v2 ? `<br>Song sinh võ hồn: ${voHonLine(v2)}` : ''}</p>
@@ -41,6 +46,8 @@ export function awakenHtml(run: RunState, world: World): string {
 
 /** Thẻ Võ hồn: võ hồn, tiên thiên, các vòng hồn hoàn. */
 export function voHonTab(run: RunState): string {
+  // Chưa thức tỉnh (kiếp bắt đầu 5 tuổi): chưa có võ hồn, không lộ kết quả gieo sẵn.
+  if (run.player.hs?.chuaThuc) return `<section><h2>Võ hồn</h2><p>Chưa thức tỉnh võ hồn.</p><p class="sub">Sáu tuổi (năm ${Math.ceil(run.player.born + TUOI_THUC)}) làm lễ thức tỉnh ở mục Lễ thức tỉnh, màn Nơi chốn.</p></section>`;
   const p = run.player, hs: HonSu = p.hs!, v = voHon(hs.vh)!, v2 = hs.vh2 ? voHon(hs.vh2) : undefined, k = hs.rings.length + 1;
   const { chinh, song } = honKyAll(hs), k2 = (hs.rings2?.length ?? 0) + 1, ttl = tinhThan(p), body = ringBody(hs.rings, hs.rings2);
   const list = (ky: HonKy[], vh: VoHonDef, none: string) => ky.length
@@ -60,16 +67,18 @@ export function voHonTab(run: RunState): string {
 }
 
 /** Thẻ Tu luyện của hồn sư. */
-export function hsCultTab(run: RunState, world: World): string {
+export function hsCultTab(run: RunState, world: World, xacNhanChoiLai = false): string {
   const p = run.player, hs = p.hs!, dead = !!run.dead, peak = atPeak(run), none = noHonLuc(p), off = dead || peak || none;
   const k = hs.rings.length + 1, here = world.place(run.place);
   const near = peak ? world.def.places.filter((x) => vungOf(x, world)).map((x) => ({ x, d: Math.hypot(x.x - here.x, x.y - here.y) })).sort((a, b) => a.d - b.d).slice(0, 3).map((o) => o.x.name) : [];
-  return `<section><h2>Tốc độ tu luyện ×${num(speed(run, world), 2)}</h2>
-    <p class="sub">${speedSources(run, world).map((s) => `${esc(s.label)} ×${num(s.mult, 2)}`).join(', ')}</p>
+  // Chưa thức tỉnh: không lộ tiên thiên gieo sẵn qua tốc độ tu luyện.
+  const chua = !!hs.chuaThuc;
+  return `<section><h2>${chua ? 'Tu luyện' : `Tốc độ tu luyện ×${num(speed(run, world), 2)}`}</h2>
+    ${chua ? '' : `<p class="sub">${speedSources(run, world).map((s) => `${esc(s.label)} ×${num(s.mult, 2)}`).join(', ')}</p>`}
     <p class="sub">Căn cốt ${p.stats.can}, ngộ tính ${p.stats.ngo}, tinh thần lực ${tinhThan(p).tong}, khí vận ${p.stats.khi}</p>
     <p class="sub">Căn cốt là thể chất: mỗi điểm hơn kém 10 thì niên hạn hồn hoàn chịu được thêm bớt 5%; hồn hoàn từ vạn năm xét thêm tinh thần lực. Luyện hóa tinh giao thì căn cốt tăng.</p>
     ${none ? '' : `<p class="sub">Làm việc khác (đi đường, dò xét, săn, học, tĩnh dưỡng…) hồn lực vẫn tăng, bằng ${Math.round(TU_NGOAI * 100)}% tốc độ bế quan.</p>`}
-    ${none ? '<p class="msg">Tiên thiên hồn lực bằng không: chưa tu luyện được. Phải có cơ duyên (hồn cốt, tiên thảo…) mới có hồn lực.</p>' : ''}
+    ${chua ? `<p class="msg">Chưa thức tỉnh võ hồn: sáu tuổi (năm ${Math.ceil(p.born + TUOI_THUC)}) làm lễ thức tỉnh ở mục Lễ thức tỉnh, màn Nơi chốn, rồi mới tu luyện được.</p>` : none ? '<p class="msg">Tiên thiên hồn lực bằng không: chưa tu luyện được. Phải có cơ duyên (hồn cốt, tiên thảo…) mới có hồn lực.</p>' : ''}
     ${btn('cult', 'Bế quan 1 tháng', off, !off, String(1 / 12))}${btn('cult', 'Bế quan 1 năm', off, false, '1')}${btn('cult', 'Bế quan tới bình cảnh', off, false, '100')}
     ${btn('rest', 'Tĩnh dưỡng 1 tháng', dead, false, String(1 / 12))}${btn('rest', 'Tĩnh dưỡng 1 năm', dead, false, '1')}
     ${p.injury >= 0.5 ? `<p class="sub">Thương thế ${Math.round(p.injury)}: tĩnh dưỡng ${years(healYears(p))} thì lành.</p>` : ''}</section>
@@ -81,7 +90,9 @@ export function hsCultTab(run: RunState, world: World): string {
        <p class="sub">Săn hồn thú ở rừng núi có hồn thú. Gần đây: ${near.map(esc).join(', ')}.</p>`
     : `<p class="sub">Hồn lực cấp ${hsLevel(p.realm, p.stage)}, ${pct(p.progress)} tới cấp kế. Mỗi khi đầy cấp ${Math.max(10, Math.ceil(hsLevel(p.realm, p.stage) / 10) * 10)} phải hấp thu hồn hoàn mới lên tiếp.</p>`}</section>
   <section><h2>Thân thế</h2><p>${esc(xuatThanName(p.origin.replace(/^hs:/, ''), hs.toc))}.</p>${hoDao(run, world) ? `<p class="sub">Hộ đạo giả: <b>${esc(hoDao(run, world)!)}</b>. Theo sát ngươi: kẻ phục kích dọc đường thấy là tản đi; thua trận thì được cứu, chỉ mang thương. Săn, đánh nhau vẫn tự làm. Tự tới Phong Hào Đấu La (cấp ${HO_DAO_TOI}) thì hộ đạo giả về.</p>` : ''}${btn('tab', 'Xem võ hồn', false, false, 'phap')}</section>
-  <section>${btn('new', 'Bắt đầu kiếp mới')}</section>`;
+  <section>${btn('new', 'Bắt đầu kiếp mới')}${xacNhanChoiLai
+    ? `<p class="msg">Chơi lại từ đầu kiếp này: bỏ hết những gì đã làm, bắt đầu lại ${p.origin === 'hs:hoa_hinh' ? 'lúc mới hóa hình' : 'từ năm tuổi, chưa thức tỉnh'}, giữ tên, giới tính, thân phận.</p>${btn('choilaiok', 'Chơi lại', false, true)}${btn('choilaithoi', 'Thôi')}`
+    : btn('choilai', 'Chơi lại từ đầu kiếp này')}</section>`;
 }
 
 /** Mục hồn đan (thẻ Tu luyện): chỉ hiện từ cấp 95, hoặc khi đã có hồn đan. */
@@ -175,4 +186,18 @@ export function ringBox(game: Game, run: RunState): string {
     <p>${dot(r.nam)} Hồn hoàn ${ringColor(r.nam)} ${fmt(r.nam)} năm của ${esc(r.ten)}, hướng ${TEN_HUONG[r.huong]}.</p>${oanLine}${opts.map((x) => x.html).join('')}
     <p class="sub">Phải hấp thu ngay; làm việc khác thì hồn hoàn tan.</p>
     <div class="choices">${opts.map((x) => btn('absorb', days.length > 1 ? `Hấp thu vào ${x.ten}` : 'Hấp thu', !!x.plan.block, !x.plan.block && x.plan.fail === 0 && x.plan.mind < 0.3, String(x.day))).join('')}${btn('absorb', 'Để tan', false, !any, '')}</div>`;
+}
+
+/** Lễ thức tỉnh (kiếp bắt đầu 5 tuổi; core/le_thuc_tinh.ts): 6 tuổi có nút Thức tỉnh; xem kết quả rồi đổi, mua, hay nhận. Màn Nơi chốn. */
+export function thucTinhSection(game: Game, run: RunState): string {
+  const t = game.thucTinhInfo();
+  if (!t) return '';
+  if (!t.mo) return `<section><h2>Lễ thức tỉnh</h2><p class="sub">Năm tuổi: sang năm (năm ${Math.ceil(run.player.born + TUOI_THUC)}), sáu tuổi, mới làm lễ thức tỉnh võ hồn. Năm nay chuẩn bị: đi lại, dò xét, học hỏi.</p></section>`;
+  if (!t.daXem) return `<section><h2>Lễ thức tỉnh</h2><p>Sáu tuổi: chấp sự Võ Hồn Điện làm lễ thức tỉnh võ hồn cho ngươi.</p>${btn('thuctinh', 'Thức tỉnh', !!t.block, !t.block, 'xem', t.block)}${t.block ? `<p class="sub">${esc(t.block)}</p>` : ''}</section>`;
+  const v = voHon(t.vh), hop = v ? v.hop.map((h) => TEN_HUONG[h]).join(', ') : '';
+  const rows = t.mua.map((m) => `<li><span>${esc(m.ten)} <span class="sub">${TEN_PHAM[m.pham]}, ${tien(m.gia)}</span></span><span class="acts doc">${btn('thuctinh', 'Mua', !!m.block, false, `mua:${m.id}`, m.block)}</span></li>`).join('');
+  return `<section><h2>Lễ thức tỉnh</h2><p>${esc(moTa(t.vh, t.tt, t.vh2))}</p>${v ? `<p class="sub">${TEN_NHOM[v.nhom]}; hợp ${esc(hop)}.</p>` : ''}
+    <p class="sub">Chưa ưng thì đổi (lần nào cũng ra võ hồn khác) hoặc mua võ hồn khác; ưng thì nhận. Nhận rồi mới có hồn lực.</p>
+    ${btn('thuctinh', 'Nhận võ hồn này', !!t.block, !t.block, 'nhan', t.block)}${btn('thuctinh', 'Đổi võ hồn', !!t.block, false, 'doi', t.block)}</section>
+  <section><details><summary><b>Mua võ hồn</b> <span class="sub">có ${esc(tien(t.coTien))}; Phổ thông 10, Ưu tú 50, Cực phẩm 200, Đỉnh cấp 1.000 kim</span></summary><ul>${rows}</ul></details></section>`;
 }

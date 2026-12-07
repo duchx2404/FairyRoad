@@ -109,6 +109,7 @@ export const noHonLuc = (p: Player): boolean => !!p.hs && p.realm === 0 && p.pro
 /** Bế quan hồn sư: tu từng cấp, cấp 1 tới thẳng không cần hồn hoàn, dừng ở bình cảnh. */
 function cultivateHonSu(ctx: Ctx, years: number): number {
   const { run } = ctx, p = run.player, v = speed(run, ctx.world);
+  if (p.hs?.chuaThuc) throw new PlayerError('Chưa thức tỉnh võ hồn: sáu tuổi làm lễ thức tỉnh rồi mới tu luyện được.');
   if (noHonLuc(p)) throw new PlayerError('Tiên thiên hồn lực bằng không: không tu luyện được. Phải có cơ duyên mới có hồn lực.');
   if (p.realm >= WORLD_CAP && atPeak(run)) throw new PlayerError(`Đã tới cực hạn của người: cấp ${hsLevel(p.realm, p.stage)}.`);
   // Bình cảnh được miễn (Cửu Phẩm Tử Chi): qua luôn.

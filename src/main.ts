@@ -22,7 +22,7 @@ import { ITEMS } from './data/items.ts';
 import { originName, rootName } from './data/origins.ts';
 import { npcPath, PATHS } from './data/paths.ts';
 import { REALMS, realmName, useRules } from './data/realms.ts';
-import { cuopBox, honCotHtml, hsCultTab, namedBox, ringBox, voHonTab } from './ui/hon_su.ts';
+import { cuopBox, honCotHtml, hsCultTab, namedBox, ringBox, thucTinhSection, voHonTab } from './ui/hon_su.ts';
 import { chienDoiSection, hocVienSection } from './ui/hoc_vien.ts';
 import { choSection } from './ui/cho.ts';
 import { dauHonSection } from './ui/dau_hon.ts';
@@ -81,6 +81,7 @@ type Tab = 'noi' | 'phap' | 'tu' | 'tui' | 'nhatky';
 const TAB_NAME: Record<Tab, string> = { noi: 'Nơi chốn', phap: HON_SU ? 'Võ hồn' : 'Công pháp', tu: 'Tu luyện', tui: 'Hành trang', nhatky: 'Nhật ký' };
 let tab: Tab = 'noi';
 let asking = false; // đang hỏi lại vì yêu thú quá sức
+let xacNhanChoiLai = false; // đã bấm Chơi lại từ đầu kiếp, chờ bấm lần hai
 
 const SIDE = { chinh: 'chính đạo', trung: 'trung lập', ma: 'ma đạo' };
 const elName = (e: string): string => EL_NAME[e as keyof typeof EL_NAME] ?? e;
@@ -190,7 +191,7 @@ function placeTab(run: RunState): string {
   if (hunt) s += run.dead ? '' : `<p class="sub">${esc(hunt)}</p>`;
   else if (asking) s += `<p class="msg" role="status">Nơi đây toàn ${esc(hint)}. Thua là dễ mất mạng. Ngươi vẫn muốn săn?</p>${btn('hunt', 'Vẫn săn', false, true, 'chac')}${btn('nohunt', 'Thôi')}`;
   else s += `<p class="${hint.includes('quá sức') ? 'msg mark' : 'sub'}">Săn ở đây: ${esc(hint)}; thua có thể mất mạng.</p>`;
-  s += `</section>${HON_SU ? truyenSection(game, run) + hocVienSection(game, run) + tongSection(game, run) + giaDinhSection(game, run) + chienDoiSection(run) + dauHonSection(game, run) + choSection(game, run) + auctionSection(game, run, id) : shelfSection(game, run) + auctionSection(game, run, id) + sectSection(game, run)}`;
+  s += `</section>${HON_SU ? thucTinhSection(game, run) + truyenSection(game, run) + hocVienSection(game, run) + tongSection(game, run) + giaDinhSection(game, run) + chienDoiSection(run) + dauHonSection(game, run) + choSection(game, run) + auctionSection(game, run, id) : shelfSection(game, run) + auctionSection(game, run, id) + sectSection(game, run)}`;
   const ppl = peopleAt(run, id);
   s += `<section><h2>Người ở đây (${ppl.length})</h2>${ppl.length ? '' : '<p class="sub">Không thấy ai.</p>'}${ppl.some((n) => n.known) ? `<p class="sub">Một lần luận bàn mất ${years(sparYears(run.player.realm))}${HON_SU ? '' : `, xin truyền sách mất ${years(askYears(run.player.realm))}`}.</p>` : ''}<ul>${ppl.slice(0, 30).map((n) => {
     const ask = n.known && !HON_SU ? game.askBookBlock(n.id) : undefined;
@@ -293,7 +294,7 @@ function render(): void {
   const cu = document.getElementById('lenh') as HTMLInputElement | null, dangGo = !!cu && document.activeElement === cu, cho = cu?.selectionStart ?? null;
   if (cu) lenhGo = cu.value;
   panel.innerHTML = head(run) + (HON_SU
-    ? { noi: placeTab, phap: (r: RunState) => voHonTab(r) + honCotHtml(r), tu: (r: RunState) => hsCultTab(r, world), tui: bagTab, nhatky: logTab }
+    ? { noi: placeTab, phap: (r: RunState) => voHonTab(r) + honCotHtml(r), tu: (r: RunState) => hsCultTab(r, world, xacNhanChoiLai), tui: bagTab, nhatky: logTab }
     : { noi: placeTab, phap: (r: RunState) => soHocTab(game, r), tu: cultTab, tui: bagTab, nhatky: logTab })[tab](run);
   panel.scrollTop = top;
   const moi = document.getElementById('lenh') as HTMLInputElement | null;
@@ -402,6 +403,10 @@ const acts: Record<string, (arg: string) => void> = {
   huntfit: () => void game.hunt(true),
   hvvao: (cong) => void game.nhapHoc(cong === 'cong'),
   baokho: (arg) => { const [id, so] = arg.split('|'); void game.layBaoKho(id, Number(so) || 1); },
+  thuctinh: (arg) => void game.thucTinhViec(arg.startsWith('mua:') ? { mua: arg.slice(4) } : arg === 'doi' ? 'doi' : arg === 'nhan' ? 'nhan' : 'xem'),
+  choilai: () => { xacNhanChoiLai = true; render(); },
+  choilaithoi: () => { xacNhanChoiLai = false; render(); },
+  choilaiok: () => { xacNhanChoiLai = false; game.choiLai(); },
   dihoc: (cach) => void game.diHoc(cach === 'phi' ? 'phi' : cach === 'khong' ? 'khong' : 'cong'),
   hvthoi: () => void game.thoiHoc(),
   thaysan: () => {

@@ -1,7 +1,7 @@
 // Hộp tạo nhân vật: chọn tên, nam nữ; còn lại trời gieo. Tu tiên chỉ xem, không gieo lại;
 // hồn sư được gieo lại riêng thân phận hoặc riêng võ hồn trước khi bắt đầu.
 import { createRun, type NewRun, type RunState, type Stat } from '../core/state.ts';
-import { thucTinh, tocCuaVoHon, type GieoVoHon } from '../core/thuc_tinh.ts';
+import type { GieoVoHon } from '../core/thuc_tinh.ts';
 import type { World } from '../core/world.ts';
 import { BOOKS, bookLine } from '../data/books.ts';
 import { EL_NAME } from '../data/els.ts';
@@ -47,8 +47,7 @@ export class CreateBox {
       // Thế giới hồn sư: đầu thai làm hồn thú mười vạn năm hóa hình (hoa_hinh.ts).
       if (i.name === 'hoa_hinh') {
         this.hoaHinh = i.value;
-        // Hóa hình thì võ hồn là bản thể đã chọn ở ô Đầu thai, không gieo.
-        this.box.querySelector<HTMLButtonElement>('[data-cr=doi_vh]')!.hidden = !!this.hoaHinh;
+        // Hóa hình thì võ hồn là bản thể đã chọn ở ô Đầu thai.
         this.redraw();
       }
       // Đổi thế giới: tải lại trang ở thế giới kia rồi mở lại hộp này. Mỗi thế giới giữ kiếp riêng.
@@ -64,7 +63,6 @@ export class CreateBox {
       if (id === 'thoi') box.close();
       else if (id === 'rut') { const i = this.input(); i.value = this.anyName(); i.focus(); }
       else if (id === 'doi_tp') this.doiThanPhan();
-      else if (id === 'doi_vh') this.doiVoHon();
     });
     box.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -82,11 +80,12 @@ export class CreateBox {
     });
   }
 
-  /** Phần riêng của kiếp hồn sư trong NewRun: hóa hình, hoặc võ hồn gieo riêng. */
-  private honSuOf(vh: GieoVoHon): Partial<NewRun> {
+  /** Phần riêng của kiếp hồn sư trong NewRun: hóa hình; người thường thì bắt đầu 5 tuổi, sáu tuổi thức tỉnh trong game
+   *  (user 2026-12-07: đầu kiếp không chọn võ hồn nữa). vh giữ cho bản lưu cũ của hộp, không dùng nữa. */
+  private honSuOf(_vh: GieoVoHon): Partial<NewRun> {
     if (!isHonSu()) return {};
     if (this.hoaHinh) return { hoaHinh: this.hoaHinh };
-    return vh.seed || vh.giu ? { voHon: vh } : {};
+    return { nho: true };
   }
   private keep(): void {
     try {
@@ -98,27 +97,10 @@ export class CreateBox {
     this.box.querySelector('.cr-info')!.innerHTML = this.fate();
     this.look();
   }
-  /** Gieo lại xuất thân, nơi sinh, tiền, bốn chỉ số; võ hồn đang hiện giữ nguyên. */
+  /** Gieo lại xuất thân, nơi sinh, tiền, bốn chỉ số. Võ hồn không chọn ở đây nữa: sáu tuổi thức tỉnh trong game. */
   private doiThanPhan(): void {
-    const hs = this.preview().player.hs;
-    if (!this.hoaHinh && hs) {
-      const giu: NonNullable<GieoVoHon['giu']> = { vh: hs.vh, tt: hs.tt, ...(hs.vh2 && { vh2: hs.vh2 }) };
-      // Võ hồn truyền thừa của một tộc thì thân phận mới vẫn phải là người tộc ấy.
-      const toc = tocCuaVoHon(hs.vh);
-      let seed = crypto.randomUUID();
-      for (let i = 0; toc && thucTinh(seed, this.world, { giu }).hs.toc !== toc && i < 5000; i++) seed = crypto.randomUUID();
-      this.seed = seed;
-      this.vh = { giu };
-    } else this.seed = crypto.randomUUID();
-    this.keep();
-    this.redraw();
-  }
-  /** Gieo lại võ hồn (kèm tiên thiên, song sinh); thân phận giữ nguyên. Luôn ra võ hồn khác cái đang hiện. */
-  private doiVoHon(): void {
-    const cu = this.preview().player.hs?.vh;
-    let vh: GieoVoHon = { seed: crypto.randomUUID() };
-    for (let i = 0; thucTinh(this.seed, this.world, vh).hs.vh === cu && i < 50; i++) vh = { seed: crypto.randomUUID() };
-    this.vh = vh;
+    this.seed = crypto.randomUUID();
+    this.vh = {};
     this.keep();
     this.redraw();
   }
@@ -172,8 +154,8 @@ export class CreateBox {
         <div class="cr-sex" role="radiogroup" aria-label="Nam nữ">${([['nam', 'Nam'], ['nu', 'Nữ']] as const).map(([v, t]) => `<label><input type="radio" name="gioi" value="${v}" ${v === this.gender ? 'checked' : ''}>${t}</label>`).join('')}</div></div>
       ${hs ? `<label class="cr-hh">Đầu thai<select name="hoa_hinh"><option value="">Làm người, trời gieo xuất thân</option>${LOAI_HOA_HINH.map((v) => `<option value="${v.id}" ${v.id === this.hoaHinh ? 'selected' : ''}>Hồn thú mười vạn năm hóa hình: ${esc(v.ten)}</option>`).join('')}</select></label>
       <p class="sub">Hồn thú hóa hình: khí huyết dày hơn, đồng loại không đánh; gặp Phong Hào Đấu La Võ Hồn Điện là lộ, bị truy sát ở thành, kinh đô.</p>` : ''}
-      ${hs ? `<div class="cr-gieo"><h3 class="cr-h">Trời gieo <span class="sub">chưa ưng thì gieo lại từng phần</span></h3>
-        <button type="button" data-cr="doi_tp">Đổi thân phận</button><button type="button" data-cr="doi_vh" ${this.hoaHinh ? 'hidden' : ''}>Đổi võ hồn</button></div>`
+      ${hs ? `<div class="cr-gieo"><h3 class="cr-h">Trời gieo <span class="sub">chưa ưng thì đổi thân phận; võ hồn sáu tuổi mới thức tỉnh</span></h3>
+        <button type="button" data-cr="doi_tp">Đổi thân phận</button></div>`
         : '<h3 class="cr-h">Trời gieo <span class="sub">mỗi kiếp một lần, không gieo lại</span></h3>'}
       <div class="cr-info">${this.fate()}</div>
       <p class="sub">${hs ? 'Hồn lực đầy cấp 10, 20, 30… là chạm bình cảnh: phải săn hồn thú, hấp thu hồn hoàn mới lên tiếp.' : 'Lối tu không chọn trước: luyện sách gì thì thành lối ấy. Chiêu chỉ có từ sách.'}</p>

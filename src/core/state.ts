@@ -326,6 +326,8 @@ export interface NewRun {
   hoaHinh?: string;
   /** Hồn sư: võ hồn gieo riêng với thân phận (nút Đổi võ hồn, Đổi thân phận ở hộp tạo nhân vật). */
   voHon?: GieoVoHon;
+  /** Hồn sư: bắt đầu 5 tuổi năm 999, chưa thức tỉnh; 6 tuổi làm lễ thức tỉnh trong game (le_thuc_tinh.ts). */
+  nho?: boolean;
 }
 
 /** Trời gieo: xuất thân, linh căn, bốn chỉ số. Tất định theo seed, không gieo lại. */
@@ -366,14 +368,19 @@ function createHonSuRun(o: NewRun, world: World): RunState {
       log: [{ year: 1000, text: `Một kiếp mới bắt đầu: ngươi là ${v.ten} mười vạn năm, bỏ hết tu vi hóa thành người ở rìa Tinh Đấu Đại Sâm Lâm. Bề ngoài sáu tuổi, võ hồn chính là bản thể, tiên thiên hồn lực ${tt} cấp.`, tone: 'mark' }],
     };
   }
+  // Bắt đầu 5 tuổi năm 999 (user 2026-12-07): một năm chuẩn bị; 6 tuổi (năm 1000, cùng Đường Tam) mới làm lễ thức tỉnh trong game
+  // (le_thuc_tinh.ts). Kết quả thức tỉnh gieo sẵn theo thân phận nhưng giấu đi; chưa có hồn lực.
+  const nho = !!o.nho, nam = nho ? 999 : 1000;
   return {
-    version: SAVE_VERSION, seed: o.seed, rng, worldId: world.def.id, began: 1000, year: 1000, place: t.home, home: t.home, map: {}, slots: {},
+    version: SAVE_VERSION, seed: o.seed, rng, worldId: world.def.id, began: nam, year: nam, place: t.home, home: t.home, map: {}, slots: {},
     player: {
-      name: o.name, gender: o.gender, origin: `hs:${t.xt}`, path: t.look, el, born: 1000 - 6, lifeBonus: 0, stats, root: 1,
-      ...pos, injury: 0, demon: 0, stones: t.stones, bag: {}, scar: 0, books: {}, mach: { chieu: [] }, hs: t.hs,
+      name: o.name, gender: o.gender, origin: `hs:${t.xt}`, path: nho ? 'the' : t.look, el, born: 1000 - 6, lifeBonus: 0, stats, root: 1,
+      ...(nho ? hsPos(0) : pos), injury: 0, demon: 0, stones: t.stones, bag: {}, scar: 0, books: {}, mach: { chieu: [] }, hs: nho ? { ...t.hs, chuaThuc: true } : t.hs,
     },
     npcs: {}, flags: {}, seen: {}, pity: {}, draws: 0, bought: {}, bids: {}, cong: {}, exams: {}, jobs: {}, lent: {},
-    log: [{ year: 1000, text: `Một kiếp mới bắt đầu: ${xuatThanName(t.xt, t.hs.toc).toLowerCase()}. Lễ thức tỉnh: võ hồn ${v.ten}${v2 ? `, song sinh ${v2.ten}` : ''}, tiên thiên hồn lực ${tt} cấp.`, tone: 'mark' }],
+    log: [{ year: nam, text: nho
+      ? `Một kiếp mới bắt đầu: ${xuatThanName(t.xt, t.hs.toc).toLowerCase()}, năm tuổi. Sang năm, sáu tuổi, sẽ làm lễ thức tỉnh võ hồn.`
+      : `Một kiếp mới bắt đầu: ${xuatThanName(t.xt, t.hs.toc).toLowerCase()}. Lễ thức tỉnh: võ hồn ${v.ten}${v2 ? `, song sinh ${v2.ten}` : ''}, tiên thiên hồn lực ${tt} cấp.`, tone: 'mark' }],
   };
 }
 

@@ -36,6 +36,7 @@ import { anTienThao, bangHoaInfo, haiTienThao, HAI_TIME, nemHuyetTri, nemHuyetTr
 import type { World } from './world.ts';
 import { ghiDiCung, nhoSan, sanLenh, type NguoiDan } from './san.ts';
 import { baoKho, layBaoKho, luyenTinhGiao, type BaoKho } from './the_chat.ts';
+import { thucTinhInfo, thucTinhViec, type ThucTinhInfo, type ViecThucTinh } from './le_thuc_tinh.ts';
 import { potency } from '../data/items.ts';
 import { REALMS } from '../data/realms.ts';
 
@@ -338,6 +339,21 @@ export class Game {
   /** Lệnh gõ chữ: săn ở chỗ đang đứng, lần theo đúng loài (nếu có), có người đi cùng (san.ts). */
   sanLenh(loai: string | undefined, cung: readonly string[] = []): boolean {
     return this.act((c) => sanLenh(c, loai, cung));
+  }
+  /** Lễ thức tỉnh trong game (kiếp bắt đầu 5 tuổi; le_thuc_tinh.ts). */
+  thucTinhInfo(): ThucTinhInfo | undefined {
+    return this.run && thucTinhInfo(this.run);
+  }
+  thucTinhViec(viec: ViecThucTinh): boolean {
+    return this.act((c) => thucTinhViec(c, viec));
+  }
+  /** Chơi lại từ đầu kiếp này: giữ tên, giới tính, thân phận (seed); hồn sư người thường bắt đầu lại 5 tuổi, chưa thức tỉnh. */
+  choiLai(): boolean {
+    const run = this.run;
+    if (!run || this.locked) return false;
+    const p = run.player, hoaHinh = p.origin === 'hs:hoa_hinh' ? p.hs?.vh : undefined;
+    this.newRun({ seed: run.seed, name: p.name, gender: p.gender, ...(hoaHinh ? { hoaHinh } : p.hs && { nho: true }) });
+    return true;
   }
   /** Bảo khố gia tộc của người chơi (đích hệ, chi thứ đại gia tộc): hàng, số kim gia tộc còn chi được tháng này. */
   baoKho(): BaoKho | undefined {
