@@ -49,6 +49,9 @@ export const CHAN_THAN = 'vo_hon_chan_than';
 export const CHAN_THAN_2 = 'vo_hon_chan_than_2';
 /** Đòn của Hồn Sĩ chưa có hồn hoàn: mượn chiêu nhập môn của tu tiên, gọi theo hồn sư. */
 export const DON_VO_HON = 'chuong_phong';
+/** Đòn võ hồn mạnh bằng ngần này lần đòn thường (user 2026-12-07: trước chỉ 0,75 lần mà còn tốn hồn lực). Giữa đòn thường và hồn kỹ
+ *  vòng đầu (khoảng 1,6 tới 1,9 lần). Đề xuất, đo lại bằng bot. */
+export const DON_VO_HON_LAN = 1.3;
 
 /** Sức theo màu hồn hoàn: trắng, vàng, tím, đen, đỏ. */
 const COLOR_K = [0.65, 0.75, 0.85, 1, 1.25];
@@ -156,7 +159,9 @@ export function boneKy(cot: readonly (Cot | null)[] | undefined, used: Set<strin
 
 /** Chiêu trong trận của một hồn sư: đòn võ hồn (từ cấp 1), hồn kỹ của cả hai dãy hồn hoàn và của hồn cốt. */
 export function hsSkills(realm: number, rings: readonly Ring[], vhId: string, scale = 1, vh2?: string, rings2?: readonly Ring[], cot?: readonly (Cot | null)[], boost?: (r: Ring) => number): { skills: string[]; power: Record<string, number>; names: Record<string, string>; kyVong: Record<string, number> } {
-  const skills: string[] = realm >= 1 ? [DON_VO_HON] : [], power: Record<string, number> = {}, names: Record<string, string> = { [DON_VO_HON]: 'Đòn võ hồn' };
+  const skills: string[] = realm >= 1 ? [DON_VO_HON] : [], names: Record<string, string> = { [DON_VO_HON]: 'Đòn võ hồn' };
+  // Chiêu mượn của tu tiên chỉ có hệ số 0,75: bù bằng uy để đòn võ hồn bằng DON_VO_HON_LAN lần đòn thường.
+  const power: Record<string, number> = realm >= 1 ? { [DON_VO_HON]: Math.round((DON_VO_HON_LAN / SKILLS[DON_VO_HON].mult) * scale * 1000) / 1000 } : {};
   const { chinh, song } = honKyAll({ vh: vhId, rings, vh2, rings2 });
   const used = new Set([...chinh, ...song].map((k) => k.id));
   for (const k of [...chinh, ...song, ...boneKy(cot, used)]) {
