@@ -20,6 +20,7 @@ export const TIEU_SU: Record<string, (string | [number, string])[]> = {
     'Võ Hồn Điện phát hiện nàng là hồn thú hóa hình nên truy sát. Để chồng sống và mạnh lên, nàng tự nguyện hiến tế cho Đường Hạo; thân thể tan đi, chỉ còn bản thể là một khóm Lam Ngân Thảo giữ chút hồn.',
     'Đường Hạo mang bản thể nàng tới đây, tự tay trồng vào hang đá khô sau màn thác nước gần Thánh Hồn Thôn, nơi ít người qua lại, và cất bên cạnh khối hồn cốt nàng để lại cho con (Hữu thối cốt Lam Ngân Hoàng). Chàng thỉnh thoảng tới thăm.',
     'Chuyện ấy xảy ra khi con trai còn đỏ hỏn (năm 994 theo lịch game). Từ đó nàng ở trong hang, sinh khí yếu dần, chỉ mong một ngày gặp lại chồng con.',
+    'Hiến tế là chính nàng tự chọn, không ai ép, để chồng sống sót khỏi cuộc truy sát của Võ Hồn Điện.',
   ],
   duong_tam: [
     'Kiếp trước là đệ tử ngoại môn Đường Môn, lén học bí kíp nội môn, bị phát hiện thì nhảy xuống vực tự vẫn, rồi chuyển sinh vào thế giới này.',
