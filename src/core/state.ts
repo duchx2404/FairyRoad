@@ -119,6 +119,8 @@ export interface NpcState {
   giau?: string;
   /** Nhân vật truyện đang ở trong chiến đội người chơi: đi theo người chơi, thoát tuyến truyện. */
   theo?: boolean;
+  /** Đang ở ký túc xá riêng của Thánh Tử (ky_tuc.ts): nơi ấy; ở yên đó, nhân vật truyện thoát tuyến truyện. */
+  kyTuc?: string;
   /** Đã kết giao với người chơi (cùng đánh hồn thú, được giải độc…): mời vào chiến đội được dù không học cùng trường. */
   ket?: boolean;
   /** Hồn thú hóa hình: năm bị lộ thân phận. */

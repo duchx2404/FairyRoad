@@ -2,6 +2,7 @@
 import { atPeak, healYears, noHonLuc, speed, speedSources, TU_NGOAI } from '../core/cultivation.ts';
 import { HO_DAO_TOI, hoDao } from '../core/ho_dao.ts';
 import { moTa, TUOI_THUC } from '../core/le_thuc_tinh.ts';
+import { kyTucOf, oKyTuc, thanhTu } from '../core/ky_tuc.ts';
 import type { Game } from '../core/game.ts';
 import { gioiHan, MAX_RINGS, namToRealm, ringColor, vungOf, type Day } from '../core/hon_su.ts';
 import type { RunState } from '../core/state.ts';
@@ -9,7 +10,7 @@ import { tien } from '../core/tien.ts';
 import { voHon, XUAT_THAN, xuatThanName, type HonSu } from '../core/thuc_tinh.ts';
 import type { World } from '../core/world.ts';
 import { TEN_HUONG, TEN_NHOM, TEN_PHAM, type VoHonDef } from '../data/hon_su/kieu.ts';
-import { hsLevel, REALMS } from '../data/realms.ts';
+import { hsLevel, realmName, REALMS } from '../data/realms.ts';
 import { SKILLS } from '../data/skills.ts';
 import { HON_THU_CO_TEN } from '../data/hon_su/hon_thu.ts';
 import { boneKy, describe, dinhVi, honKyAll, ringBody, ROW_NAME, rowOf, type HonKy } from '../core/hon_ky.ts';
@@ -89,7 +90,7 @@ export function hsCultTab(run: RunState, world: World, xacNhanChoiLai = false): 
     ? `<p class="mark">Đã tới bình cảnh cấp ${hsLevel(p.realm, p.stage)}: cần hồn hoàn thứ ${k}. Niên hạn an toàn tới ${fmt(gioiHan(p, k))} năm.</p>
        <p class="sub">Săn hồn thú ở rừng núi có hồn thú. Gần đây: ${near.map(esc).join(', ')}.</p>`
     : `<p class="sub">Hồn lực cấp ${hsLevel(p.realm, p.stage)}, ${pct(p.progress)} tới cấp kế. Mỗi khi đầy cấp ${Math.max(10, Math.ceil(hsLevel(p.realm, p.stage) / 10) * 10)} phải hấp thu hồn hoàn mới lên tiếp.</p>`}</section>
-  <section><h2>Thân thế</h2><p>${esc(xuatThanName(p.origin.replace(/^hs:/, ''), hs.toc))}.</p>${hoDao(run, world) ? `<p class="sub">Hộ đạo giả: <b>${esc(hoDao(run, world)!)}</b>. Theo sát ngươi: kẻ phục kích dọc đường thấy là tản đi; thua trận thì được cứu, chỉ mang thương. Săn, đánh nhau vẫn tự làm. Tự tới Phong Hào Đấu La (cấp ${HO_DAO_TOI}) thì hộ đạo giả về.</p>` : ''}${btn('tab', 'Xem võ hồn', false, false, 'phap')}</section>
+  <section><h2>Thân thế</h2><p>${esc(xuatThanName(p.origin.replace(/^hs:/, ''), hs.toc))}.${thanhTu(run) ? ` <b>${thanhTu(run)} Võ Hồn Điện</b>.` : ''}</p>${hoDao(run, world) ? `<p class="sub">Hộ đạo giả: <b>${esc(hoDao(run, world)!)}</b>. Theo sát ngươi: kẻ phục kích dọc đường thấy là tản đi; thua trận thì được cứu, chỉ mang thương. Săn, đánh nhau vẫn tự làm. Tự tới Phong Hào Đấu La (cấp ${HO_DAO_TOI}) thì hộ đạo giả về.</p>` : ''}${btn('tab', 'Xem võ hồn', false, false, 'phap')}</section>
   <section>${btn('new', 'Bắt đầu kiếp mới')}${xacNhanChoiLai
     ? `<p class="msg">Chơi lại từ đầu kiếp này: bỏ hết những gì đã làm, bắt đầu lại ${p.origin === 'hs:hoa_hinh' ? 'lúc mới hóa hình' : 'từ năm tuổi, chưa thức tỉnh'}, giữ tên, giới tính, thân phận.</p>${btn('choilaiok', 'Chơi lại', false, true)}${btn('choilaithoi', 'Thôi')}`
     : btn('choilai', 'Chơi lại từ đầu kiếp này')}</section>`;
@@ -196,6 +197,17 @@ export function ringBox(game: Game, run: RunState): string {
     <p>${dot(r.nam)} Hồn hoàn ${ringColor(r.nam)} ${fmt(r.nam)} năm của ${esc(r.ten)}, hướng ${TEN_HUONG[r.huong]}.</p>${oanLine}${opts.map((x) => x.html).join('')}
     <p class="sub">Phải hấp thu ngay; làm việc khác thì hồn hoàn tan.</p>
     <div class="choices">${opts.map((x) => btn('absorb', days.length > 1 ? `Hấp thu vào ${x.ten}` : 'Hấp thu', !!x.plan.block, !x.plan.block && x.plan.fail === 0 && x.plan.mind < 0.3, String(x.day))).join('')}${btn('absorb', 'Để tan', false, !any, '')}</div>`;
+}
+
+/** Ký túc xá riêng của Thánh Tử (core/ky_tuc.ts), màn Nơi chốn: ở đâu, ai đang ở, nút cho rời đi. Không phải Thánh Tử thì không hiện. */
+export function kyTucSection(game: Game, run: RunState): string {
+  const tt = thanhTu(run);
+  if (!tt) return '';
+  const noi = kyTucOf(run), ds = oKyTuc(run), w = game.world;
+  if (!noi && !ds.length) return `<section><h2>Ký túc xá riêng</h2><p class="sub">${tt} Võ Hồn Điện theo học ở học viện nào thì có ký túc xá riêng ở đó.</p></section>`;
+  const rows = ds.map((n) => `<li><span><b>${esc(n.name)}</b> <span class="sub">${realmName(n.realm, n.stage)}, ${Math.floor(run.year - n.born)} tuổi${n.kyTuc !== noi ? `, ở ${esc(w.place(n.kyTuc!).name)}` : ''}</span></span><span class="acts doc">${btn('roikytuc', 'Cho rời đi', !!run.dead, false, n.id)}</span></li>`).join('');
+  return `<section><h2>Ký túc xá riêng của ${tt}</h2>${noi ? `<p class="sub">Ở ${esc(w.place(noi).name)}. Gặp ai thì bấm "Đưa về ký túc xá" ở mục Người ở đây (hoặc gõ: Đưa Tiểu Vũ về ký túc xá): người của Võ Hồn Điện đưa về ở hẳn, không cần người ấy đồng ý.</p>` : ''}
+    ${ds.length ? `<ul>${rows}</ul>` : '<p class="sub">Chưa có ai ở.</p>'}</section>`;
 }
 
 /** Chữ để tìm: bỏ dấu, chữ thường ("Lục Dực" và "luc duc" đều khớp). */

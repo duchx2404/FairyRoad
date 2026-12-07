@@ -83,7 +83,7 @@ const dangCo = (v: VaiDef, year: number): boolean => year >= v.tu && (v.den === 
 export const giuVai = (run: RunState, vai: string): string[] => (run.truyen?.vai?.[vai] ?? []).filter((id) => id && run.npcs[id]?.alive);
 /** Còn theo tuyến truyện: sống, không ở trong chiến đội người chơi. */
 /** Đang đi với người chơi (trong chiến đội, hoặc đạo lữ đi cùng): thoát truyện. */
-export const vang = (n: NpcState): boolean => !!(n.theo || n.diCung);
+export const vang = (n: NpcState): boolean => !!(n.theo || n.diCung || n.kyTuc);
 export const theoTruyen = (run: RunState, id: string): boolean => !!run.npcs[id]?.alive && !vang(run.npcs[id]);
 
 /** Người chơi đang giữ vai này. */
@@ -119,7 +119,8 @@ function xetVai(ctx: Ctx, t: TruyenState): void {
 
 /** Nơi ở: trong chiến đội thì theo người chơi; đang giữ vai trong khung năm của vai thì theo đường của vai; còn lại theo lịch riêng. */
 function noiCua(run: RunState, n: NpcState, d: NhanVatDef, year: number): { place?: string; an?: string } {
-  if (vang(n)) return { place: run.place };
+  // Trong chiến đội, đi cùng: theo người chơi; ở ký túc xá riêng của Thánh Tử (ky_tuc.ts): ở yên đó.
+  if (vang(n)) return { place: n.theo || n.diCung ? run.place : n.kyTuc! };
   // Hồn thú hóa hình đã hiến tế (hoa_hinh.ts): ẩn tới khi hồi sinh; hồi sinh nhờ Đường Tam thì đi theo Đường Tam.
   if (n.hienTe && n.hoiSinh === undefined) return { an: `đã hiến tế cho ${n.hienTe === 'ta' ? run.player.name : run.npcs[nvId(n.hienTe)]?.name ?? 'người khác'}` };
   if (n.hienTe === 'duong_tam') {

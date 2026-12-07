@@ -22,7 +22,8 @@ import { ITEMS } from './data/items.ts';
 import { originName, rootName } from './data/origins.ts';
 import { npcPath, PATHS } from './data/paths.ts';
 import { REALMS, realmName, useRules } from './data/realms.ts';
-import { cuopBox, goiYVoHon, honCotHtml, hsCultTab, namedBox, ringBox, thucTinhSection, voHonTab } from './ui/hon_su.ts';
+import { cuopBox, goiYVoHon, honCotHtml, hsCultTab, kyTucSection, namedBox, ringBox, thucTinhSection, voHonTab } from './ui/hon_su.ts';
+import { duaKyTucBlock } from './core/ky_tuc.ts';
 import { chienDoiSection, hocVienSection } from './ui/hoc_vien.ts';
 import { choSection } from './ui/cho.ts';
 import { dauHonSection } from './ui/dau_hon.ts';
@@ -191,11 +192,13 @@ function placeTab(run: RunState): string {
   if (hunt) s += run.dead ? '' : `<p class="sub">${esc(hunt)}</p>`;
   else if (asking) s += `<p class="msg" role="status">Nơi đây toàn ${esc(hint)}. Thua là dễ mất mạng. Ngươi vẫn muốn săn?</p>${btn('hunt', 'Vẫn săn', false, true, 'chac')}${btn('nohunt', 'Thôi')}`;
   else s += `<p class="${hint.includes('quá sức') ? 'msg mark' : 'sub'}">Săn ở đây: ${esc(hint)}; thua có thể mất mạng.</p>`;
-  s += `</section>${HON_SU ? thucTinhSection(game, run) + truyenSection(game, run) + hocVienSection(game, run) + tongSection(game, run) + giaDinhSection(game, run) + chienDoiSection(run) + dauHonSection(game, run) + choSection(game, run) + auctionSection(game, run, id) : shelfSection(game, run) + auctionSection(game, run, id) + sectSection(game, run)}`;
+  s += `</section>${HON_SU ? thucTinhSection(game, run) + truyenSection(game, run) + hocVienSection(game, run) + kyTucSection(game, run) + tongSection(game, run) + giaDinhSection(game, run) + chienDoiSection(run) + dauHonSection(game, run) + choSection(game, run) + auctionSection(game, run, id) : shelfSection(game, run) + auctionSection(game, run, id) + sectSection(game, run)}`;
   const ppl = peopleAt(run, id);
   s += `<section><h2>Người ở đây (${ppl.length})</h2>${ppl.length ? '' : '<p class="sub">Không thấy ai.</p>'}${ppl.some((n) => n.known) ? `<p class="sub">Một lần luận bàn mất ${years(sparYears(run.player.realm))}${HON_SU ? '' : `, xin truyền sách mất ${years(askYears(run.player.realm))}`}.</p>` : ''}<ul>${ppl.slice(0, 30).map((n) => {
     const ask = n.known && !HON_SU ? game.askBookBlock(n.id) : undefined;
-    return `<li>${person(run, n, `${realmName(n.realm, n.stage)}, ${Math.floor(run.year - n.born)} tuổi${HON_SU ? vhNote(n) + daoLuNote(n) : ''}${n.faction ? `, ${world.factions.get(n.faction)?.name ?? ''}` : ''}${n.known ? `, hảo cảm ${Math.round(n.affinity)}` : ''}`, ask)}<span class="acts doc">${n.known ? btn('spar', 'Luận bàn', !!game.sparBlock(n.id), false, n.id, game.sparBlock(n.id)) + (HON_SU ? truyenBtns(game, run, n) + daoLuBtns(game, run, n) : btn('ask', 'Xin truyền', !!ask, !ask, n.id, ask)) : btn('meet', 'Làm quen', !!run.dead, false, n.id)}</span></li>`;
+    // Thánh Tử: đưa người ở đây về ký túc xá riêng (core/ky_tuc.ts); người đang ở đó thì ghi rõ.
+    const kyTuc = HON_SU && n.place === run.place && !duaKyTucBlock(run, n) ? btn('kytuc', 'Đưa về ký túc xá', false, false, n.id) : '';
+    return `<li>${person(run, n, `${realmName(n.realm, n.stage)}, ${Math.floor(run.year - n.born)} tuổi${HON_SU ? vhNote(n) + daoLuNote(n) : ''}${n.faction ? `, ${world.factions.get(n.faction)?.name ?? ''}` : ''}${n.kyTuc ? ', ở ký túc xá riêng của ngươi' : ''}${n.known ? `, hảo cảm ${Math.round(n.affinity)}` : ''}`, ask)}<span class="acts doc">${n.known ? btn('spar', 'Luận bàn', !!game.sparBlock(n.id), false, n.id, game.sparBlock(n.id)) + (HON_SU ? truyenBtns(game, run, n) + daoLuBtns(game, run, n) : btn('ask', 'Xin truyền', !!ask, !ask, n.id, ask)) : btn('meet', 'Làm quen', !!run.dead, false, n.id)}${kyTuc}</span></li>`;
   }).join('')}</ul></section>`;
   const near = world.next(id).sort((a, b) => a.road.len - b.road.len);
   s += `<section><h2>Đường đi</h2><ul>${near.map(({ id: to, road }) =>
@@ -438,6 +441,8 @@ const acts: Record<string, (arg: string) => void> = {
   huntfit: () => void game.hunt(true),
   hvvao: (cong) => void game.nhapHoc(cong === 'cong'),
   baokho: (arg) => { const [id, so] = arg.split('|'); void game.layBaoKho(id, Number(so) || 1); },
+  kytuc: (id) => void game.duaKyTuc(id),
+  roikytuc: (id) => void game.roiKyTuc(id),
   thuctinh: (arg) => void game.thucTinhViec(arg.startsWith('chon:') ? { chon: arg.slice(5) } : arg.startsWith('song:') ? { song: arg.slice(5) } : arg === 'doi' || arg === 'nhan' || arg === 'bo_song' ? arg : 'xem'),
   choilai: () => { xacNhanChoiLai = true; render(); },
   choilaithoi: () => { xacNhanChoiLai = false; render(); },

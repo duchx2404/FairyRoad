@@ -1,0 +1,84 @@
+// Thánh Tử Võ Hồn Điện và ký túc xá riêng (src/core/ky_tuc.ts; user 2026-12-07).
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
+import { Game } from '../src/core/game.ts';
+import { thanhTu } from '../src/core/ky_tuc.ts';
+import { hieuLenh, lamViec } from '../src/core/lenh.ts';
+import type { Store } from '../src/core/save.ts';
+import type { RunState } from '../src/core/state.ts';
+import { nvId } from '../src/core/truyen.ts';
+import { World, type WorldDef } from '../src/core/world.ts';
+import { useRules } from '../src/data/realms.ts';
+
+useRules('hon_su');
+const W = new World(JSON.parse(readFileSync(new URL('../src/data/world_hon_su.json', import.meta.url), 'utf8')) as WorldDef);
+class Mem implements Store {
+  m = new Map<string, string>();
+  getItem(k: string) { return this.m.get(k) ?? null; }
+  setItem(k: string, v: string) { this.m.set(k, v); }
+  removeItem(k: string) { this.m.delete(k); }
+}
+const TV = nvId('tieu_vu');
+/** Đích hệ Thiên gia, năm 1000, đứng ở chỗ Tiểu Vũ (Nặc Đinh); hoc: đang học ở đó. */
+const gameAt = (hoc = true, setup?: (run: RunState) => void): Game => {
+  const g = new Game({ store: new Mem(), world: W, events: [] });
+  g.newRun({ seed: 'kytuc', name: 'Thử', gender: 'nam' }, (run) => {
+    run.player.origin = 'hs:dich_he';
+    run.player.hs!.toc = 'thien';
+    setup?.(run);
+  });
+  g.rest(0.05);
+  const run = g.run!, noi = run.npcs[TV].place;
+  run.place = noi;
+  if (hoc) run.hv = { place: noi, bac: 1, vao: run.year, seen: run.year, nam: 1 };
+  return g;
+};
+
+test('Thánh Tử: đích hệ Thiên gia (nữ là Thánh Nữ); người khác không phải', () => {
+  assert.equal(thanhTu(gameAt().run!), 'Thánh Tử');
+  const nu = new Game({ store: new Mem(), world: W, events: [] });
+  nu.newRun({ seed: 'kytuc', name: 'Thử', gender: 'nu' }, (run) => { run.player.origin = 'hs:dich_he'; run.player.hs!.toc = 'thien'; });
+  assert.equal(thanhTu(nu.run!), 'Thánh Nữ');
+  assert.equal(thanhTu(gameAt(true, (run) => { run.player.hs!.toc = 'duong'; }).run!), undefined);
+});
+
+test('ký túc xá riêng: đang theo học mới có; đưa Tiểu Vũ về ở hẳn, bất kể hảo cảm, thoát tuyến truyện; cho rời đi thì về truyện', () => {
+  const chua = gameAt(false);
+  assert.equal(chua.duaKyTuc(TV), false);
+  assert.match(chua.message!, /chưa theo học/);
+  const g = gameAt(), run = g.run!, noi = run.hv!.place, tv = () => g.run!.npcs[TV];
+  assert.equal(tv().affinity ?? 0, 0);
+  assert.ok(g.duaKyTuc(TV), g.message);
+  assert.deepEqual([tv().kyTuc, tv().place, g.outcome], [noi, noi, undefined]);
+  assert.equal(g.duaKyTuc(TV), false, 'đã ở rồi');
+  // Thoát tuyến truyện: năm 1009 truyện đưa Tiểu Vũ về Tinh Đấu, ở ký túc xá thì vẫn ở yên; người chơi đi đâu cũng vậy.
+  g.run!.place = W.def.places.find((p) => p.id !== noi)!.id;
+  g.rest(9.5);
+  assert.deepEqual([tv().alive, tv().place, tv().kyTuc], [true, noi, noi]);
+  // Cho rời đi: về tuyến truyện.
+  assert.ok(g.roiKyTuc(TV), g.message);
+  g.rest(0.1);
+  assert.equal(tv().kyTuc, undefined);
+  assert.notEqual(tv().place, noi);
+});
+
+test('người thường ở ký túc xá thì ở yên, không đi lại', () => {
+  const g = gameAt(), run = g.run!, noi = run.hv!.place;
+  const ai = Object.values(run.npcs).find((n) => n.alive && !n.truyen && !n.an)!;
+  ai.place = noi;
+  assert.ok(g.duaKyTuc(ai.id), g.message);
+  g.rest(5);
+  assert.equal(g.run!.npcs[ai.id].place, noi);
+});
+
+test('lệnh gõ chữ: "Đưa Tiểu Vũ đến Ký túc xá riêng cho Thánh Tử Võ Hồn điện" là đưa về ký túc xá, không phải đi tới Võ Hồn Điện', () => {
+  const g = gameAt(), cau = 'Đưa Tiểu Vũ đến Ký túc xá riêng cho Thánh Tử Võ Hồn điện';
+  assert.deepEqual(hieuLenh(cau, g.run!, W).viec.map((v) => [v.lenh, v.doi?.id]), [['ky_tuc', TV]]);
+  // Đứng chỗ khác: tới chỗ Tiểu Vũ trước rồi mới đưa về.
+  const noi = g.run!.place;
+  g.run!.place = W.def.places.find((p) => p.id !== noi && W.next(noi).some((x) => x.id === p.id))!.id;
+  const out = lamViec(g, hieuLenh(cau, g.run!, W).viec);
+  assert.equal(g.run!.npcs[TV].kyTuc, noi, out.join(' | '));
+  assert.deepEqual(hieuLenh('mang Tiểu Vũ về ký túc xá', g.run!, W).viec.map((v) => v.lenh), ['ky_tuc']);
+});

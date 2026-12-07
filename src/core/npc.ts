@@ -90,6 +90,8 @@ export function syncNpc(ctx: Ctx, n: NpcState): void {
   syncTu(ctx, n);
   // Đạo lữ đi cùng người chơi (dao_lu.ts): ở đâu cũng theo người chơi.
   if (n.alive && n.diCung) n.place = ctx.run.place;
+  // Ở ký túc xá riêng của Thánh Tử (ky_tuc.ts): ở yên đó.
+  else if (n.alive && n.kyTuc) n.place = n.kyTuc;
 }
 function syncTu(ctx: Ctx, n: NpcState): void {
   const to = ctx.run.year;

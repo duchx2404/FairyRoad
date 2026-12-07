@@ -22,7 +22,7 @@ export const bo = (s: string): string => s.normalize('NFD').replace(/[̀-ͯ]/g, 
   .replace(/[^a-z0-9.,\s]/g, ' ').replace(/\s+/g, ' ').trim();
 
 export type LenhId = 'di' | 'tim' | 'lam_quen' | 'luan_ban' | 'tang_qua' | 'moi_doi' | 'ket_dao_lu' | 'giai_doc' | 'tu_luyen' | 'tinh_duong'
-  | 'san' | 'nho_san' | 'do_xet' | 'nhap_hoc' | 'gia_nhap' | 'hap_thu' | 'bo_vong' | 'mua' | 'bao_kho' | 'thuc_tinh' | 'dung';
+  | 'san' | 'nho_san' | 'do_xet' | 'nhap_hoc' | 'gia_nhap' | 'hap_thu' | 'bo_vong' | 'mua' | 'bao_kho' | 'thuc_tinh' | 'dung' | 'ky_tuc';
 type Can = 'noi' | 'nguoi' | 'vat' | 'tuy';
 /** Động từ (đã bỏ dấu), việc, loại đối tượng cần. Cụm dài xét trước. */
 const DONG_TU: [string[], LenhId, Can][] = [
@@ -51,7 +51,7 @@ const DONG_TU: [string[], LenhId, Can][] = [
 const TEN_LENH: Record<LenhId, string> = {
   di: 'Đi tới', tim: 'Tìm', lam_quen: 'Làm quen', luan_ban: 'Luận bàn với', tang_qua: 'Tặng quà', moi_doi: 'Mời vào chiến đội', ket_dao_lu: 'Kết đạo lữ với',
   giai_doc: 'Giải độc cho', tu_luyen: 'Tu luyện', tinh_duong: 'Tĩnh dưỡng', san: 'Săn hồn thú', nho_san: 'Nhờ dẫn đi săn', bao_kho: 'Nhờ gia tộc điều động', thuc_tinh: 'Thức tỉnh võ hồn', do_xet: 'Dò xét quanh đây', nhap_hoc: 'Nhập học',
-  gia_nhap: 'Gia nhập', hap_thu: 'Hấp thu hồn hoàn', bo_vong: 'Để hồn hoàn tan', mua: 'Mua', dung: 'Dùng',
+  gia_nhap: 'Gia nhập', hap_thu: 'Hấp thu hồn hoàn', bo_vong: 'Để hồn hoàn tan', mua: 'Mua', dung: 'Dùng', ky_tuc: 'Đưa về ký túc xá riêng',
 };
 
 export interface DoiTuong { loai: 'noi' | 'nguoi' | 'vat' | 'thu'; id: string; ten: string }
@@ -174,6 +174,13 @@ export function hieuLenh(text: string, run: RunState, world: World): Hieu {
     // "Nhờ" mà không có chữ săn: bỏ chữ "nhờ", hiểu theo động từ còn lại.
     if (dt?.[1] === 'nho_san' && !co(cau, 'san')) dt = dongTu(` ${cau} `.replace(' nho ', ' ').trim());
     // "Nhờ gia tộc mua 10 Tinh giao vạn năm", "Lấy 3 Kim Sang Dược trong bảo khố": điều động từ bảo khố gia tộc (the_chat.ts).
+    // "Đưa Tiểu Vũ đến ký túc xá riêng cho Thánh Tử": đưa người về ở ký túc xá riêng (ky_tuc.ts); tên Võ Hồn Điện trong câu không
+    // phải nơi đến. Người ở chỗ khác thì tới chỗ người ấy trước.
+    if (co(cau, 'ky tuc') && ['dua', 'mang', 'chuyen', 'xep', 'don', 'cho o', 'dan'].some((k) => co(cau, k))) {
+      const ai = timDoi(cau, ba, 'nguoi');
+      if (ai) { viec.push({ lenh: 'ky_tuc', cau, doi: ai }); truoc = ai; } else khong.push(cau);
+      continue;
+    }
     // Vật: niên hạn viết bằng số đổi ra chữ trước ("Tinh giao 10 vạn năm" là mười vạn năm, số 10 không phải số lượng).
     const cv = chuanNam(cau);
     const vatKho = co(cau, 'gia toc') || co(cau, 'bao kho') || co(cau, 'dieu dong') ? timDoi(cv, ba, 'vat') : undefined;
@@ -263,6 +270,7 @@ export const taViec = (v: Viec): string => {
   const mon = v.so && v.so > 1 ? `${v.so} ` : !v.so && v.tatCa && !v.tien ? (v.lenh === 'bao_kho' ? 'tất cả ' : 'hết ') : '';
   const chi = v.tien ? `, chi tối đa ${tien(v.tien)}` : v.lenh === 'bao_kho' && !v.so && v.tatCa ? ' (hết phần gia tộc còn chi được)' : '';
   if (v.lenh === 'bao_kho') return `Nhờ gia tộc điều động ${mon}${v.doi?.ten ?? ''}${chi}`;
+  if (v.lenh === 'ky_tuc') return `Đưa ${v.doi?.ten ?? ''} về ký túc xá riêng`;
   if (v.lenh === 'dung') return `Dùng ${mon}${v.doi?.ten ?? ''}`;
   if (v.lenh === 'mua') return `Mua ${mon}${v.doi?.ten ?? ''}${chi}`;
   return taViecChung(v);
@@ -399,6 +407,7 @@ export function lamViec(game: Game, list: Viec[]): string[] {
       case 'moi_doi': ok = toiNguoi(id) && goi(game.moiVaoDoi(id), ta); break;
       case 'ket_dao_lu': ok = toiNguoi(id) && goi(game.ketDaoLu(id), ta); break;
       case 'giai_doc': ok = toiNguoi(id) && goi(game.giaiDoc(id), ta); break;
+      case 'ky_tuc': ok = toiNguoi(id) && goi(game.duaKyTuc(id), ta); break;
       case 'tu_luyen': ok = goi(game.cultivate(v.so ?? 1), taViec({ ...v, so: v.so ?? 1 })); break;
       case 'tinh_duong': ok = goi(game.rest(v.so ?? 1), taViec({ ...v, so: v.so ?? 1 })); break;
       case 'san': ok = sanViec(v, ta); break;

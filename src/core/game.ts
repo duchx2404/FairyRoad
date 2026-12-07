@@ -36,6 +36,7 @@ import { anTienThao, bangHoaInfo, haiTienThao, HAI_TIME, nemHuyetTri, nemHuyetTr
 import type { World } from './world.ts';
 import { ghiDiCung, nhoSan, sanLenh, type NguoiDan } from './san.ts';
 import { baoKho, layBaoKho, luyenTinhGiao, type BaoKho } from './the_chat.ts';
+import { duaKyTuc, roiKyTuc } from './ky_tuc.ts';
 import { thucTinhInfo, thucTinhViec, type ThucTinhInfo, type ViecThucTinh } from './le_thuc_tinh.ts';
 import { potency } from '../data/items.ts';
 import { REALMS } from '../data/realms.ts';
@@ -363,6 +364,14 @@ export class Game {
   /** Nhờ người trong tộc điều động ngần này món (gia tộc trả, trong hạn mức tháng). */
   layBaoKho(id: string, so = 1): boolean {
     return this.act((c) => void layBaoKho(c, id, so));
+  }
+  /** Thánh Tử: đưa người đang ở cùng chỗ về ở ký túc xá riêng (ky_tuc.ts). */
+  duaKyTuc(id: string): boolean {
+    return this.act((c) => duaKyTuc(c, id));
+  }
+  /** Cho người đang ở ký túc xá riêng rời đi. */
+  roiKyTuc(id: string): boolean {
+    return this.act((c) => roiKyTuc(c, id));
   }
   /** Lệnh gõ chữ: ghi những người quen đã rủ đi săn cùng (đi theo người chơi tới khi vào trận). */
   ghiDiCung(ids: readonly string[]): boolean {
