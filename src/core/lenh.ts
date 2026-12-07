@@ -15,6 +15,7 @@ import { ITEMS } from '../data/items.ts';
 import { HON_THU } from '../data/hon_su/hon_thu.ts';
 import { TEN_HUONG, type Huong } from '../data/hon_su/kieu.ts';
 import { isHonSu } from '../data/realms.ts';
+import { tien } from './tien.ts';
 
 /** Bỏ dấu, chữ thường, chỉ giữ chữ số và khoảng trắng: so khớp không phụ thuộc gõ dấu. */
 export const bo = (s: string): string => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd').toLowerCase()
@@ -56,6 +57,8 @@ const TEN_LENH: Record<LenhId, string> = {
 export interface DoiTuong { loai: 'noi' | 'nguoi' | 'vat' | 'thu'; id: string; ten: string }
 export interface Viec {
   lenh: LenhId; doi?: DoiTuong; so?: number; vua?: boolean; cong?: boolean; cau: string;
+  /** Mua, điều động: chi tối đa ngần này kim ("dùng 500 kim…"); tatCa: lấy, dùng hết mức có thể ("tất cả", "hết"). */
+  tien?: number; tatCa?: boolean;
   /** Săn: loài hồn thú; người đi cùng (cả = cả chiến đội); niên hạn, hướng nếu câu có nói. */
   thu?: DoiTuong; cung?: DoiTuong[]; caDoi?: boolean; nam?: number; huong?: Huong;
   /** Nhờ dẫn săn: người được nhờ (đích danh), hoặc loại người dẫn. */
@@ -131,6 +134,24 @@ function dongTu(cau: string): [string[], LenhId, Can] | undefined {
   }
   return best?.d;
 }
+/** Niên hạn viết bằng số đổi ra chữ như tên vật: "10 vạn năm", "100.000 năm" → "mười vạn năm"; "1000 năm", "ngàn năm" → "nghìn
+ *  năm"; "10000 năm" → "vạn năm"; "100 năm" → "trăm năm". Số ấy không còn bị hiểu là số lượng. */
+const TEN_NAM: Record<number, string> = { 100: 'tram nam', 1000: 'nghin nam', 10000: 'van nam', 100000: 'muoi van nam' };
+export function chuanNam(cau: string): string {
+  return cau.replace(/\b(\d{1,3}(?:[.,]\d{3})+|\d+)\s*(van\s+)?nam\b/g, (s, so: string, van?: string) => TEN_NAM[Number(so.replace(/[.,]/g, '')) * (van ? 10000 : 1)] ?? s)
+    .replace(/\bngan nam\b/g, 'nghin nam').replace(/\bmot (tram|nghin|van) nam\b/g, '$1 nam');
+}
+/** Số lượng của việc mua, điều động, dùng: tiền chi ("500 kim", "3 ngân") tách riêng, không phải số món; "tất cả", "hết". */
+function soLuong(cau: string, ten?: string): { so?: number; tien?: number; tatCa?: boolean } {
+  let chi = 0;
+  // Bỏ tên vật trước: "3 Kim Sang Dược" là 3 món, không phải 3 kim.
+  const con = (ten ? ` ${cau} `.replace(` ${bo(ten)} `, ' ') : cau).replace(/(\d+(?:[.,]\d+)?)\s*(kim|ngan|dong)\b(\s+hon te)?/g, (_s, x: string, don: string) => {
+    chi += Number(x.replace(',', '.')) * (don === 'kim' ? 1 : don === 'ngan' ? 0.1 : 0.01);
+    return ' ';
+  });
+  const m = con.match(/\b(\d+)\b/), tatCa = ['tat ca', 'toan bo', 'het'].some((k) => co(con, k));
+  return { ...(m && { so: Number(m[1]) }), ...(chi > 0 && { tien: Math.round(chi * 100) / 100 }), ...(tatCa && { tatCa }) };
+}
 /** Số năm trong câu: "2 năm", "3 tháng", "1 mùa", "nửa năm". */
 const SO_CHU: Record<string, number> = { mot: 1, hai: 2, ba: 3, bon: 4, tu: 4, nam: 5, sau: 6, bay: 7, tam: 8, chin: 9, muoi: 10, vai: 3 };
 function soNam(cau: string): number | undefined {
@@ -153,10 +174,12 @@ export function hieuLenh(text: string, run: RunState, world: World): Hieu {
     // "Nhờ" mà không có chữ săn: bỏ chữ "nhờ", hiểu theo động từ còn lại.
     if (dt?.[1] === 'nho_san' && !co(cau, 'san')) dt = dongTu(` ${cau} `.replace(' nho ', ' ').trim());
     // "Nhờ gia tộc mua 10 Tinh giao vạn năm", "Lấy 3 Kim Sang Dược trong bảo khố": điều động từ bảo khố gia tộc (the_chat.ts).
-    const vatKho = co(cau, 'gia toc') || co(cau, 'bao kho') || co(cau, 'dieu dong') ? timDoi(cau, ba, 'vat') : undefined;
+    // Vật: niên hạn viết bằng số đổi ra chữ trước ("Tinh giao 10 vạn năm" là mười vạn năm, số 10 không phải số lượng).
+    const cv = chuanNam(cau);
+    const vatKho = co(cau, 'gia toc') || co(cau, 'bao kho') || co(cau, 'dieu dong') ? timDoi(cv, ba, 'vat') : undefined;
     if (vatKho) {
-      const sl = cau.match(/\b(\d+)\b/);
-      viec.push({ lenh: 'bao_kho', cau, doi: vatKho, ...(sl && { so: Math.max(1, Math.min(999, Number(sl[1]))) }) });
+      const sl = soLuong(cv, vatKho.ten);
+      viec.push({ lenh: 'bao_kho', cau, doi: vatKho, ...(sl.so && { so: Math.max(1, Math.min(100000, sl.so)) }), ...(sl.tien && { tien: sl.tien }), ...(sl.tatCa && { tatCa: true }) });
       continue;
     }
     // "… cùng B, C và D": câu bị cắt ở dấu phẩy, chữ "và"; phần chỉ có tên người là người đi săn cùng của việc săn trước đó.
@@ -195,7 +218,7 @@ export function hieuLenh(text: string, run: RunState, world: World): Hieu {
     }
     const can = dt?.[2];
     // Tìm đối tượng: theo loại động từ cần; không có động từ thì nơi hay người đều được.
-    let doi = can && can !== 'tuy' ? timDoi(cau, ba, can) : timDoi(cau, ba);
+    let doi = can && can !== 'tuy' ? timDoi(can === 'vat' ? cv : cau, ba, can) : timDoi(cau, ba);
     // Nhập học mà chỉ khớp tên thành ("học viện ở Nặc Đinh"): đổi sang học viện mang tên thành ấy.
     if (lenh === 'nhap_hoc' && doi && !bo(doi.ten).includes('hoc vien')) {
       const goc = bo(doi.ten).split(' ').slice(0, 2).join(' ');
@@ -216,9 +239,13 @@ export function hieuLenh(text: string, run: RunState, world: World): Hieu {
     const v: Viec = { lenh, cau, ...(doi && { doi }) };
     const so = soNam(cau);
     if (so !== undefined && (lenh === 'tu_luyen' || lenh === 'tinh_duong')) v.so = so;
-    // "Mua 3 Kim Sang Dược", "Luyện hóa 50 tinh giao": số lượng.
-    const sl = lenh === 'mua' || lenh === 'dung' ? cau.match(/\b(\d+)\b/) : null;
-    if (sl) v.so = Math.max(1, Math.min(lenh === 'mua' ? 99 : 9999, Number(sl[1])));
+    // "Mua 3 Kim Sang Dược", "Luyện hóa 50 tinh giao", "luyện hóa hết tinh giao", "mua Kim Sang Dược hết 2 kim": số lượng.
+    if (lenh === 'mua' || lenh === 'dung') {
+      const sl = soLuong(cv, doi?.ten);
+      if (sl.so) v.so = Math.max(1, Math.min(lenh === 'mua' ? 99 : 9999, sl.so));
+      if (lenh === 'mua' && sl.tien) v.tien = sl.tien;
+      if (sl.tatCa && !sl.so) v.tatCa = true;
+    }
     if (lenh === 'nhap_hoc' && co(cau, 'cong doc')) v.cong = true;
     viec.push(v);
     if (doi) truoc = doi;
@@ -232,9 +259,12 @@ export const taViec = (v: Viec): string => {
     return `${v.lenh === 'nho_san' ? `Nhờ ${v.thay?.ten ?? TEN_DAN[v.dan ?? 'thay']} dẫn đi săn` : 'Săn hồn thú'}${v.thu ? ` ${v.thu.ten}` : ''}${v.nam ? ` ${v.nam.toLocaleString('vi-VN')} năm` : ''}`
       + `${v.huong ? ` hướng ${TEN_HUONG[v.huong]}` : ''}${cung.length ? ` cùng ${cung.join(', ')}` : ''}${v.vua ? ' (con vừa vòng kế)' : ''}`;
   }
-  if (v.lenh === 'bao_kho') return `Nhờ gia tộc điều động ${v.so && v.so > 1 ? `${v.so} ` : ''}${v.doi?.ten ?? ''}`;
-  if (v.lenh === 'dung') return `Dùng ${v.so && v.so > 1 ? `${v.so} ` : ''}${v.doi?.ten ?? ''}`;
-  if (v.lenh === 'mua') return `Mua ${v.so && v.so > 1 ? `${v.so} ` : ''}${v.doi?.ten ?? ''}`;
+  // Số món: "500 …", "hết …"/"tất cả …"; tiền chi tối đa ghi sau tên.
+  const mon = v.so && v.so > 1 ? `${v.so} ` : !v.so && v.tatCa && !v.tien ? (v.lenh === 'bao_kho' ? 'tất cả ' : 'hết ') : '';
+  const chi = v.tien ? `, chi tối đa ${tien(v.tien)}` : v.lenh === 'bao_kho' && !v.so && v.tatCa ? ' (hết phần gia tộc còn chi được)' : '';
+  if (v.lenh === 'bao_kho') return `Nhờ gia tộc điều động ${mon}${v.doi?.ten ?? ''}${chi}`;
+  if (v.lenh === 'dung') return `Dùng ${mon}${v.doi?.ten ?? ''}`;
+  if (v.lenh === 'mua') return `Mua ${mon}${v.doi?.ten ?? ''}${chi}`;
   return taViecChung(v);
 };
 const taViecChung = (v: Viec): string => `${TEN_LENH[v.lenh]}${v.doi ? ` ${v.doi.ten}` : ''}${v.so ? ` ${v.so < 1 ? `${Math.round(v.so * 12)} tháng` : `${v.so} năm`}` : ''}${v.vua ? ' (con vừa vòng kế)' : ''}`;
@@ -327,7 +357,8 @@ export function lamViec(game: Game, list: Viec[]): string[] {
   };
   /** Mua (bằng được): chỗ này không bán hay hết hàng thì tới tiệm gần nhất còn hàng; mua đủ số lượng nếu còn hàng, còn tiền. */
   const muaViec = (v: Viec, ta: string): boolean => {
-    const id = v.doi!.id, ten = v.doi!.ten, so = v.so ?? 1, w = game.world;
+    const id = v.doi!.id, ten = v.doi!.ten, w = game.world;
+    let so = v.so ?? 1;
     if (!isHonSu()) return goi(game.mua(id), ta);
     const hang = (place: string) => hangAt(game.run!, w, place).flatMap((t) => t.hang).find((h) => h.item.id === id && h.con > 0);
     if (!hang(game.run!.place)) {
@@ -339,10 +370,14 @@ export function lamViec(game: Game, list: Viec[]): string[] {
       if (run.player.stones < h.gia) { out.push(`${ta}: không được. ${ten} ở ${w.place(noi.id).name} giá ${h.gia.toLocaleString('vi-VN')} kim hồn tệ, ngươi không đủ tiền.`); return false; }
       if (!toiNoi(noi.id, `Đi tới ${w.place(noi.id).name}, nơi có bán ${ten}`)) return false;
     }
+    // Không nói số món: "chi tối đa N kim" thì mua chừng ấy tiền; "hết" thì mua tới khi hết hàng hoặc hết tiền.
+    const gia = hang(game.run!.place)?.gia;
+    if (!v.so && v.tien && gia) so = Math.max(1, Math.floor(v.tien / gia + 1e-9));
+    else if (!v.so && v.tatCa) so = 99;
     let da = 0;
     for (; da < so && game.mua(id); da++);
     if (!da) return goi(false, ta);
-    out.push(da < so ? `Mua được ${da}/${so} ${ten}. ${game.message ?? ''}`.trim() : `${ta}.`);
+    out.push(!v.so && (v.tien || v.tatCa) ? `Mua được ${da} ${ten}.` : da < so ? `Mua được ${da}/${so} ${ten}. ${game.message ?? ''}`.trim() : `${ta}.`);
     return true;
   };
   for (let i = 0; i < list.length; i++) {
@@ -380,9 +415,15 @@ export function lamViec(game: Game, list: Viec[]): string[] {
       case 'hap_thu': ok = goi(game.absorb(true), ta); break;
       case 'bo_vong': ok = goi(game.absorb(false), ta); break;
       case 'mua': ok = muaViec(v, ta); break;
-      case 'bao_kho': ok = goi(game.layBaoKho(id, v.so ?? 1), ta); break;
+      case 'bao_kho': {
+        // "Dùng 500 kim điều động …": số món theo tiền chi; "tất cả": hết phần gia tộc còn chi được tháng này.
+        const kho = game.baoKho(), h = kho?.hang.find((x) => x.item.id === id);
+        const so = v.so ?? (h && v.tien ? Math.floor(v.tien / h.gia + 1e-9) : h && v.tatCa ? Math.floor(kho!.con / h.gia + 1e-9) : 1);
+        ok = goi(game.layBaoKho(id, Math.max(1, so)), ta);
+        break;
+      }
       case 'thuc_tinh': ok = goi(game.thucTinhViec('xem'), ta); break;
-      case 'dung': ok = goi(game.useItem(id, v.so ?? 1), ta); break;
+      case 'dung': ok = goi(game.useItem(id, v.so ?? (v.tatCa ? Math.max(1, game.run!.player.bag[id] ?? 0) : 1)), ta); break;
     }
     if (!ok) {
       // Bị trận, chuyện dọc đường cắt ngang giữa việc: xong việc ấy thì gõ lại, đi tiếp từ chỗ đang đứng.

@@ -219,7 +219,8 @@ export interface RunState {
   hv?: HocVienState;
   /** Hồn sư: chiến đội tự chọn, đồng đội mời từ bạn học (hoc_vien.ts). */
   doi?: DongDoi[];
-  /** Bảo khố gia tộc (core/the_chat.ts): [tháng (năm × 12), số kim gia tộc đã chi cho người chơi trong tháng ấy]. */
+  /** Bảo khố gia tộc (core/the_chat.ts): [tháng bắt đầu tính hạn mức (năm × 12), tổng số kim gia tộc đã chi từ tháng ấy];
+   *  hạn mức tháng chi không hết thì dồn sang tháng sau. */
   baoKho?: [number, number];
   /** Chuyến đi bị chặn giữa đường (sự kiện, phục kích): xử lý xong thì tự đi nốt tới đích (travel.ts diTiep). */
   diTiep?: { to: string; hoi?: boolean };

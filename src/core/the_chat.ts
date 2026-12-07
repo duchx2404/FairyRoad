@@ -1,9 +1,9 @@
 // Thể chất và bảo khố gia tộc (user 2026-12-07).
 // - Thể chất là căn cốt: cùng tinh thần lực quyết định niên hạn hồn hoàn chịu được (hon_su.ts gioiHan), tăng không trần.
-// - Tinh giao: rẻ vì người ta chỉ biết dùng cho chuyện phòng the; luyện hóa thì căn cốt tăng. Mỗi viên tốn thời gian,
+// - Tinh giao: rẻ vì người ta chỉ biết dùng cho chuyện phòng the; luyện hóa thì căn cốt tăng. Mỗi lần luyện một ngày,
 //   căn cốt càng cao thì mỗi viên tăng càng ít (vẫn lên mãi được, chỉ chậm dần).
 // - Bảo khố gia tộc: đích hệ, chi thứ của đại gia tộc nhờ người điều động từ bất kỳ đâu; không giới hạn số món, chỉ tính
-//   theo giá, gia tộc chi tối đa 500 kim hồn tệ mỗi tháng.
+//   theo giá, gia tộc cấp 500 kim hồn tệ mỗi tháng (chi thứ 200), tháng nào chi không hết thì dồn sang tháng sau.
 import { passTime } from './cultivation.ts';
 import { giveItem } from './events.ts';
 import type { ItemDef } from './game.ts';
@@ -17,11 +17,13 @@ import { ITEMS } from '../data/items.ts';
 
 /** Số ngày một năm (như html.ts years()). */
 export const NGAY_NAM = 365;
+/** Mỗi lần luyện hóa tinh giao mất ngần này ngày, bất kể niên hạn và số viên (user 2026-12-07). */
+export const LUYEN_NGAY = 1;
 
 /** Căn cốt một viên tinh giao thêm ở mức căn cốt hiện tại: mức của bậc × 10 / căn cốt (dưới 10 tính như 10). */
 export const canThem = (bac: number, can: number): number => (TINH_GIAO[bac]?.can ?? 0) * 10 / Math.max(10, can);
 
-/** Luyện hóa ngần này viên tinh giao (user 2026-12-07: cho luyện số lượng lớn): mỗi viên mất thời gian theo bậc, căn cốt tăng
+/** Luyện hóa ngần này viên tinh giao (user 2026-12-07: cho luyện số lượng lớn): mỗi lần mất một ngày (LUYEN_NGAY), căn cốt tăng
  *  từng viên một (càng cao càng ít), phần lẻ cộng dồn. Thọ nguyên cạn giữa chừng thì chỉ tính những viên đã luyện xong. */
 export function luyenTinhGiao(ctx: Ctx, item: ItemDef, so = 1): void {
   const { run } = ctx, p = run.player, hs = p.hs, t = TINH_GIAO[item.tinhGiao ?? -1];
@@ -29,8 +31,9 @@ export function luyenTinhGiao(ctx: Ctx, item: ItemDef, so = 1): void {
   const co = p.bag[item.id] ?? 0, n = Math.min(Math.max(1, Math.floor(so)), co);
   if (!(co > 0)) throw new PlayerError('Không có vật này.');
   ctx.outcome = { title: item.name, choice: n > 1 ? `Luyện hóa ${n} viên` : 'Luyện hóa', text: [], changes: [], items: [] };
-  const nam = t.ngay / NGAY_NAM;
-  const real = passTime(ctx, n * nam), xong = run.dead ? Math.min(n, Math.floor(real / nam + 1e-9)) : n;
+  // Mỗi lần luyện mất một ngày, bất kể niên hạn và số viên; thọ nguyên cạn giữa ngày thì chỉ tính phần đã luyện xong.
+  const nam = LUYEN_NGAY / NGAY_NAM;
+  const real = passTime(ctx, nam), xong = run.dead ? Math.min(n, Math.floor((n * real) / nam + 1e-9)) : n;
   giveItem(ctx, item.id, -n);
   if (!xong) return;
   const can0 = p.stats.can;
@@ -61,7 +64,11 @@ export interface HangKho { item: ItemDef; gia: number; block?: string }
 export interface BaoKho { toc: string; ten: string; /** Hạn mức tháng của người chơi. */ han: number; con: number; hang: HangKho[] }
 
 const thangNay = (run: RunState): number => Math.floor(run.year * 12 + 1e-9);
-const daChi = (run: RunState): number => (run.baoKho?.[0] === thangNay(run) ? run.baoKho[1] : 0);
+/** Hạn mức cộng dồn (user 2026-12-07): tháng nào chi không hết thì phần còn lại dồn sang tháng sau. run.baoKho = [tháng bắt đầu
+ *  tính, tổng đã chi từ đó]; chưa điều động lần nào thì tính từ tháng đầu kiếp. Bản lưu cũ ([tháng, đã chi trong tháng ấy]) đọc
+ *  theo cách này là cộng dồn từ tháng ấy. */
+const soKho = (run: RunState): [number, number] => run.baoKho ?? [Math.floor(run.began * 12 + 1e-9), 0];
+const conChi = (run: RunState): number => { const [tu, chi] = soKho(run); return roundTien(hanMuc(run) * Math.max(1, thangNay(run) - tu + 1) - chi); };
 /** Tên tộc gọn: "Thiên gia (Võ Hồn Điện)" → "Thiên gia". */
 const tenToc = (ten: string): string => ten.split(' (')[0];
 
@@ -69,11 +76,11 @@ const tenToc = (ten: string): string => ten.split(' (')[0];
 export function baoKho(run: RunState): BaoKho | undefined {
   const p = run.player, toc = p.hs?.toc ? TOC[p.hs.toc] : undefined;
   if (!toc || !['dich_he', 'chi_thu'].includes(p.origin.replace(/^hs:/, ''))) return undefined;
-  const han = hanMuc(run), con = roundTien(han - daChi(run));
+  const han = hanMuc(run), con = conChi(run);
   const busy = run.dead ? 'Kiếp này đã hết.' : run.active || run.battle ? 'Đang có việc dở.' : undefined;
   // Mọi món có giá (chợ, hồn đạo khí, tinh giao kể cả mười vạn năm), trừ hàng hắc thị.
   const hang = ITEMS.filter((i) => i.hs && i.gia && i.tiem !== 'hac').map((item): HangKho => {
-    const block = busy ?? (item.gia! > con ? `Tháng này gia tộc chỉ còn chi được ${tien(con)}.` : undefined);
+    const block = busy ?? (item.gia! > con ? `Gia tộc chỉ còn chi được ${tien(con)}.` : undefined);
     return { item, gia: item.gia!, ...(block && { block }) };
   });
   return { toc: p.hs!.toc!, ten: tenToc(toc.ten), han, con, hang };
@@ -86,13 +93,13 @@ export function layBaoKho(ctx: Ctx, id: string, so = 1): number {
   const h = info.hang.find((x) => x.item.id === id);
   if (!h) throw new PlayerError('Bảo khố gia tộc không có món này.');
   if (run.dead || run.active || run.battle) throw new PlayerError(h.block ?? 'Đang có việc dở.');
-  const thang = thangNay(run);
-  let chi = daChi(run), da = 0;
-  while (da < Math.max(1, so) && chi + h.gia <= hanMuc(run) + 1e-9) { chi = roundTien(chi + h.gia); da++; }
-  if (!da) throw new PlayerError(`Tháng này ${info.ten} chỉ còn chi được ${tien(info.con)}, không đủ cho ${h.item.name} (${tien(h.gia)}).`);
-  run.baoKho = [thang, chi];
+  // Số món lấy được tính thẳng (lấy hết có thể là hàng nghìn món); làm tròn tới đồng như khi cộng từng món.
+  const da = Math.min(Math.max(1, Math.floor(so)), Math.floor(info.con / h.gia + 1e-9));
+  if (!da) throw new PlayerError(`${info.ten} chỉ còn chi được ${tien(info.con)}, không đủ cho ${h.item.name} (${tien(h.gia)}).`);
+  const [tu, chi] = soKho(run);
+  run.baoKho = [tu, roundTien(chi + da * h.gia)];
   giveItem(ctx, id, da);
   // Như mua ở tiệm: chỉ ghi nhật ký, không mở hộp kết quả (lệnh gõ chữ làm tiếp việc sau).
-  addLog(ctx, `Người của ${info.ten} mang tới ${da} ${h.item.name}${da < so ? ' (tháng này gia tộc chỉ chi được chừng ấy)' : ''}. Tháng này gia tộc còn chi được ${tien(hanMuc(run) - chi)}.`);
+  addLog(ctx, `Người của ${info.ten} mang tới ${da} ${h.item.name}${da < so ? ' (gia tộc chỉ chi được chừng ấy)' : ''}. Gia tộc còn chi được ${tien(conChi(run))}.`);
   return da;
 }
