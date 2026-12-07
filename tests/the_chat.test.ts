@@ -9,7 +9,7 @@ import { gioiHan, ringLimit } from '../src/core/hon_su.ts';
 import { chuanNam, hieuLenh, lamViec } from '../src/core/lenh.ts';
 import type { Store } from '../src/core/save.ts';
 import { hsPos, type RunState } from '../src/core/state.ts';
-import { BAO_KHO_CHI_THU, BAO_KHO_THANG, canThem } from '../src/core/the_chat.ts';
+import { BAO_KHO_CHI_THU, BAO_KHO_THANG, canThem, NGAY_NAM } from '../src/core/the_chat.ts';
 import { tien } from '../src/core/tien.ts';
 import { World, type WorldDef } from '../src/core/world.ts';
 import { ITEMS } from '../src/data/items.ts';
@@ -79,7 +79,7 @@ test('tinh giao: rất rẻ ở tiệm thuốc (vạn năm 5 đồng), mười v
   const y = g.run!.year;
   assert.ok(g.useItem(TG), g.message);
   assert.equal(g.run!.player.stats.can, 11);
-  assert.ok(Math.abs(g.run!.year - y - 1 / 365) < 1e-9);
+  assert.ok(Math.abs(g.run!.year - y - 1 / NGAY_NAM) < 1e-9);
   assert.deepEqual(g.outcome?.changes.slice(0, 1), ['Căn cốt +1 (nay 11)']);
   // Càng cao càng chậm, nhưng vẫn lên mãi.
   assert.ok(canThem(2, 20) < canThem(2, 10) && canThem(2, 40) > 0);
@@ -97,7 +97,7 @@ test('tinh giao: rất rẻ ở tiệm thuốc (vạn năm 5 đồng), mười v
   for (const [id, so] of [[TG, 400], [TG10, 2500], ['hs_tinh_giao.1', 1]] as const) {
     const bon = gameAt(), y4 = (bon.run!.player.bag[id] = so, bon.run!.year);
     assert.ok(bon.useItem(id, so), bon.message);
-    assert.ok(Math.abs((bon.run!.year - y4) * 365 - 1) < 1e-6, `${id} × ${so}`);
+    assert.ok(Math.abs((bon.run!.year - y4) * NGAY_NAM - 1) < 1e-6, `${id} × ${so}`);
   }
   assert.match(lo.outcome!.changes[0], /^Căn cốt \+\d+ \(nay \d+\)$/);
   // Lệnh gõ chữ có số lượng.

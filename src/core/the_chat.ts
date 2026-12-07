@@ -15,8 +15,8 @@ import { ITEMS } from '../data/items.ts';
 
 // ---------- Tinh giao ----------
 
-/** Số ngày một năm (như html.ts years()). */
-export const NGAY_NAM = 365;
+/** Số ngày một năm: lịch 360 ngày, tháng 30 ngày (html.ts ngayThang, years()). */
+export const NGAY_NAM = 360;
 /** Mỗi lần luyện hóa tinh giao mất ngần này ngày, bất kể niên hạn và số viên (user 2026-12-07). */
 export const LUYEN_NGAY = 1;
 

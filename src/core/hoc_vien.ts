@@ -192,7 +192,7 @@ export function diHoc(ctx: Ctx, cach: 'cong' | 'phi' | 'khong'): void {
 }
 /** Thời gian đi đường đọc được: ngày, tháng, năm. */
 export const thoiGian = (y: number): string =>
-  y < 1 / 12 ? `${Math.max(1, Math.round(y * 365))} ngày` : y < 1 ? `${Math.round(y * 12)} tháng` : `${(Math.round(y * 10) / 10).toLocaleString('vi-VN')} năm`;
+  y < 1 / 12 ? `${Math.max(1, Math.round(y * 360))} ngày` : y < 1 ? `${Math.round(y * 12)} tháng` : `${(Math.round(y * 10) / 10).toLocaleString('vi-VN')} năm`;
 
 export function thoiHoc(ctx: Ctx): void {
   const { run, world } = ctx, hv = run.hv;

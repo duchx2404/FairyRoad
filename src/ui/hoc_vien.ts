@@ -5,7 +5,7 @@ import { gioiHan } from '../core/hon_su.ts';
 import { age, type RunState } from '../core/state.ts';
 import { TEN_HUONG, type HonThuDef } from '../data/hon_su/kieu.ts';
 import { REALMS } from '../data/realms.ts';
-import { btn, esc, season, years } from './html.ts';
+import { btn, esc, ngayThang, years } from './html.ts';
 
 const fmt = (n: number): string => Math.round(n).toLocaleString('vi-VN');
 
@@ -13,7 +13,7 @@ const fmt = (n: number): string => Math.round(n).toLocaleString('vi-VN');
 export function hocVienSection(game: Game, run: RunState): string {
   const world = game.world, hv = run.hv, d = hocVienAt(world, run.place);
   if (hv && hv.place !== run.place) {
-    return `<section><h2>Học viện</h2><p>Ngươi đang học ${TEN_BAC[hv.bac]} ở <b>${esc(world.place(hv.place).name)}</b>.</p><p class="sub">Rời trường từ ${season(hv.seen)}. Vắng bao lâu cũng giữ tên; về trường thì tu nhanh hơn và nhờ thầy được.</p></section>`;
+    return `<section><h2>Học viện</h2><p>Ngươi đang học ${TEN_BAC[hv.bac]} ở <b>${esc(world.place(hv.place).name)}</b>.</p><p class="sub">Rời trường từ ${ngayThang(hv.seen)}. Vắng bao lâu cũng giữ tên; về trường thì tu nhanh hơn và nhờ thầy được.</p></section>`;
   }
   if (!d) return hv ? '' : diHocSection(game);
   if (!hv) {
@@ -28,7 +28,7 @@ export function hocVienSection(game: Game, run: RunState): string {
     return `${s}</section>`;
   }
   // Đang học ở đây.
-  let s = `<section><h2>${esc(d.fac.name)}</h2><p>Ngươi đang học ${TEN_BAC[hv.bac]}${hv.cong ? ' (công độc sinh)' : ''} từ ${season(hv.vao)}, ra trường năm ${TUOI_RA[hv.bac]} tuổi (còn ${years(Math.max(0, TUOI_RA[hv.bac] - age(run)))}).</p>`;
+  let s = `<section><h2>${esc(d.fac.name)}</h2><p>Ngươi đang học ${TEN_BAC[hv.bac]}${hv.cong ? ' (công độc sinh)' : ''} từ ${ngayThang(hv.vao)}, ra trường năm ${TUOI_RA[hv.bac]} tuổi (còn ${years(Math.max(0, TUOI_RA[hv.bac] - age(run)))}).</p>`;
   s += `<p class="sub">Tu luyện ở trường nhanh hơn. Đi xa bao lâu cũng vẫn giữ tên.</p>${btn('hvthoi', 'Xin thôi học', !!run.active || !!run.battle)}</section>`;
   s += thaySection(game, run);
   s += xepHangSection(game, run);
