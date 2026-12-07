@@ -103,7 +103,8 @@ export function nhapHocInfo(run: RunState, world: World): NhapHoc | undefined {
   else if (run.hv) block = `Ngươi đang học ở ${world.place(run.hv.place).name}, phải xin thôi học trước.`;
   else if (!bac) block = `Học viện này nhận ${tuoi}, cấp tối thiểu ${CAP_VAO[d.tu]}${d.den > d.tu ? ` (trung cấp từ cấp ${CAP_VAO[d.den]})` : ''}; ngươi ${Math.floor(a)} tuổi, cấp ${lv}.`;
   else if (d.fac.name === SU_LAI_KHAC && a >= SLK_TUOI) block = `Sử Lai Khắc chỉ nhận người dưới ${SLK_TUOI} tuổi.`;
-  else if (HOANG_GIA.includes(d.fac.name) && !['chi_thu', 'dich_he'].includes(p.origin) && lv < HG_THIEN_TAI)
+  // Kiếp hồn sư lưu xuất thân dạng "hs:chi_thu", "hs:dich_he".
+  else if (HOANG_GIA.includes(d.fac.name) && !['chi_thu', 'dich_he'].includes(p.origin.replace(/^hs:/, '')) && lv < HG_THIEN_TAI)
     block = `Học viện hoàng gia chỉ nhận con nhà gia tộc, người ngoài phải là thiên tài (từ cấp ${HG_THIEN_TAI}).`;
   else if (p.stones < phi) block = `Học phí ${phi} kim hồn tệ một năm, ngươi không đủ.`;
   const congBlock = block && !block.startsWith('Học phí') ? block : bac !== 1 ? 'Chỉ học viện sơ cấp nhận công độc sinh.' : undefined;

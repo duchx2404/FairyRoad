@@ -22,7 +22,7 @@ import type { Huong } from '../data/hon_su/kieu.ts';
 import { banCot, banCotBlock, dangMac, hacCot, hangAt, mac, macBlock, mua, muaCot, thao, type CotBan } from './cho.ts';
 import { roundTien } from './tien.ts';
 import { dangKy, dauHonInfo, khieuChien, lenDai, thachBlock, type DauHonInfo } from './dau_hon.ts';
-import { doiCong, giaNhap, hoSanInfo, khoTong, lamViec, nhoHoSan, roiTong, thangBac, thangBlock, tongInfo, viecList, type DoiHang, type HoSanInfo, type TongInfo, type Viec, type ViecId } from './tong_hs.ts';
+import { doiCong, ghiTenLucSinh, giaNhap, hoSanInfo, khoTong, lamViec, nhoHoSan, roiTong, thangBac, thangBlock, tongInfo, viecList, type DoiHang, type HoSanInfo, type TongInfo, type Viec, type ViecId } from './tong_hs.ts';
 import { chungKien, GIAI_DOC_TIME, giaiDoc, giaiDocInfo, haiThanInfo, mocTai, mocXem, nhanHaiThan, tangTuongTu, thatQuaiInfo, tuLapDoi, tuongTuInfo, vaoThatQuai, XEM_TIME } from './truyen.ts';
 import type { MocDef } from '../data/hon_su/dau_la_1.ts';
 import { CAU_TU_TIME, cauTu, cauTuBlock, doiDiCung, ketBlock, ketDaoLu, quaBlock, tangQua } from './dao_lu.ts';
@@ -198,6 +198,8 @@ export class Game {
     const run = createRun(o, this.world);
     discover(run, this.world, run.place);
     syncWorld(this.ctx(run));
+    // Đích hệ của tộc giữ tông: sinh ra đã có tên trong tông.
+    if (run.player.hs) ghiTenLucSinh(this.ctx(run));
     setup?.(run);
     this.message = undefined;
     this.commit(run);

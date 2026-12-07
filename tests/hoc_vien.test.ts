@@ -139,6 +139,8 @@ test('cao cấp: Sử Lai Khắc dưới 13 tuổi từ cấp 25; hoàng gia ng�
   assert.equal(g.run!.player.stones, 112, 'cao cấp có học bổng, không học phí');
   assert.ok(gameAt(TD, { tuoi: 14, cap: 27 }).nhapHocInfo()?.block?.includes('gia tộc'));
   assert.equal(gameAt(TD, { tuoi: 14, cap: 31 }).nhapHocInfo()?.block, undefined);
+  // Con nhà gia tộc (xuất thân lưu như kiếp thật "hs:chi_thu", "hs:dich_he") vào hoàng gia không cần cấp 30.
+  for (const xt of ['hs:chi_thu', 'hs:dich_he']) assert.equal(gameAt(TD, { tuoi: 14, cap: 27, setup: (run) => { run.player.origin = xt; } }).nhapHocInfo()?.block, undefined, xt);
 });
 
 test('thầy dẫn săn: chỉ khi ở bình cảnh, không quá sức thầy, trận không mất mạng, thắng thì có đúng hồn hoàn đã chọn', () => {

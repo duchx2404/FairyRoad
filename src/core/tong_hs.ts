@@ -79,7 +79,8 @@ export function tongInfo(run: RunState, world: World): TongInfo | undefined {
   if (!d) return undefined;
   if (t?.fac === d.fac.id) return { d, member: true };
   const lv = hsLevel(p.realm, p.stage), toc = p.hs?.toc && TOC[p.hs.toc]?.seat === d.fac.name;
-  const cach = d.loai === 'vhd' ? 'vhd' : d.loai === 'tam_tong' ? (toc ? 'toc' : 'khach') : 'khao';
+  // Người trong tộc của tông (thượng tam tông; Thiên gia với Võ Hồn Điện, user 2026-12-07) vào thẳng, không xét cấp.
+  const cach = toc && d.loai !== 'thuong' ? 'toc' : d.loai === 'vhd' ? 'vhd' : d.loai === 'tam_tong' ? 'khach' : 'khao';
   let block: string | undefined;
   if (run.dead) block = 'Kiếp này đã hết.';
   else if (run.active || run.battle) block = 'Đang có việc dở.';
@@ -107,7 +108,20 @@ export function giaNhap(ctx: Ctx): void {
     startBattle(ctx, { cause: { by: 'tong_hs', viec: 'khao', cong: 0, fac: d.fac.id }, foes: [foe], lethal: false, noFlee: true });
     return;
   }
-  vao(ctx, d, info.cach === 'khach', info.cach === 'toc' && run.player.origin === 'dich_he' ? 1 : 0);
+  // Đích hệ vào từ bậc 1 (nội môn; Võ Hồn Điện là Chấp sự). Kiếp hồn sư lưu xuất thân dạng "hs:dich_he".
+  const dichHe = run.player.origin.replace(/^hs:/, '') === 'dich_he';
+  vao(ctx, d, info.cach === 'khach', info.cach === 'toc' && dichHe ? 1 : 0);
+}
+/** Đích hệ của tộc giữ một tông (thượng tam tông; Thiên gia với Võ Hồn Điện) sinh ra đã có tên trong tông, bậc 1
+ *  (user 2026-12-07). Gọi lúc tạo kiếp; tông đã bị diệt thì thôi. Chi thứ vẫn tự về tộc ghi tên. */
+export function ghiTenLucSinh(ctx: Ctx): void {
+  const { run, world } = ctx, p = run.player, toc = p.hs?.toc ? TOC[p.hs.toc] : undefined;
+  if (!toc || run.tong || p.origin.replace(/^hs:/, '') !== 'dich_he') return;
+  const d = tongAt(world, run.home ?? run.place);
+  if (!d || d.loai === 'thuong' || d.fac.name !== toc.seat) return;
+  run.tong = { fac: d.fac.id, bac: 1, congHien: 0, congTich: 0, vao: run.year, luong: 0 };
+  if (d.loai === 'vhd') run.flags.vo_hon_dien = true; // cờ cho các sự kiện đã viết (lô 2)
+  addLog(ctx, `Sinh ra trong dòng chính ${toc.ten}: từ nhỏ đã có tên trong ${d.fac.name}, bậc ${tenBac(run.tong, world)}.`, 'mark');
 }
 function vao(ctx: Ctx, d: TongDef, khach: boolean, bac: number): void {
   const { run } = ctx;

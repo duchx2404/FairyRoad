@@ -10,7 +10,7 @@ import { fromSeed } from '../src/core/rng.ts';
 import type { Store } from '../src/core/save.ts';
 import { hsPos, type RunState } from '../src/core/state.ts';
 import { thucTinh, type Ring } from '../src/core/thuc_tinh.ts';
-import { CAN_TONG, HO_SAN_CONG, tongAt, VIEC_MOI_KY } from '../src/core/tong_hs.ts';
+import { CAN_TONG, HO_SAN_CONG, tenBac, tongAt, VIEC_MOI_KY } from '../src/core/tong_hs.ts';
 import { World, type WorldDef } from '../src/core/world.ts';
 import { ITEMS } from '../src/data/items.ts';
 import { useRules } from '../src/data/realms.ts';
@@ -78,7 +78,8 @@ test('thượng tam tông: người trong tộc vào thẳng (đích hệ từ n
   const toc = gameAt(HT, { setup: (run) => { run.player.hs!.toc = 'duong'; } });
   assert.ok(toc.giaNhap(), toc.message);
   assert.deepEqual([toc.run!.tong?.bac, toc.run!.tong?.khach], [0, undefined]);
-  const dh = gameAt(HT, { setup: (run) => { run.player.hs!.toc = 'duong'; run.player.origin = 'dich_he'; } });
+  // Xuất thân lưu như kiếp thật ("hs:dich_he").
+  const dh = gameAt(HT, { setup: (run) => { run.player.hs!.toc = 'duong'; run.player.origin = 'hs:dich_he'; } });
   dh.giaNhap();
   assert.equal(dh.run!.tong?.bac, 1);
   assert.ok(gameAt(HT, { cap: 40 }).tongInfo()?.block?.includes('khách khanh'));
@@ -90,6 +91,41 @@ test('thượng tam tông: người trong tộc vào thẳng (đích hệ từ n
   assert.equal(tai.run!.tong?.khach, true);
   assert.ok(tai.thangBlock()?.includes('Khách khanh'));
   assert.equal(tai.viecList().length, 0, 'khách khanh không nhận việc');
+});
+
+test('Thiên gia là người trong tộc của Võ Hồn Điện: vào thẳng không xét cấp; đích hệ từ Chấp sự, chi thứ từ Hồn sư phục vụ', () => {
+  const dh = gameAt(VHD, { cap: 5, setup: (run) => { run.player.hs!.toc = 'thien'; run.player.origin = 'hs:dich_he'; } });
+  const info = dh.tongInfo()!;
+  assert.deepEqual([info.cach, info.block], ['toc', undefined]);
+  assert.ok(dh.giaNhap(), dh.message);
+  assert.deepEqual([dh.run!.tong?.bac, dh.run!.tong?.khach, dh.run!.flags.vo_hon_dien], [1, undefined, true]);
+  assert.equal(tenBac(dh.run!.tong!, W), 'Chấp sự');
+  const ct = gameAt(TD, { cap: 5, setup: (run) => { run.player.hs!.toc = 'thien'; run.player.origin = 'hs:chi_thu'; } });
+  assert.ok(ct.giaNhap(), ct.message);
+  assert.equal(tenBac(ct.run!.tong!, W), 'Hồn sư phục vụ');
+  // Người ngoài vẫn từ cấp 21.
+  assert.match(gameAt(VHD, { cap: 5 }).tongInfo()?.block ?? '', /cấp 21/);
+});
+
+test('đích hệ của tộc giữ tông sinh ra đã có tên trong tông (bậc 1); chi thứ và tộc không giữ tông thì không', () => {
+  const tim = (xt: string, tocs: string[]) => Array.from({ length: 4000 }, (_, i) => `sinh${i}`).find((s) => { const t = thucTinh(s, W); return t.xt === xt && tocs.includes(t.hs.toc ?? ''); })!;
+  for (const toc of ['thien', 'duong', 'ninh', 'ngoc']) {
+    const seed = tim('dich_he', [toc]);
+    if (!seed) continue;
+    const g = new Game({ store: new Mem(), world: W, events: [], items: ITEMS });
+    g.newRun({ seed, name: 'Thử', gender: 'nam' });
+    const t = g.run!.tong, d = t && tongAt(W, g.run!.home!);
+    assert.ok(t && d && t.fac === d.fac.id, `${toc}: có tên trong tông`);
+    assert.equal(t!.bac, 1);
+    assert.equal(tenBac(t!, W), toc === 'thien' ? 'Chấp sự' : 'Nội môn');
+    assert.ok(g.run!.log.some((l) => l.text.startsWith('Sinh ra trong dòng chính')));
+    if (toc === 'thien') assert.equal(g.run!.flags.vo_hon_dien, true);
+  }
+  for (const [xt, tocs] of [['chi_thu', ['thien', 'duong', 'ninh', 'ngoc']], ['dich_he', ['doc_co', 'doi', 'chu']]] as const) {
+    const g = new Game({ store: new Mem(), world: W, events: [], items: ITEMS });
+    g.newRun({ seed: tim(xt, [...tocs]), name: 'Thử', gender: 'nam' });
+    assert.equal(g.run!.tong, undefined, `${xt} ${g.run!.player.hs!.toc}: chưa có tên`);
+  }
 });
 
 test('Võ Hồn Điện: vào ở phân điện từ cấp 21, đặt cờ cho sự kiện, bổng lộc theo chức; cờ cũ từ sự kiện được ghi tên Hồn sư phục vụ', () => {
