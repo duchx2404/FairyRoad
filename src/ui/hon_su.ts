@@ -204,9 +204,12 @@ export function thucTinhSection(game: Game, run: RunState): string {
   if (!t) return '';
   if (!t.mo) return `<section><h2>Lễ thức tỉnh</h2><p class="sub">Năm tuổi: sang năm (năm ${Math.ceil(run.player.born + TUOI_THUC)}), sáu tuổi, mới làm lễ thức tỉnh võ hồn. Năm nay chuẩn bị: đi lại, dò xét, học hỏi.</p></section>`;
   if (!t.daXem) return `<section><h2>Lễ thức tỉnh</h2><p>Sáu tuổi: chấp sự Võ Hồn Điện làm lễ thức tỉnh võ hồn cho ngươi.</p>${btn('thuctinh', 'Thức tỉnh', !!t.block, !t.block, 'xem', t.block)}${t.block ? `<p class="sub">${esc(t.block)}</p>` : ''}</section>`;
-  const v = voHon(t.vh), hop = v ? v.hop.map((h) => TEN_HUONG[h]).join(', ') : '';
+  const v = voHon(t.vh), v2 = t.vh2 ? voHon(t.vh2) : undefined;
+  // Loại và hướng hợp; có song sinh thì mỗi võ hồn một dòng, kèm tên (user 2026-12-07).
+  const loai = (x: VoHonDef): string => `${TEN_NHOM[x.nhom]}; hợp ${x.hop.map((h) => TEN_HUONG[h]).join(', ')}.`;
+  const loaiHtml = v ? `<p class="sub">${v2 ? `${esc(v.ten)}: ${loai(v).toLowerCase()}<br>Song sinh ${esc(v2.ten)}: ${loai(v2).toLowerCase()}` : loai(v)}</p>` : '';
   const rows = t.mua.map((m) => `<li><span>${esc(m.ten)} <span class="sub">${TEN_PHAM[m.pham]}, ${tien(m.gia)}</span></span><span class="acts doc">${btn('thuctinh', 'Mua', !!m.block, false, `mua:${m.id}`, m.block)}</span></li>`).join('');
-  return `<section><h2>Lễ thức tỉnh</h2><p>${esc(moTa(t.vh, t.tt, t.vh2))}</p>${v ? `<p class="sub">${TEN_NHOM[v.nhom]}; hợp ${esc(hop)}.</p>` : ''}
+  return `<section><h2>Lễ thức tỉnh</h2><p>${esc(moTa(t.vh, t.tt, t.vh2))}</p>${loaiHtml}
     <p class="sub">Chưa ưng thì đổi (lần nào cũng ra võ hồn khác) hoặc mua võ hồn khác; ưng thì nhận. Nhận rồi mới có hồn lực.</p>
     ${btn('thuctinh', 'Nhận võ hồn này', !!t.block, !t.block, 'nhan', t.block)}${btn('thuctinh', 'Đổi võ hồn', !!t.block, false, 'doi', t.block)}</section>
   <section><details><summary><b>Mua võ hồn</b> <span class="sub">có ${esc(tien(t.coTien))}; Phổ thông 10, Ưu tú 50, Cực phẩm 200, Đỉnh cấp 1.000 kim</span></summary><ul>${rows}</ul></details></section>`;
