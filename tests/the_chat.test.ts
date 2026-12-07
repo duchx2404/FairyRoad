@@ -54,6 +54,18 @@ test('thể chất là căn cốt: mỗi điểm hơn kém 10 là ±5% niên h�
   assert.equal(gioiHan(p, 5, 12000), Math.round(ringLimit(5) * 1.2));
   assert.equal(gioiHan(p, 5, 12000, true), Math.round(ringLimit(5) * 1.5), 'hiến tế: chỉ xét thân');
   assert.equal(10 + ttlCanh(p.realm) + 4, p.stats.than + ttlCanh(p.realm), 'mức thường của hồn: chỉ số 10 cộng phần theo cảnh giới');
+  // Không nói niên hạn (số hiện ra, gợi ý): một số xét cả hai bên. Căn cốt 500, vòng 1: thân chịu tới hơn vạn năm,
+  // tinh thần lực không giữ nổi vạn năm thì an toàn tới 9.999; tinh thần lực đủ thì tới bên thấp hơn.
+  p.stats.can = 500;
+  p.stats.than = 10;
+  assert.ok(gioiHan(p, 1, 0) > 10000);
+  assert.equal(gioiHan(p, 1), 9999);
+  assert.ok(gioiHan(p, 1, 9999) >= 9999 && gioiHan(p, 1, 10000) < 10000, 'hấp thu thật vẫn xét theo niên hạn');
+  p.stats.than = 10 + 1000;
+  assert.equal(gioiHan(p, 1), gioiHan(p, 1, 0), 'tinh thần lực dư thì căn cốt là bên chặn');
+  p.stats.than = 10 + 480;
+  assert.equal(gioiHan(p, 1), gioiHan(p, 1, 10000));
+  assert.ok(gioiHan(p, 1) >= 10000 && gioiHan(p, 1) < gioiHan(p, 1, 0), 'tinh thần lực giữ được vạn năm nhưng thấp hơn thân');
 });
 
 test('tinh giao: rất rẻ ở tiệm thuốc (vạn năm 5 đồng), mười vạn năm không bán; luyện hóa mất thời gian, căn cốt tăng, càng cao càng chậm', () => {

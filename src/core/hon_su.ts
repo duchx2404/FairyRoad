@@ -53,7 +53,8 @@ export const RING_LIMIT = [423, 764, 1760, 5000, 12000, 20000, 50000, 100000, 10
 export const ringLimit = (k: number): number => RING_LIMIT[Math.min(k, RING_LIMIT.length) - 1];
 /** Thể chất (căn cốt) và tinh thần lực quyết định niên hạn chịu được (user 2026-12-07): mỗi điểm căn cốt hơn kém 10 là ±5%
  *  giới hạn an toàn, không trần; hồn hoàn từ vạn năm thì lấy bên yếu hơn giữa thân (căn cốt) và hồn (tinh thần lực so với
- *  mức thường của cảnh giới: chỉ số 10 cộng phần theo cảnh giới). Đề xuất, đo lại bằng bot. */
+ *  mức thường của cảnh giới: chỉ số 10 cộng phần theo cảnh giới). Không truyền nam thì trả niên hạn cao nhất an toàn,
+ *  đã xét cả hai bên. Đề xuất, đo lại bằng bot. */
 export const THE_CHAT_K = 0.05;
 /** hienTe: hồn hoàn hồn thú tự nguyện hiến tế không mang oán niệm, chỉ xét thân (căn cốt). */
 export function gioiHan(p: Player, k: number, nam?: number, hienTe = false): number {
@@ -61,7 +62,12 @@ export function gioiHan(p: Player, k: number, nam?: number, hienTe = false): num
   const than = Math.max(0.3, 1 + THE_CHAT_K * (p.stats.can - 10));
   const hon = Math.max(0.3, 1 + THE_CHAT_K * (tinhThan(p).tong - 10 - ttlCanh(p.realm)));
   const thanLim = Math.round(base * than);
-  return !hienTe && (nam ?? thanLim) >= 10000 ? Math.round(base * Math.min(than, hon)) : thanLim;
+  if (hienTe || thanLim < 10000) return thanLim;
+  const vanLim = Math.round(base * Math.min(than, hon));
+  if (nam !== undefined) return nam >= 10000 ? vanLim : thanLim;
+  // Chưa biết niên hạn (số hiện ra, niên hạn gợi ý): niên hạn cao nhất hấp thu an toàn, xét cả hai bên (user 2026-12-07):
+  // tinh thần lực giữ được từ vạn năm thì tới mức thấp hơn của hai bên; không giữ nổi thì chỉ tới dưới vạn năm.
+  return vanLim >= 10000 ? vanLim : 9999;
 }
 /** Người nhiều nhất chín hồn hoàn (dãy chính). */
 export const MAX_RINGS = 9;

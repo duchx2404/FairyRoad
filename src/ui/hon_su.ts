@@ -100,10 +100,9 @@ export function hsCultTab(run: RunState, world: World, xacNhanChoiLai = false): 
 function gioiHanDong(run: RunState): string {
   const p = run.player, k = (p.hs?.rings.length ?? 0) + 1;
   if (k > MAX_RINGS) return '';
-  // than: chỉ xét căn cốt (hồn hoàn dưới vạn năm); hon: hồn hoàn từ vạn năm, xét cả tinh thần lực.
-  const than = gioiHan(p, k, 0), hon = gioiHan(p, k, 10000);
-  const an = hon >= than ? than : hon >= 10000 ? hon : Math.min(than, 9999);
-  return `<span class="sub">: vòng ${k} hấp thu an toàn tới <b>${fmt(an)}</b> năm${than >= 10000 && hon < than ? `; thân chịu tới ${fmt(than)} năm, nhưng từ vạn năm phải xét tinh thần lực, chỉ giữ được ${fmt(hon)} năm` : ''}</span>`;
+  // Một số đã xét cả căn cốt và tinh thần lực (gioiHan); tinh thần lực là bên chặn thì nói một câu ngắn.
+  const an = gioiHan(p, k), chan = an < gioiHan(p, k, 0);
+  return `<span class="sub">: vòng ${k} hấp thu an toàn tới <b>${fmt(an)}</b> năm${chan ? ' (tinh thần lực chặn lại)' : ''}</span>`;
 }
 
 /** Mục hồn đan (thẻ Tu luyện): chỉ hiện từ cấp 95, hoặc khi đã có hồn đan. */
