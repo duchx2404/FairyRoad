@@ -23,7 +23,7 @@ import { banCot, banCotBlock, dangMac, hacCot, hangAt, mac, macBlock, mua, muaCo
 import { roundTien } from './tien.ts';
 import { dangKy, dauHonInfo, khieuChien, lenDai, thachBlock, type DauHonInfo } from './dau_hon.ts';
 import { doiCong, ghiTenLucSinh, giaNhap, hoSanInfo, khoTong, lamViec, nhoHoSan, roiTong, thangBac, thangBlock, tongInfo, viecList, type DoiHang, type HoSanInfo, type TongInfo, type Viec, type ViecId } from './tong_hs.ts';
-import { chungKien, GIAI_DOC_TIME, giaiDoc, giaiDocInfo, haiThanInfo, mocTai, mocXem, nhanHaiThan, tangTuongTu, thatQuaiInfo, tuLapDoi, tuongTuInfo, vaoThatQuai, XEM_TIME } from './truyen.ts';
+import { chungKien, datLaiTruyen, GIAI_DOC_TIME, giaiDoc, giaiDocInfo, haiThanInfo, mocTai, mocXem, nhanHaiThan, tangTuongTu, thatQuaiInfo, tuLapDoi, tuongTuInfo, vaoThatQuai, XEM_TIME } from './truyen.ts';
 import type { MocDef } from '../data/hon_su/dau_la_1.ts';
 import { CAU_TU_TIME, cauTu, cauTuBlock, doiDiCung, ketBlock, ketDaoLu, quaBlock, tangQua } from './dao_lu.ts';
 import { apBanDo } from './bien_co.ts';
@@ -120,6 +120,7 @@ export class Game {
       this.message = `Kiếp cũ thuộc thế giới khác, bản gốc được giữ ở ${LOST}.`;
     }
     apBanDo(this.world, this.run);
+    if (this.run) datLaiTruyen(this.run);
   }
 
   private fits(run: RunState): boolean {

@@ -217,6 +217,16 @@ export function tinOf(run: RunState, m: MocDef, at = tinAt(m)): string | undefin
   return s && dien(run, s, at);
 }
 
+/** Lúc tải bản lưu: đặt lại cấp, tên, nơi ở của nhân vật truyện còn sống theo năm hiện tại, để sửa bảng truyện (như cấp Tiểu Vũ)
+ *  hiện ngay, không phải chờ thời gian trôi (user 2026-12-07). Chỉ dat(): cùng năm thì không đổi gì khác (không chết, không tin). */
+export function datLaiTruyen(run: RunState): void {
+  if (!run.truyen) return;
+  for (const d of NHAN_VAT) {
+    const n = run.npcs[nvId(d.id)];
+    if (n?.alive) dat(run, n, d, run.year);
+  }
+}
+
 /** Cả tuyến truyện bắt kịp năm hiện tại. Gọi từ syncWorld của thế giới hồn sư. */
 export function truyenSync(ctx: Ctx): void {
   const { run } = ctx;

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { Game } from '../src/core/game.ts';
 import { peopleAt } from '../src/core/people.ts';
-import type { Store } from '../src/core/save.ts';
+import { save, type Store } from '../src/core/save.ts';
 import type { RunState } from '../src/core/state.ts';
 import { voHon } from '../src/core/thuc_tinh.ts';
 import { capAt, giuVai, hinhNv, mocTai, NV, nvId, vhOf } from '../src/core/truyen.ts';
@@ -395,4 +395,19 @@ test('Đại tái 1008: bán kết gặp Thất Quái, chung kết gặp Hoàng 
   g.rest(1);
   assert.equal(tin(g, 'Chiến đội của Thử vô địch'), 1);
   assert.equal(tin(g, 'Võ Hồn Điện định bắt Tiểu Vũ'), 0, 'không có lễ trao giải của Sử Lai Khắc');
+});
+
+test('Tiểu Vũ: nữ, tiên thiên mãn hồn lực (cấp 10 năm 1000); bản lưu cũ còn cấp cũ thì tải lại là theo bảng truyện ngay', () => {
+  const store = new Mem(), g = new Game({ store, world: W, events: [] });
+  g.newRun({ seed: 'truyen1', name: 'Thử', gender: 'nam' });
+  assert.equal(capAt(NV.get('tieu_vu')!, 1000), 10);
+  g.rest(0.1);
+  const n = g.run!.npcs[nvId('tieu_vu')], dung = hsLevel(n.realm, n.stage);
+  assert.deepEqual([n.gender, dung], ['nu', Math.floor(capAt(NV.get('tieu_vu')!, g.run!.year))]);
+  assert.ok(dung >= 10);
+  // Bản lưu cũ: cấp 8 lúc bảng truyện còn ghi 8.
+  Object.assign(n, hsPos(8));
+  save(store, g.run!);
+  const lai = new Game({ store, world: W, events: [] }).run!.npcs[nvId('tieu_vu')];
+  assert.equal(hsLevel(lai.realm, lai.stage), dung);
 });
