@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { Game } from '../src/core/game.ts';
 import type { Store } from '../src/core/save.ts';
 import { createRun, type NpcState, type RunState } from '../src/core/state.ts';
-import { A_NGAN, GIU_CAU, heThong, heThongNv, honANgan, lenhTroChuyen, TRAN_NAM, troChuyenBlock } from '../src/core/tro_chuyen.ts';
+import { A_NGAN, GIU_CAU, heThong, heThongNv, honANgan, lenhTroChuyen, locCuChi, TRAN_NAM, troChuyenBlock } from '../src/core/tro_chuyen.ts';
 import { boHinhTa, hinhNv, hinhTa, nvId } from '../src/core/truyen.ts';
 import { World, type WorldDef } from '../src/core/world.ts';
 import { ITEMS } from '../src/data/items.ts';
@@ -74,6 +74,11 @@ test('hồ sơ đóng vai: tính cách nguyên tác, điều giữ kín, luật 
   assert.match(s, /ĐIỀU GIỮ KÍN/);
   assert.match(s, /không dùng "mình", "tớ", "cậu"/);
   assert.match(s, /ĐỜI MÌNH[^\n]*Tinh Đấu Đại Sâm Lâm/);
+  // Năm 1000 nàng còn đang đi đường, không nhà; chỗ đang đứng không phải quê (user 2026-12-07).
+  assert.match(s, /không có nhà, không có người thân/);
+  assert.match(s, /không phải quê nhà/);
+  // Lời kể cử chỉ lộ "tai thỏ" thì bỏ vế ấy.
+  assert.equal(locCuChi(run, TV, 'Tiểu Vũ nghiêng đầu, đôi tai thỏ trên đầu khẽ động đậy.'), 'Tiểu Vũ nghiêng đầu.');
   // Chuyện trong game đã qua có mình dự: sang năm 1001, Tiểu Vũ biết chuyện ở Nặc Đinh với Đường Tam.
   run.year = 1001.5;
   run.truyen!.tin.push('nac_dinh');

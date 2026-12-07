@@ -23,13 +23,15 @@ export const bo = (s: string): string => s.normalize('NFD').replace(/[̀-ͯ]/g, 
   .replace(/[^a-z0-9.,\s]/g, ' ').replace(/\s+/g, ' ').trim();
 
 export type LenhId = 'di' | 'tim' | 'lam_quen' | 'luan_ban' | 'tang_qua' | 'moi_doi' | 'ket_dao_lu' | 'giai_doc' | 'tu_luyen' | 'tinh_duong'
-  | 'san' | 'nho_san' | 'do_xet' | 'nhap_hoc' | 'gia_nhap' | 'hap_thu' | 'bo_vong' | 'mua' | 'bao_kho' | 'thuc_tinh' | 'dung' | 'ky_tuc';
+  | 'san' | 'nho_san' | 'do_xet' | 'nhap_hoc' | 'gia_nhap' | 'hap_thu' | 'bo_vong' | 'mua' | 'bao_kho' | 'thuc_tinh' | 'dung' | 'ky_tuc' | 'cho';
 type Can = 'noi' | 'nguoi' | 'vat' | 'tuy';
 /** Động từ (đã bỏ dấu), việc, loại đối tượng cần. Cụm dài xét trước. */
 const DONG_TU: [string[], LenhId, Can][] = [
   // "Nhờ thầy A giúp săn hồn thú B": chữ "nhờ" đứng đầu; câu không có chữ săn thì bỏ "nhờ" mà hiểu lại.
   [['nho'], 'nho_san', 'tuy'],
   [['thuc tinh vo hon', 'thuc tinh', 'lam le thuc tinh'], 'thuc_tinh', 'tuy'],
+  // "Chờ / đợi Tiểu Vũ đi qua": đứng yên chờ người ấy tới chỗ mình (chữ "chờ" bỏ dấu trùng "cho" nên xét riêng ở hieuLenh).
+  [['cho doi', 'doi', 'don duong', 'rinh'], 'cho', 'nguoi'],
   [['lam quen', 'ket ban', 'chao hoi', 'bat chuyen', 'tro chuyen', 'noi chuyen', 'chao'], 'lam_quen', 'nguoi'],
   [['luan ban', 'so tai', 'ty thi', 'so chieu'], 'luan_ban', 'nguoi'],
   [['tang qua', 'bieu qua', 'tang'], 'tang_qua', 'nguoi'],
@@ -52,7 +54,7 @@ const DONG_TU: [string[], LenhId, Can][] = [
 const TEN_LENH: Record<LenhId, string> = {
   di: 'Đi tới', tim: 'Tìm', lam_quen: 'Làm quen', luan_ban: 'Luận bàn với', tang_qua: 'Tặng quà', moi_doi: 'Mời vào chiến đội', ket_dao_lu: 'Kết đạo lữ với',
   giai_doc: 'Giải độc cho', tu_luyen: 'Tu luyện', tinh_duong: 'Tĩnh dưỡng', san: 'Săn hồn thú', nho_san: 'Nhờ dẫn đi săn', bao_kho: 'Nhờ gia tộc điều động', thuc_tinh: 'Thức tỉnh võ hồn', do_xet: 'Dò xét quanh đây', nhap_hoc: 'Nhập học',
-  gia_nhap: 'Gia nhập', hap_thu: 'Hấp thu hồn hoàn', bo_vong: 'Để hồn hoàn tan', mua: 'Mua', dung: 'Dùng', ky_tuc: 'Đưa về ký túc xá riêng',
+  gia_nhap: 'Gia nhập', hap_thu: 'Hấp thu hồn hoàn', bo_vong: 'Để hồn hoàn tan', mua: 'Mua', dung: 'Dùng', ky_tuc: 'Đưa về ký túc xá riêng', cho: 'Chờ',
 };
 
 export interface DoiTuong { loai: 'noi' | 'nguoi' | 'vat' | 'thu'; id: string; ten: string }
@@ -223,6 +225,8 @@ export function hieuLenh(text: string, run: RunState, world: World): Hieu {
     const tach = tachSauDi(cau);
     if (tach) { cau = tach[0]; doan.splice(iDoan + 1, 0, tach[1]); }
     let dt = dongTu(cau);
+    // "Chờ Tiểu Vũ (đi qua)": mở đầu bằng "chờ" (bỏ dấu là "cho") và có tên người thì là chờ, không phải "cho".
+    if (/^cho /.test(cau) && timDoi(cau, ba, 'nguoi')) dt = DONG_TU.find((d) => d[1] === 'cho');
     // "Ghé học viện ở Nặc Đinh xin vào học": đi để nhập học, gia nhập thì việc chính là nhập học, gia nhập (tự tới nơi).
     if (dt?.[1] === 'di') dt = DONG_TU.find((d) => d[2] === 'noi' && d[1] !== 'di' && d[0].some((c) => co(cau, c))) ?? dt;
     // "Nhờ" mà không có chữ săn: bỏ chữ "nhờ", hiểu theo động từ còn lại.
@@ -323,7 +327,10 @@ export function hieuLenh(text: string, run: RunState, world: World): Hieu {
     // Thiếu đối tượng người: dùng người vừa nhắc ở việc trước ("tìm Tiểu Vũ và làm quen").
     if (!doi && can === 'nguoi' && truoc?.loai === 'nguoi') doi = truoc;
     if (!doi && (can === 'nguoi' || can === 'vat' || lenh === 'di' || lenh === 'tim')) { khong.push(cau); continue; }
-    const v: Viec = { lenh, cau, ...(doi && { doi }) };
+    // Sau khi chờ người ấy tới hay tìm tại chỗ, việc tiếp với chính người ấy cũng làm tại chỗ (không chạy đi tìm nơi khác).
+    const cuoiCung = viec[viec.length - 1];
+    const taiCho = can === 'nguoi' && doi && cuoiCung?.doi?.id === doi.id && (cuoiCung.lenh === 'cho' || cuoiCung.tai);
+    const v: Viec = { lenh, cau, ...(doi && { doi }), ...(taiCho && { tai: true }) };
     const so = soNam(cau);
     if (so !== undefined && (lenh === 'tu_luyen' || lenh === 'tinh_duong')) v.so = so;
     // "Mua 3 Kim Sang Dược", "Luyện hóa 50 tinh giao", "luyện hóa hết tinh giao", "mua Kim Sang Dược hết 2 kim": số lượng.
@@ -486,6 +493,12 @@ export function lamViec(game: Game, list: Viec[]): string[] {
         else ok = diToi(id, ta);
         break;
       case 'tim': ok = den(v); if (ok && !v.tai) out.push(`Gặp ${v.doi!.ten}.`); break;
+      case 'cho': {
+        const noi = game.world.place(game.run!.place).name, kq = game.choNguoi(id);
+        if (kq === 'gap') out.push(`${v.doi!.ten} đi ngang qua ${noi}, ngươi gặp được.`);
+        else { out.push(kq === 'khong' ? `Chờ ở ${noi} một tháng, không thấy ${v.doi!.ten} đi qua.` : `Chờ ${v.doi!.ten}: không được. ${game.message ?? ''}`.trim()); ok = false; }
+        break;
+      }
       case 'lam_quen':
         ok = den(v);
         if (ok && game.run!.npcs[id]?.known) out.push(`Đã quen ${v.doi!.ten} rồi.`);

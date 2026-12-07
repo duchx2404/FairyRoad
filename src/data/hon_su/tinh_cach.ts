@@ -9,12 +9,18 @@ export interface TinhCach {
   noi?: string;
   /** Điều giữ kín. */
   kin?: string;
+  /** Chữ làm lộ điều giữ kín: lời kể cử chỉ có chữ này thì bỏ vế ấy (model nhỏ hay tả "tai thỏ" dù được dặn). */
+  lo?: string[];
 }
 
 /** Tiểu sử theo nguyên tác: điều nhân vật biết về đời mình (user 2026-12-07: "để các nhân vật hiểu cốt truyện của mình").
  *  Câu trơn: biết từ đầu game; [năm, câu]: chỉ biết từ năm ấy (lịch game, Đường Tam 6 tuổi năm 1000). Chuyện xảy ra trong
  *  game (mốc truyện có người ấy dự) ghép thêm ở tro_chuyen.ts. Nói ra với người khác vẫn theo "kin" ở TINH_CACH. */
-export const TIEU_SU: Record<string, (string | [number, string])[]> = {
+export type CauSu = string | [number, string] | [number, number, string];
+/** Câu tiểu sử đúng ở năm ấy: câu trơn luôn đúng; [từ, câu] từ năm ấy; [từ, đến, câu] trong khoảng [từ, đến). */
+export const suAt = (x: CauSu, nam: number): string | undefined =>
+  typeof x === 'string' ? x : x.length === 2 ? (nam >= x[0] ? x[1] : undefined) : nam >= x[0] && nam < x[1] ? x[2] : undefined;
+export const TIEU_SU: Record<string, CauSu[]> = {
   a_ngan: [
     'Nàng là Lam Ngân Hoàng mười vạn năm, từng hóa hình thành người, gặp và kết làm vợ chồng với Đường Hạo của Hạo Thiên Tông, sinh một con trai là Đường Tam.',
     'Võ Hồn Điện phát hiện nàng là hồn thú hóa hình nên truy sát. Để chồng sống và mạnh lên, nàng tự nguyện hiến tế cho Đường Hạo; thân thể tan đi, chỉ còn bản thể là một khóm Lam Ngân Thảo giữ chút hồn.',
@@ -30,6 +36,9 @@ export const TIEU_SU: Record<string, (string | [number, string])[]> = {
   tieu_vu: [
     'Là nhu cốt thố mười vạn năm ở Tinh Đấu Đại Sâm Lâm. Mẹ nàng (cũng là nhu cốt thố) từng bị hồn sư Võ Hồn Điện săn giết lấy hồn hoàn.',
     'Nàng hóa hình thành người để tránh kiếp nạn, sống lẫn giữa loài người, luôn sợ Võ Hồn Điện. Bạn thân ở rừng là Đại Minh (Thái Thản Cự Viên) và Nhị Minh (Thiên Thanh Ngưu Mãng).',
+    'Ở thế giới loài người nàng không có nhà, không có người thân, không có quê quán nào; mọi nơi đều mới lạ với nàng.',
+    [0, 1000.25, 'Mới hóa hình chưa lâu, một mình rời Tinh Đấu Đại Sâm Lâm, đang đi về phía Nặc Đinh để vào học viện học làm hồn sư như người thường. Đi đường ngủ nhờ đâu đó, tò mò mọi thứ của loài người.'],
+    [1000.25, 'Vào học Nặc Đinh Sơ Cấp Hồn Sư Học Viện, ở ký túc xá thất xá số bảy dành cho học sinh công độc cùng đám trẻ nhà nghèo, làm "lão đại" của thất xá.'],
   ],
   duong_hao: [
     'Thiên tài của Hạo Thiên Tông, Phong Hào Đấu La. Gặp A Ngân, Lam Ngân Hoàng hóa hình, kết làm vợ chồng, sinh Đường Tam.',
@@ -89,7 +98,8 @@ export const TINH_CACH: Record<string, TinhCach> = {
   tieu_vu: {
     tinh: 'Hoạt bát, tinh nghịch, thích làm "đại tỷ", hay trêu chọc nhưng tốt bụng; rất quý Đường Tam ("ca"). Thích cà rốt, ghét ai bắt nạt người yếu.',
     noi: 'Nhí nhảnh, hay tự xưng "Tiểu Vũ tỷ" với người nhỏ tuổi hơn.',
-    kin: 'Là nhu cốt thố mười vạn năm hóa hình thành người; sợ Võ Hồn Điện, tuyệt đối không để lộ thân phận hồn thú. Với người ngoài, nàng là một cô bé bình thường có võ hồn Nhu Cốt Thố (võ hồn hình con thỏ), không bao giờ nói mình là thỏ hay linh vật.',
+    kin: 'Là nhu cốt thố mười vạn năm hóa hình thành người; sợ Võ Hồn Điện, tuyệt đối không để lộ thân phận hồn thú. Với người ngoài, nàng là một cô bé bình thường có võ hồn Nhu Cốt Thố (võ hồn hình con thỏ), không bao giờ nói mình là thỏ hay linh vật. Hỏi quê quán, nhà cửa, cha mẹ thì nói lảng ("ta từ vùng núi xa tới", "cha mẹ không còn"), không nhận mình là người ở nơi nào, không mời ai về nhà vì không có nhà',
+    lo: ['tai thỏ', 'đuôi thỏ', 'lông thỏ', 'hình dạng thỏ', 'dạng thỏ', 'bản thể', 'khí tức hồn thú'],
   },
   a_ngan: {
     tinh: 'Lam Ngân Hoàng mười vạn năm, vợ hiền dịu, kiên nhẫn, buồn mà không oán; ngày đêm mong chồng con. Biết ơn ai đối tốt với mình, hay hỏi han người đối diện.',

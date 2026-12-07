@@ -18,6 +18,9 @@ export interface NhanVatDef {
   vh2?: string;
   fac?: string;
   o: NoiTheoNam;
+  /** Các mốc đổi nơi trong `o` (ghi năm tới nơi) mà người ấy đi bộ theo đường ngắn nhất: có mặt ở từng chặng dọc đường đúng lúc,
+   *  người chơi chờ được ở dọc đường (truyen.ts dựng lịch từ bản đồ). */
+  diBo?: number[];
   /** Cấp hồn lực theo năm, nội suy thẳng giữa hai mốc; trước 6 tuổi là 0. */
   cap: [number, number][];
   /** Năm mất theo truyện và cách mất. */
@@ -48,7 +51,7 @@ export interface GiauDef {
 // Mã nơi (src/data/world_hon_su.json).
 const THON = 'thon20', ND = 'tong19', NDT = 'thanh18', TT = 'thanh23', SLK = 'tong24', CT = 'thanh25';
 const TD = 'kinh0', TL = 'kinh1', VHT = 'kinh2', TDHG = 'tong6', LB = 'tong7', TP = 'tong8', SH = 'tong9', TTH = 'tong10', LD = 'tong11';
-const TBLL = 'tong12', HTT = 'tong13', LDT = 'tong14', GLQ = 'quan26', SLCD = 'bicanh27', TD_GIUA = 'rung29', TD_LOI = 'rung30', BH = 'bicanh32', HTD = 'tong39';
+const TBLL = 'tong12', HTT = 'tong13', LDT = 'tong14', GLQ = 'quan26', SLCD = 'bicanh27', TD_NGOAI = 'rung28', TD_GIUA = 'rung29', TD_LOI = 'rung30', BH = 'bicanh32', HTD = 'tong39';
 // Thế lực.
 const F_TDHG = 'f.tong6', F_LB = 'f.tong7', F_TP = 'f.tong8', F_SH = 'f.tong9', F_TTH = 'f.tong10', F_TBLL = 'f.tong12', F_HTT = 'f.tong13', F_LDT = 'f.tong14';
 const F_VHD = 'f.tong15', F_ND = 'f.tong19', F_SLK = 'f.tong24', F_HTD = 'f.tong39';
@@ -72,7 +75,10 @@ export const NHAN_VAT: readonly NhanVatDef[] = [
   {
     id: 'tieu_vu', ten: 'Tiểu Vũ', gt: 'nu', tuoi: 6, vh: 'nhu_cot_tho', chinh: true, hoaHinh: 100000,
     // Từ 1014,25 (phục kích): hiến tế / hồi sinh / thoát nạn do hoa_hinh.ts quyết; thoát nạn thì về lõi Tinh Đấu.
-    o: [[1000, ND], [1009.25, TD_LOI], [1013.9, TD_GIUA], [1014.25, TD_LOI]],
+    // Theo truyện: hóa hình rồi rời Tinh Đấu Đại Sâm Lâm, vào Nặc Đinh học cùng đợt Đường Tam (1000,25). Trước đó còn ở vòng ngoài
+    // Tinh Đấu; chặng tới Nặc Đinh đi bộ dọc đường (diBo), ngang qua các thôn trấn, chờ được ở dọc đường (user 2026-12-07).
+    o: [[999, TD_NGOAI], [1000.25, ND], [1009.25, TD_LOI], [1013.9, TD_GIUA], [1014.25, TD_LOI]],
+    diBo: [1000.25],
     // Tiên thiên mãn hồn lực: cấp 10 lúc vào Nặc Đinh (user 2026-12-07).
     cap: [[1000, 10], [1006, 29], [1009, 38], [1014, 50], [1018, 90]],
   },

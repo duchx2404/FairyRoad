@@ -6,8 +6,8 @@
 import { addAffinity, addNpc, kill, meet } from './npc.ts';
 import { keyed } from './rng.ts';
 import { addLog, age, hsPos, PlayerError, type Ctx, type NpcState, type Player, type RunState, type TruyenState } from './state.ts';
-import type { World } from './world.ts';
-import { MOC, NHAN_VAT, VAI, type GiauDef, type MocDef, type NhanVatDef, type VaiDef } from '../data/hon_su/dau_la_1.ts';
+import { travelYears, type World } from './world.ts';
+import { MOC, NHAN_VAT, VAI, type GiauDef, type MocDef, type NhanVatDef, type NoiTheoNam, type VaiDef } from '../data/hon_su/dau_la_1.ts';
 import { HS_PHAM, HS_PHAM_TOP } from '../data/hon_su/hang.ts';
 import { VO_HON_DU } from '../data/hon_su/tong_hop.ts';
 import { HINH_HS } from '../data/art_hon_su.ts';
@@ -49,7 +49,41 @@ const realmThat = (d: NhanVatDef, year: number): number => hsPos(Math.floor(capA
 
 const noiTu = (o: string): { place?: string; an?: string } => (o.startsWith('~') ? { an: o.slice(1) } : { place: o });
 /** Nơi ở theo lịch riêng: [mã nơi, lời kể khi ẩn]. */
-export const noiAt = (d: NhanVatDef, year: number): { place?: string; an?: string } => noiTu(doan(d.o, year));
+/** Lịch nơi ở đã chèn các chặng đi bộ (diBo): dựng một lần từ bản đồ ở truyenSync. Chưa dựng thì dùng bảng gốc. */
+const LICH = new Map<string, NoiTheoNam>();
+let lichCua: World | undefined;
+function dungLich(world: World): void {
+  if (lichCua === world) return;
+  lichCua = world;
+  LICH.clear();
+  for (const d of NHAN_VAT) {
+    if (!d.diBo?.length) continue;
+    const o: NoiTheoNam = [];
+    for (let i = 0; i < d.o.length; i++) {
+      const [y, toi] = d.o[i], tu = d.o[i - 1]?.[1];
+      // Tới nơi đúng năm y; từng chặng giữa đường có mặt lúc y trừ thời gian đi bộ (cảnh giới 0) phần đường còn lại.
+      const r = i && d.diBo.includes(y) && tu && !tu.startsWith('~') && !toi.startsWith('~') ? world.route(tu, toi, 0, () => true) : undefined;
+      if (r) {
+        let con = r.len;
+        for (let k = 1; k < r.path.length - 1; k++) {
+          con -= world.next(r.path[k - 1]).find((x) => x.id === r.path[k])!.road.len;
+          o.push([y - travelYears(con, 0), r.path[k]]);
+        }
+      }
+      o.push(d.o[i]);
+    }
+    LICH.set(d.id, o);
+  }
+}
+const lichOf = (d: NhanVatDef): NoiTheoNam => LICH.get(d.id) ?? d.o;
+export const noiAt = (d: NhanVatDef, year: number): { place?: string; an?: string } => noiTu(doan(lichOf(d), year));
+/** Người truyện ấy có tới / đi ngang chỗ đang đứng trong `han` năm tới không (theo lịch truyện): năm có mặt ở đây. Đang ở đây thì năm nay. */
+export function seQua(run: RunState, id: string, han: number): number | undefined {
+  const n = run.npcs[id], d = n && nvOf(n);
+  if (!n?.alive || !d || !theoTruyen(run, id)) return undefined;
+  if (n.place === run.place && !n.an) return run.year;
+  return lichOf(d).find(([y, p]) => y > run.year && y <= run.year + han && p === run.place)?.[0];
+}
 
 export const tenAt = (d: NhanVatDef, year: number): string => (d.ten2 && year >= d.ten2[0] ? d.ten2[1] : d.ten);
 /** Thân phận còn giấu ở năm ấy. */
@@ -264,6 +298,7 @@ export function datLaiTruyen(run: RunState): void {
 /** Cả tuyến truyện bắt kịp năm hiện tại. Gọi từ syncWorld của thế giới hồn sư. */
 export function truyenSync(ctx: Ctx): void {
   const { run } = ctx;
+  dungLich(ctx.world);
   if (!run.truyen) {
     run.truyen = { tin: [], xem: [] };
     for (const d of NHAN_VAT) if (!run.npcs[nvId(d.id)]) tao(run, d);

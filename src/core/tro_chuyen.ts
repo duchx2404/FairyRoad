@@ -9,7 +9,7 @@ import { PlayerError, type Ctx, type NpcState, type RunState } from './state.ts'
 import { voHon, xuatThanName } from './thuc_tinh.ts';
 import { chuyenDaQua, chuyenDaXem, nvOf } from './truyen.ts';
 import type { World } from './world.ts';
-import { TIEU_SU, TINH_CACH } from '../data/hon_su/tinh_cach.ts';
+import { suAt, TIEU_SU, TINH_CACH } from '../data/hon_su/tinh_cach.ts';
 import { ORIGINS } from '../data/origins.ts';
 import { isHonSu, realmName } from '../data/realms.ts';
 
@@ -104,7 +104,7 @@ export function heThongNv(run: RunState, world: World, n: NpcState, hon?: HonANg
   const vhTa = p.hs && !p.hs.chuaThuc ? voHon(p.hs.vh)?.ten : undefined;
   const hc = Math.round(n.affinity), qh = quanHe(n);
   // Đời mình theo nguyên tác (tới năm hiện tại) và chuyện trong game đã xảy ra có mình dự.
-  const ma = d?.id ?? n.id, su = (TIEU_SU[ma] ?? []).filter((x) => typeof x === 'string' || run.year >= x[0]).map((x) => (typeof x === 'string' ? x : x[1]));
+  const ma = d?.id ?? n.id, su = (TIEU_SU[ma] ?? []).map((x) => suAt(x, run.year)).filter((x): x is string => !!x);
   const da = chuyenDaQua(run, ma);
   return [
     `Ngươi đóng vai ${n.name} trong một game nhập vai ${hs ? 'thế giới Đấu La Đại Lục (hồn sư, võ hồn, hồn hoàn)' : 'tu tiên'}. Chỉ nói và làm như ${n.name}; không bao giờ nhận mình là AI, không bình luận ngoài vai.`,
@@ -113,7 +113,8 @@ export function heThongNv(run: RunState, world: World, n: NpcState, hon?: HonANg
     hon
       ? `- Hồn của Lam Ngân Hoàng mười vạn năm, không có thân thể, không cử động được; chỉ nói bằng thần niệm vang lên trong đầu người nghe, mỗi lần nói là hao sức. ${CANH_HON[hon]}`
       : `- ${n.gender === 'nu' ? 'Nữ' : 'Nam'}, ${tuoi(run, n.born)} tuổi; ${hs ? `hồn lực ${realmName(n.realm, n.stage)}` : `cảnh giới ${realmName(n.realm, n.stage)}`}${vh ? `; võ hồn ${vh}` : ''}${fac ? `; thuộc ${fac}` : ''}.`,
-    hon ? '' : `- Đang ở ${world.place(n.place).name}.`,
+    // Chỗ đang đứng không phải quê (user 2026-12-07: Tiểu Vũ đang ở Nặc Đinh thì nhận là người bản địa, mời về nhà).
+    hon ? '' : `- Lúc này đang đứng ở ${world.place(n.place).name} (chỉ là chỗ đang có mặt, không phải quê nhà). Nhà cửa, quê quán, người thân chỉ có những gì ĐỜI MÌNH ghi; ĐỜI MÌNH không ghi thì không bịa ra.`,
     d || tc ? `- Là nhân vật trong truyện Đấu La Đại Lục.` : '',
     `- Tính cách: ${tinh}`,
     tc?.noi ? `- Cách nói: ${tc.noi}` : '',
@@ -121,6 +122,7 @@ export function heThongNv(run: RunState, world: World, n: NpcState, hon?: HonANg
     su.length ? `- ĐỜI MÌNH (${n.name} biết rõ, trả lời đúng theo đây khi được hỏi, không bịa khác): ${su.join(' ')}` : '',
     da.length ? `- CHUYỆN ĐÃ QUA CÓ ${n.name.toUpperCase()} DỰ: ${da.join(' ')}` : '',
     n.giau ? `- Người ngoài đang thấy ${n.name} là: ${n.giau}. Phải giữ đúng vỏ bọc này.` : '',
+    tc?.kin ? '- "cu_chi" chỉ tả những gì người ngoài nhìn thấy được; không tả dấu vết của điều đang giấu (tai thỏ, khí tức hồn thú, võ hồn thứ hai…), lời nói cũng không dùng chữ lộ ra điều ấy (như "thế giới loài người" với hồn thú hóa hình).' : '',
     tc?.kin ? `- ĐIỀU GIỮ KÍN (biết nhưng không nói ra với người ngoài, kể cả khi bị hỏi thẳng; chỉ chối, lảng đi, hoặc nói tránh như hướng dẫn): ${tc.kin}. Những phần khác của đời mình thì kể được.` : '',
     '',
     'NGƯỜI ĐANG NÓI CHUYỆN VỚI NGƯƠI (người chơi):',
@@ -151,6 +153,14 @@ export function heThongNv(run: RunState, world: World, n: NpcState, hon?: HonANg
     '',
     'TRẢ VỀ JSON, viết theo đúng thứ tự: {"nghi": suy nghĩ thầm của nhân vật, không ai nghe, 3 đến 5 câu: người chơi vừa nói những ý gì (kể từng ý, chú ý câu "Nếu X thì đã Y" là người nói cho rằng X không đúng), mỗi ý ĐỜI MÌNH có nói tới không, nếu không thì suy xét như người thường mà quyết tin, không tin hay còn ngờ, mình thấy thế nào, "cu_chi": lời kể ngắn ngôi thứ ba về nét mặt hay cử chỉ của nhân vật (có thể rỗng), "loi": câu nói của nhân vật, đáp vào các ý theo đúng điều đã nghĩ (không tin thì cãi lại, tin thì nhận, còn ngờ thì nói ngờ; điều ĐỜI MÌNH không nói thì chỉ được đoán ("có lẽ", "ta đoán", "ta không biết"), không khẳng định như chuyện có thật; chỉ mở đầu bằng "ngươi nói đúng" khi tin mọi ý), "hao_cam": số nguyên từ -10 đến 3 là hảo cảm thay đổi sau câu của người chơi (lễ độ, chân thành, quan tâm, hợp ý: +1 đến +3; bình thường: 0; vô lễ, xúc phạm, đe dọa, nhắc điều nhân vật ghét: âm)}.',
   ].filter((s) => s !== '').join('\n');
+}
+
+/** Bỏ các vế lời kể cử chỉ có chữ làm lộ điều người ấy đang giấu (TinhCach.lo). */
+export function locCuChi(run: RunState, id: string, cu: string): string {
+  const n = run.npcs[id], ma = (n && nvOf(n)?.id) ?? id, lo = TINH_CACH[ma]?.lo;
+  if (!lo?.length || !cu) return cu;
+  const ve = cu.split(/(?<=[,.;])\s+/).filter((s) => !lo.some((w) => s.toLowerCase().includes(w)));
+  return ve.join(' ').replace(/[,;]\s*$/, '.').trim();
 }
 
 /** System prompt cho người mang mã này: NPC, hoặc hồn A Ngân chưa hồi sinh. */

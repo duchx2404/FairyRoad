@@ -240,6 +240,26 @@ test('nơi kèm người: "đi Nặc Đinh Thành tìm X", "tìm X ở <nơi>"; 
   assert.deepEqual(hieu(g, 'Đi đến trấn gần nhất').viec.map((v) => [v.lenh, v.doi?.id]), [['di', 'tran319']]);
 });
 
+test('Tiểu Vũ đi bộ từ Tinh Đấu tới Nặc Đinh (tới 1000,25); "chờ Tiểu Vũ đi qua và làm quen" ở Nam Sơn Thôn gặp nàng trước khi vào học viện (user 2026-12-07)', () => {
+  const g = gameAt('thon446', (run) => { run.year = 999.2; }), tv = nvId('tieu_vu');
+  assert.equal(g.run!.year, 999.2);
+  assert.equal(g.run!.npcs[tv].place, 'rung28', 'năm 999 còn ở vòng ngoài Tinh Đấu');
+  const h = hieu(g, 'Chờ Tiểu Vũ đi qua và làm quen');
+  assert.deepEqual(h.viec.map((v) => [v.lenh, v.doi?.id, !!v.tai]), [['cho', tv, false], ['lam_quen', tv, true]]);
+  const out = lamViec(g, h.viec);
+  assert.ok(out.some((s) => s.includes('đi ngang qua Nam Sơn Thôn')), out.join('\n'));
+  assert.equal(g.run!.place, 'thon446', 'không chạy đi đâu');
+  assert.ok(g.run!.year < 1000.25 && g.run!.year > 1000, `gặp trước khi nàng vào học viện (năm ${g.run!.year})`);
+  assert.ok(g.run!.npcs[tv].known, 'làm quen được');
+  // Đi tiếp thì nàng tới học viện đúng năm truyện.
+  g.rest(0.1);
+  assert.equal(g.run!.npcs[tv].place, 'tong19');
+  // Chờ ở chỗ nàng không đi qua: chờ một tháng, không thấy.
+  const g2 = gameAt('thon20', (run) => { run.year = 999.2; });
+  const out2 = lamViec(g2, hieu(g2, 'đợi Tiểu Vũ').viec);
+  assert.ok(out2.some((s) => s.startsWith('Chờ ở Thánh Hồn Thôn một tháng, không thấy Tiểu Vũ')), out2.join('\n'));
+});
+
 test('một vế hai việc: "về thôn bên cạnh tu luyện 1 năm", "ra trấn gần đây mua 2 Kim Sang Dược" là đi rồi làm', () => {
   const g = gameAt('tong19');
   const a = hieu(g, 'Về thôn bên cạnh tu luyện 1 năm');

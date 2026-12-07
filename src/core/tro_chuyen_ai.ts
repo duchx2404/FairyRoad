@@ -3,7 +3,7 @@
 import { cauHinhGemini, goiGemini } from './gemini.ts';
 import { chonModel, goi, OLLAMA } from './lenh_ai.ts';
 import type { RunState } from './state.ts';
-import { heThong, lichSuNv, tenNguoiNoi } from './tro_chuyen.ts';
+import { heThong, lichSuNv, locCuChi, tenNguoiNoi } from './tro_chuyen.ts';
 import type { World } from './world.ts';
 
 /** Model 12B trên máy thường trả lời trong 5–40 giây; lần đầu còn phải nạp model. */
@@ -48,7 +48,7 @@ export async function hoiNv(run: RunState, world: World, id: string, cau: string
     const nghi = typeof o.nghi === 'string' ? o.nghi : '';
     const loi = typeof o.loi === 'string' ? sach(o.loi) : '';
     if (!loi) throw new Error('rỗng');
-    const cu = typeof o.cu_chi === 'string' ? sach(o.cu_chi) : '';
+    const cu = typeof o.cu_chi === 'string' ? locCuChi(run, id, sach(o.cu_chi)) : '';
     return { loi, ...(cu && { cu }), haoCam: Number(o.hao_cam) || 0, ...(nghi && { nghi }) };
   } catch {
     return { why: `${ten} ấp úng không thành lời (câu trả lời của ${ai} hỏng). Thử nói lại.` };

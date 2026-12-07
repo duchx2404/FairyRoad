@@ -190,12 +190,13 @@ const len = (run: RunState, cap: number) => {
 };
 
 test('bạn học truyện: Tiểu Vũ vào chiến đội, đi theo người chơi, thoát truyện; ghế Thất Quái có người thay', () => {
-  const g = gameAt('tong19', hocO('tong19', 1));
+  // Tiểu Vũ đi bộ từ Tinh Đấu, vào Nặc Đinh năm 1000,25.
+  const g = gameAt('tong19', (run) => { hocO('tong19', 1)(run); run.year = 1000.3; });
   assert.ok(xepHang(g.run!, W).some((x) => x.nv === nvId('tieu_vu')), 'Tiểu Vũ phải có trong bảng học viên');
   assert.ok(g.moiVaoDoi(nvId('tieu_vu')), g.message);
   assert.ok(nv(g, 'tieu_vu').theo);
   assert.ok(chienDoi(g.run!).some((x) => x.nv === nvId('tieu_vu')));
-  g.rest(6.8); // 1006,8
+  g.rest(6.5); // 1006,8
   assert.equal(nv(g, 'tieu_vu').place, g.run!.place, 'đi theo người chơi');
   const giu = giuVai(g.run!, 'that_quai');
   assert.equal(giu.length, 7);

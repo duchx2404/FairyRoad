@@ -24,7 +24,7 @@ import { roundTien } from './tien.ts';
 import { dangKy, dauHonInfo, khieuChien, lenDai, thachBlock, type DauHonInfo } from './dau_hon.ts';
 import { doiCong, ghiTenLucSinh, giaNhap, hoSanInfo, khoTong, lamViec, nhoHoSan, roiTong, thangBac, thangBlock, tongInfo, viecList, type DoiHang, type HoSanInfo, type TongInfo, type Viec, type ViecId } from './tong_hs.ts';
 import { ghiTroChuyen, troChuyenBlock } from './tro_chuyen.ts';
-import { chungKien, datLaiTruyen, doiHinh, GIAI_DOC_TIME, giaiDoc, HAI_THAN_TIME, giaiDocInfo, haiThanInfo, mocTai, mocXem, nhanHaiThan, tangTuongTu, thatQuaiInfo, tuLapDoi, tuongTuInfo, vaoThatQuai, XEM_TIME } from './truyen.ts';
+import { chungKien, datLaiTruyen, doiHinh, seQua, GIAI_DOC_TIME, giaiDoc, HAI_THAN_TIME, giaiDocInfo, haiThanInfo, mocTai, mocXem, nhanHaiThan, tangTuongTu, thatQuaiInfo, tuLapDoi, tuongTuInfo, vaoThatQuai, XEM_TIME } from './truyen.ts';
 import type { MocDef } from '../data/hon_su/dau_la_1.ts';
 import { CAU_TU_TIME, cauTu, cauTuBlock, doiDiCung, ketBlock, ketDaoLu, quaBlock, tangQua } from './dao_lu.ts';
 import { apBanDo } from './bien_co.ts';
@@ -80,6 +80,8 @@ export const sparYears = (realm: number): number => Math.max(0.02, 0.02 * REALMS
 
 /** Nơi bán được đồ; sách chỉ bán được ở phường thị, thành, kinh đô. */
 export const MARKETS = ['kinh', 'thanh', 'tran', 'cho'];
+/** Chờ người (choNguoi): xét lịch tới ngần này năm; không ai tới thì chờ ngần này năm rồi thôi. */
+export const CHO_HAN = 1.5, CHO_KHONG = 1 / 12;
 
 export interface GameOptions {
   store: Store;
@@ -209,7 +211,8 @@ export class Game {
     syncWorld(this.ctx(run));
     // Đích hệ của tộc giữ tông: sinh ra đã có tên trong tông.
     if (run.player.hs) ghiTenLucSinh(this.ctx(run));
-    setup?.(run);
+    // setup (bản thử, kịch bản) có thể đổi năm: đặt lại chỗ ở, cấp nhân vật truyện theo năm ấy (người đi đường như Tiểu Vũ).
+    if (setup) { const nam = run.year; setup(run); if (run.year !== nam) datLaiTruyen(run); }
     this.message = undefined;
     this.commit(run);
     apBanDo(this.world, run);
@@ -372,6 +375,24 @@ export class Game {
   /** Nhờ người trong tộc điều động ngần này món (gia tộc trả, trong hạn mức tháng). */
   layBaoKho(id: string, so = 1): boolean {
     return this.act((c) => void layBaoKho(c, id, so));
+  }
+  /** Đứng ở chỗ này chờ một người (user 2026-12-07: "chờ Tiểu Vũ đi qua và làm quen"): người truyện có lịch tới / đi ngang đây
+   *  trong CHO_HAN năm thì thời gian trôi tới lúc ấy và gặp; không thì chờ CHO_KHONG năm rồi thôi. */
+  choNguoi(id: string): 'gap' | 'khong' | undefined {
+    let kq: 'gap' | 'khong' = 'khong';
+    const ok = this.act((c) => {
+      const run = c.run, n = run.npcs[id];
+      if (!n?.alive) throw new PlayerError('Người này không còn.');
+      if (run.active) throw new PlayerError('Đang có việc dở.');
+      const coMat = () => { const x = run.npcs[id]; return !!x?.alive && !x.an && x.place === run.place; };
+      if (coMat()) { kq = 'gap'; return; }
+      const noi = this.world.place(run.place).name, t = seQua(run, id, CHO_HAN), dau = run.year;
+      passTime(c, t !== undefined ? t - run.year + 1e-6 : CHO_KHONG);
+      kq = coMat() ? 'gap' : 'khong';
+      const ngay = Math.max(1, Math.round((run.year - dau) * 360));
+      addLog(c, kq === 'gap' ? `Chờ ở ${noi} ${ngay} ngày thì gặp ${n.name} đi ngang qua.` : `Chờ ở ${noi} ${ngay} ngày, không thấy ${n.name} đi qua.`, kq === 'gap' ? 'mark' : undefined);
+    });
+    return ok ? kq : undefined;
   }
   /** Ghi một lượt trò chuyện với NPC (lời NPC do Ollama viết ở giao diện); không mất thời gian, không làm tan hồn hoàn. */
   troChuyen(id: string, ta: string, nv: { loi: string; cu?: string; haoCam: number }): number | undefined {

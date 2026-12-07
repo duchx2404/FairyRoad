@@ -29,6 +29,7 @@ const gameAt = (hoc = true, setup?: (run: RunState) => void): Game => {
   g.newRun({ seed: 'kytuc', name: 'Thử', gender: 'nam' }, (run) => {
     run.player.origin = 'hs:dich_he';
     run.player.hs!.toc = 'thien';
+    run.year = 1000.3; // Tiểu Vũ đi bộ từ Tinh Đấu, vào Nặc Đinh năm 1000,25
     setup?.(run);
   });
   g.rest(0.05);
