@@ -7,7 +7,7 @@ import { thanhTu } from '../src/core/ky_tuc.ts';
 import { hieuLenh, lamViec } from '../src/core/lenh.ts';
 import type { Store } from '../src/core/save.ts';
 import type { RunState } from '../src/core/state.ts';
-import { nvId } from '../src/core/truyen.ts';
+import { mocTai, nvId } from '../src/core/truyen.ts';
 import { World, type WorldDef } from '../src/core/world.ts';
 import { useRules } from '../src/data/realms.ts';
 
@@ -61,6 +61,14 @@ test('ký túc xá riêng: đang theo học mới có; đưa Tiểu Vũ về ở
   g.rest(0.1);
   assert.equal(tv().kyTuc, undefined);
   assert.notEqual(tv().place, noi);
+});
+
+test('Tiểu Vũ ở ký túc xá thì không còn chuyện "Ồn ào ở dãy nhà công độc sinh" (nàng là người chính)', () => {
+  const co = gameAt(), khong = gameAt(), noi = co.run!.place;
+  co.run!.year = khong.run!.year = 1000.3;
+  assert.ok(mocTai(co.run!, noi).some((m) => m.id === 'nac_dinh'));
+  assert.ok(khong.duaKyTuc(TV), khong.message);
+  assert.ok(!mocTai(khong.run!, noi).some((m) => m.id === 'nac_dinh'));
 });
 
 test('người thường ở ký túc xá thì ở yên, không đi lại', () => {

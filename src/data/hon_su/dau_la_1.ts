@@ -258,7 +258,7 @@ export const MOC: readonly MocDef[] = [
     xem: 'Ngươi đứng trong đám trẻ ở Võ Hồn phân điện của thôn. Thằng bé họ Đường mở bàn tay ra là một nhánh Lam Ngân Thảo, nhưng quả cầu thủy tinh sáng rực tới mức chấp sự Tố Vân Đào phải đứng bật dậy.',
   },
   {
-    id: 'nac_dinh', ten: 'Ồn ào ở dãy nhà công độc sinh', nam: 1000.25, den: 1001, noi: [ND], ai: ['duong_tam', 'tieu_vu', 'dai_su', 'tieu_tran_vu', 'vuong_thanh'], can: ['duong_tam'],
+    id: 'nac_dinh', ten: 'Ồn ào ở dãy nhà công độc sinh', nam: 1000.25, den: 1001, noi: [ND], ai: ['duong_tam', 'tieu_vu', 'dai_su', 'tieu_tran_vu', 'vuong_thanh'], can: ['duong_tam', 'tieu_vu'],
     tin: 'Nặc Đinh Học Viện có hai học viên mới đáng chú ý là Đường Tam và Tiểu Vũ. Đại Sư Ngọc Tiểu Cương nhận Đường Tam làm đệ tử; cậu lấy hồn hoàn đầu tiên ở Liệp Hồn Sâm Lâm từ một con Mạn Đà La Xà.',
     xem: 'Dãy nhà công độc sinh ồn ào: một bé gái tóc đuôi sam vừa đánh ngã Vương Thánh, đầu nhóm công độc sinh, rồi tuyên bố từ nay nàng là lão đại. Ngoài sân, một người đàn ông gầy gò tự xưng Đại Sư đang hỏi chuyện Đường Tam.',
   },
