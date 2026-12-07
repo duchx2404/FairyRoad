@@ -1,9 +1,9 @@
 // Giao diện học viện (thế giới hồn sư, đợt H5c): nhập học, thầy dẫn săn, bảng xếp hạng, chiến đội, Đại tái.
 import type { Game } from '../core/game.ts';
-import { chienDoi, DAI_TAI_TUOI, DOI, HOC_BONG, HOC_PHI, hocVienAt, namToiDa, THAY_SAN_TIME, TEN_BAC, thoiGian, TUOI_RA, VONG, xepHang } from '../core/hoc_vien.ts';
+import { chienDoi, DAI_TAI_TUOI, DOI, HOC_BONG, HOC_PHI, hocVienAt, THAY_SAN_TIME, TEN_BAC, thoiGian, TUOI_RA, VONG, xepHang } from '../core/hoc_vien.ts';
 import { gioiHan } from '../core/hon_su.ts';
 import { age, type RunState } from '../core/state.ts';
-import { TEN_HUONG, type HonThuDef } from '../data/hon_su/kieu.ts';
+import { TEN_HUONG, type HonThuCoTen, type HonThuDef } from '../data/hon_su/kieu.ts';
 import { REALMS } from '../data/realms.ts';
 import { btn, esc, ngayThang, years } from './html.ts';
 
@@ -58,13 +58,15 @@ function thaySection(game: Game, run: RunState): string {
   return hoSanForm(run, 'Nhờ thầy dẫn đi săn', t.thay, t.cap, t.loai, t.block, 'thay', 'thaysan', 'Thầy đánh con thú trọng thương trước, ngươi ra đòn quyết định; thua thì thầy kéo ra, không mất mạng.');
 }
 /** Khung chọn loài, hướng hồn hoàn, niên hạn khi có người lớn dẫn đi săn (thầy học viện, trưởng lão tông môn). Ô chọn có mã `${id}_loai`, `${id}_nam`. */
-export function hoSanForm(run: RunState, title: string, thay: { ten: string; realm: number }, cap: number, loai: readonly HonThuDef[], block: string | undefined, id: string, act: string, note: string): string {
+export function hoSanForm(run: RunState, title: string, thay: { ten: string; realm: number }, cap: number, loai: readonly HonThuDef[], block: string | undefined, id: string, act: string, note: string, ten: readonly HonThuCoTen[] = []): string {
   let s = `<section><h2>${esc(title)}</h2><p><b>${esc(thay.ten)}</b>${thay.ten.includes('(') ? '' : ` (${REALMS[Math.floor(thay.realm)]?.n ?? ''})`} đưa được tới hồn thú ${fmt(cap)} năm. ${esc(note)}</p>`;
   if (block) return `${s}<p class="sub">${esc(block)}</p></section>`;
   const opts = loai.flatMap((l) => l.huong.map((h) => {
-    const hi = namToiDa(l, cap);
+    const hi = Math.min(l.nam[1], cap);
     return `<option value="${l.id}|${h}">${esc(l.ten)}, ${TEN_HUONG[h]} (${fmt(l.nam[0])} tới ${fmt(hi)} năm)</option>`;
-  })).join('');
+  })).join('')
+    // Hồn thú có tên người dẫn tìm tới được (core/hoc_vien.ts conTenDuoc): niên hạn cố định, hướng theo loài.
+    + (ten.length ? `<optgroup label="Hồn thú có tên (niên hạn cố định)">${ten.map((t) => `<option value="ten:${t.id}">${esc(t.ten)}, ${fmt(t.nam)} năm (${esc(t.vung)})</option>`).join('')}</optgroup>` : '');
   const k = (run.player.hs?.rings.length ?? 0) + 1;
   s += `<p class="sub">Vòng ${k} an toàn tới ${fmt(gioiHan(run.player, k))} năm; chọn cao hơn thì hấp thu có thể hỏng.</p>`;
   s += `<p><label>Loài và hướng hồn hoàn <select id="${id}_loai">${opts}</select></label></p><p><label>Niên hạn <input id="${id}_nam" type="number" min="10" step="1" value="${Math.min(cap, gioiHan(run.player, k))}"></label></p>`;

@@ -4,6 +4,7 @@ import { HO_DAO_TOI, hoDao } from '../core/ho_dao.ts';
 import { moTa, TUOI_THUC } from '../core/le_thuc_tinh.ts';
 import { cungPhungSan, kyTucOf, oKyTuc, thanhTu } from '../core/ky_tuc.ts';
 import { hoSanForm } from './hoc_vien.ts';
+import { conTenDuoc } from '../core/hoc_vien.ts';
 import type { Game } from '../core/game.ts';
 import { gioiHan, MAX_RINGS, namToRealm, ringColor, vungOf, type Day } from '../core/hon_su.ts';
 import type { NpcState, RunState } from '../core/state.ts';
@@ -222,7 +223,7 @@ export function cungPhungSection(run: RunState, chon: string): string {
   const c = info.ds.find((x) => x.id === chon) ?? [...info.ds].sort((a, b) => b.realm - a.realm)[0];
   const nut = info.ds.map((x) => `<button data-act="cpchon" data-arg="${x.id}" aria-pressed="${x.id === c.id}">${esc(x.ten)} <span class="sub">cấp ${hsLevel(Math.floor(x.realm), Math.round((x.realm % 1) * 10))}</span></button>`).join('');
   const form = hoSanForm(run, `Cung phụng hộ săn`, { ten: c.ten, realm: c.realm }, c.cap, HON_THU.filter((t) => t.chac && t.nam[0] <= c.cap), info.block, 'cp', 'cpsan',
-    `Thánh Tử điều động được mọi cung phụng Võ Hồn Điện, ở đâu cũng được. Cung phụng đánh con thú trọng thương trước, ngươi ra đòn quyết định; thua thì được kéo ra, không mất mạng.`);
+    `Thánh Tử điều động được mọi cung phụng Võ Hồn Điện, ở đâu cũng được. Cung phụng đánh con thú trọng thương trước, ngươi ra đòn quyết định; thua thì được kéo ra, không mất mạng. Muốn hồn hoàn quá 10 vạn năm thì chọn một hồn thú có tên đủ niên hạn (mỗi kiếp gặp mỗi con một lần).`, conTenDuoc(run, c.cap));
   // Chèn hàng chọn cung phụng ngay dưới tiêu đề của khung.
   return form.replace('</h2>', `</h2><div class="cp-chon">${nut}</div>`);
 }

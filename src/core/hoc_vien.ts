@@ -7,7 +7,7 @@ import { honThuUnits, humanFoes, npcUnit, startBattle } from './battle.ts';
 import { meet } from './npc.ts';
 import { doiTruyen, loTraoGiai, lopTruyen, moiTruyenBlock, nvId, taGiu } from './truyen.ts';
 import { diNhanh } from './cho.ts';
-import { flyRealm } from './hon_cot.ts';
+import { flyRealm, markNamed, namedGap, tenConGap } from './hon_cot.ts';
 import { discover } from './travel.ts';
 import type { BattleEnd, Unit } from './battle-types.ts';
 import { passTime } from './cultivation.ts';
@@ -15,8 +15,8 @@ import { fitCap, gioiHan, realmToNam } from './hon_su.ts';
 import { keyed } from './rng.ts';
 import { addLog, age, hsPos, PlayerError, type Ctx, type NpcState, type RunState } from './state.ts';
 import { travelYears, type FactionDef, type Route, type World } from './world.ts';
-import { HON_THU } from '../data/hon_su/hon_thu.ts';
-import type { HonThuDef, Huong } from '../data/hon_su/kieu.ts';
+import { HON_THU, HON_THU_CO_TEN } from '../data/hon_su/hon_thu.ts';
+import type { HonThuCoTen, HonThuDef, Huong } from '../data/hon_su/kieu.ts';
 import { hsLevel } from '../data/realms.ts';
 import type { Cot } from './hon_cot.ts';
 
@@ -255,8 +255,6 @@ export const thayCap = (realm: number): number => {
   const r = Math.max(1, realm - 0.5);
   return r > 10 ? Math.round(100000 * 2 ** ((r - 10) / 0.3)) : realmToNam(r);
 };
-/** Niên hạn cao nhất của một loài khi có người dẫn đưa được tới cap: loài đứng đầu (ghi tới 10 vạn năm) già được tới đúng cap. */
-export const namToiDa = (loai: HonThuDef, cap: number): number => (loai.nam[1] >= 100000 ? Math.max(loai.nam[1], cap) : Math.min(loai.nam[1], cap));
 
 export interface ThaySan { thay?: { ten: string; realm: number }; cap: number; loai: HonThuDef[]; block?: string }
 export function thaySanInfo(run: RunState, world: World): ThaySan | undefined {
@@ -286,7 +284,7 @@ export function thaySan(ctx: Ctx, loaiId: string, nam: number, huong: Huong): vo
 export function hoSan(ctx: Ctx, thay: { ten: string; realm: number }, cap: number, list: readonly HonThuDef[], loaiId: string, nam: number, huong: Huong): void {
   const { run } = ctx, loai = list.find((t) => t.id === loaiId);
   if (!loai) throw new PlayerError(`${thay.ten} không đưa đi săn loài này được.`);
-  const hi = namToiDa(loai, cap);
+  const hi = Math.min(loai.nam[1], cap);
   if (!(nam >= loai.nam[0] && nam <= hi)) throw new PlayerError(`${loai.ten}: chọn niên hạn từ ${loai.nam[0].toLocaleString('vi-VN')} tới ${hi.toLocaleString('vi-VN')} năm.`);
   if (!loai.huong.includes(huong)) throw new PlayerError(`${loai.ten} không cho hồn hoàn hướng này.`);
   passTime(ctx, THAY_SAN_TIME);
@@ -295,6 +293,24 @@ export function hoSan(ctx: Ctx, thay: { ten: string; realm: number }, cap: numbe
   // Con thú thật (tên, niên hạn, hồn hoàn) nhưng sức chỉ còn ngang một con hợp cảnh giới trò, máu còn một phần.
   const p = run.player, [that] = honThuUnits(ctx, [{ loai, nam: Math.round(nam), huong }], 1);
   const [yeu] = honThuUnits(ctx, [{ loai, nam: realmToNam(p.realm + p.stage / 10), huong }], 1);
+  const foe = { ...yeu, name: that.name, hon: that.hon!, hp: Math.round(yeu.maxHp * THAY_HP) };
+  startBattle(ctx, { cause: { by: 'thay', thay: thay.ten }, foes: [foe], lethal: false, uy: 0 });
+}
+/** Hồn thú có tên người dẫn tìm được (user 2026-12-07: muốn hồn hoàn quá 10 vạn năm thì tìm đúng con có niên hạn ấy, không kéo
+ *  niên hạn loài): niên hạn không quá sức người dẫn, kiếp này chưa gặp. */
+export const conTenDuoc = (run: RunState, cap: number): HonThuCoTen[] => HON_THU_CO_TEN.filter((t) => t.nam <= cap && tenConGap(run, t.id));
+/** Người dẫn tìm tới đúng con hồn thú có tên ấy (đi xa, mất như một chuyến hộ săn), đánh nó trọng thương trước; ngươi ra đòn
+ *  quyết định, thua thì được kéo ra. Con ấy tính là đã gặp; giết được thì tính là đã chết như khi tự săn. */
+export function hoSanTen(ctx: Ctx, thay: { ten: string; realm: number }, cap: number, tenId: string): void {
+  const { run } = ctx, t = conTenDuoc(run, cap).find((x) => x.id === tenId);
+  if (!t) throw new PlayerError(`${thay.ten} không tìm được con hồn thú này (quá sức, hoặc kiếp này đã gặp nó).`);
+  passTime(ctx, THAY_SAN_TIME);
+  if (run.dead) return;
+  const g = namedGap(ctx.rng, t);
+  markNamed(run, t.id, 'gap');
+  addLog(ctx, `${thay.ten} tìm tới ${t.ten} ${t.nam.toLocaleString('vi-VN')} năm (${t.vung}), dẫn ngươi theo.`);
+  const p = run.player, [that] = honThuUnits(ctx, [g], 1);
+  const [yeu] = honThuUnits(ctx, [{ loai: g.loai, nam: realmToNam(p.realm + p.stage / 10), huong: g.huong }], 1);
   const foe = { ...yeu, name: that.name, hon: that.hon!, hp: Math.round(yeu.maxHp * THAY_HP) };
   startBattle(ctx, { cause: { by: 'thay', thay: thay.ten }, foes: [foe], lethal: false, uy: 0 });
 }

@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { Game } from '../src/core/game.ts';
 import { cungPhungSan, thanhTu } from '../src/core/ky_tuc.ts';
+import { conTenDuoc } from '../src/core/hoc_vien.ts';
 import { hsPos } from '../src/core/state.ts';
 import { HON_THU } from '../src/data/hon_su/hon_thu.ts';
 import { hieuLenh, lamViec } from '../src/core/lenh.ts';
@@ -86,18 +87,25 @@ test('Thánh Tử điều động cung phụng hộ săn: ở đâu cũng đư�
   assert.ok(g.nhoSan('cung_phung', loai.id, 800, loai.huong[0], 'nv.kim_ngac'), g.message);
   assert.ok(g.run!.battle, 'vào trận săn');
   assert.ok(g.run!.npcs['nv.kim_ngac'].affinity > 0, 'cung phụng thân thêm');
-  // Muốn 20 vạn năm: Thiên Đạo Lưu (cấp 99) đưa được tới 20 vạn; loài đứng đầu không còn dừng ở 10 vạn năm.
+  // Muốn quá 10 vạn năm: giữ niên hạn của loài (loài đứng đầu vẫn tới 10 vạn), tìm đúng con có tên đủ niên hạn.
+  // Thiên Đạo Lưu (cấp 99) đưa được tới 20 vạn: tìm được Thái Thản Tuyết Ma Vương 19 vạn năm.
   const tdl = cungPhungSan(gameAt(false).run!)!.ds.find((x) => x.id === 'nv.thien_dao_luu')!;
   assert.equal(tdl.cap, 200000);
-  const g2 = gameAt(false);
-  Object.assign(g2.run!.player, hsPos(20), { progress: 1 });
   const dau = HON_THU.find((t) => t.chac && t.nam[1] >= 100000)!;
-  assert.ok(g2.nhoSan('cung_phung', dau.id, 200000, dau.huong[0], 'nv.thien_dao_luu'), g2.message);
-  assert.equal(g2.run!.battle!.units.find((u) => u.side === 'dich')!.hon!.nam, 200000);
+  const g1 = gameAt(false);
+  Object.assign(g1.run!.player, hsPos(20), { progress: 1 });
+  assert.equal(g1.nhoSan('cung_phung', dau.id, 200000, dau.huong[0], 'nv.thien_dao_luu'), false, 'loài vẫn tới 10 vạn');
+  assert.match(g1.message!, /tới 100\.000 năm/);
+  assert.ok(conTenDuoc(g1.run!, tdl.cap).some((t) => t.id === 'thai_than_tuyet_ma_vuong'));
+  assert.ok(g1.nhoSan('cung_phung', 'ten:thai_than_tuyet_ma_vuong', undefined, undefined, 'nv.thien_dao_luu'), g1.message);
+  const con = g1.run!.battle!.units.find((u) => u.side === 'dich')!.hon!;
+  assert.deepEqual([con.nam, con.named], [190000, 'thai_than_tuyet_ma_vuong']);
+  assert.ok(!conTenDuoc(g1.run!, tdl.cap).some((t) => t.id === 'thai_than_tuyet_ma_vuong'), 'mỗi kiếp gặp mỗi con một lần');
+  // Kim Ngạc (cấp 97, chừng 12,6 vạn) không đủ sức tìm tới con 19 vạn năm.
   const g3 = gameAt(false);
   Object.assign(g3.run!.player, hsPos(20), { progress: 1 });
-  assert.equal(g3.nhoSan('cung_phung', dau.id, 200000, dau.huong[0], 'nv.kim_ngac'), false, 'Kim Ngạc chỉ tới chừng 12,6 vạn');
-  assert.match(g3.message!, /tới 125\.992 năm/);
+  assert.equal(g3.nhoSan('cung_phung', 'ten:thai_than_tuyet_ma_vuong', undefined, undefined, 'nv.kim_ngac'), false);
+  assert.match(g3.message!, /không tìm được/);
   // Không phải Thánh Tử: không điều động được.
   const k = gameAt(false, (r) => { r.player.hs!.toc = 'duong'; });
   Object.assign(k.run!.player, hsPos(20), { progress: 1 });

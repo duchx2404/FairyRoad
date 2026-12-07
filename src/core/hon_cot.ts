@@ -296,6 +296,8 @@ export function vungTen(t: HonThuCoTen): Vung {
   return 'khong_ro';
 }
 const flagTen = (id: string) => `thu_ten:${id}`;
+/** Hồn thú có tên kiếp này chưa gặp (mỗi kiếp một lần mỗi con). */
+export const tenConGap = (run: RunState, id: string): boolean => !run.flags[flagTen(id)];
 /** Hồn thú có tên còn gặp được ở vùng này trong kiếp này. */
 export const namedHere = (run: RunState, v: VungSan): HonThuCoTen[] => HON_THU_CO_TEN.filter((t) => vungTen(t) === v && !run.flags[flagTen(t.id)]);
 export const markNamed = (run: RunState, id: string, how: 'gap' | 'chet'): void => { run.flags[flagTen(id)] = how; };

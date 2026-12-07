@@ -6,7 +6,7 @@ import type { Unit } from './battle-types.ts';
 import { atPeak, passTime } from './cultivation.ts';
 import { deTuSan, deTuSanInfo } from './de_tu.ts';
 import { huntYears } from './game.ts';
-import { chienDoi, doiUnits, hocVienAt, hoSan, namToiDa, thayCap, thaySanInfo } from './hoc_vien.ts';
+import { chienDoi, doiUnits, hocVienAt, hoSan, hoSanTen, thayCap, thaySanInfo } from './hoc_vien.ts';
 import { fitCap, gioiHan, namLoai, vungOf } from './hon_su.ts';
 import { addLog, PlayerError, type Ctx, type RunState } from './state.ts';
 import { addAffinity } from './npc.ts';
@@ -107,7 +107,7 @@ export function noiNhoSan(run: RunState, world: World, ai: NguoiDan, thayId?: st
 
 /** Niên hạn, hướng tự chọn: cao nhất mà vẫn an toàn cho vòng kế (trong sức người dẫn); hướng hợp võ hồn trước. */
 export function macDinhSan(run: RunState, loai: HonThuDef, cap: number, nam?: number, huong?: Huong): { nam: number; huong: Huong } {
-  const k = (run.player.hs?.rings.length ?? 0) + 1, hi = namToiDa(loai, cap);
+  const k = (run.player.hs?.rings.length ?? 0) + 1, hi = Math.min(loai.nam[1], cap);
   const n = nam ?? Math.max(loai.nam[0], Math.min(hi, gioiHan(run.player, k)));
   const hop = voHon(run.player.hs?.vh ?? '')?.hop ?? [];
   const h = huong && loai.huong.includes(huong) ? huong : loai.huong.find((x) => hop.includes(x)) ?? loai.huong[0];
@@ -116,15 +116,28 @@ export function macDinhSan(run: RunState, loai: HonThuDef, cap: number, nam?: nu
 
 /** Nhờ người lớn dẫn đi săn đúng loài ở chỗ đang đứng (lệnh đã đưa tới nơi). */
 export function nhoSan(ctx: Ctx, ai: NguoiDan, loaiId: string, nam?: number, huong?: Huong, thayId?: string): void {
-  const { run, world } = ctx, loai = loaiThu(loaiId);
-  if (!loai) throw new PlayerError('Không biết loài hồn thú này.');
-  if (ai === 'cung_phung') {
-    // Thánh Tử điều động cung phụng: vị được gọi đích danh, không thì vị mạnh nhất còn đi được.
+  const { run, world } = ctx;
+  // Thánh Tử điều động cung phụng: vị được gọi đích danh, không thì vị mạnh nhất còn đi được.
+  const cungPhung = () => {
     const info = cungPhungSan(run);
     if (!info) throw new PlayerError('Chỉ Thánh Tử Võ Hồn Điện mới điều động được cung phụng.');
     if (info.block) throw new PlayerError(info.block);
     const c = thayId ? info.ds.find((x) => x.id === thayId) : [...info.ds].sort((a, b) => b.realm - a.realm)[0];
     if (!c) throw new PlayerError(thayId ? `${run.npcs[thayId]?.name ?? 'Người này'} không phải cung phụng Võ Hồn Điện.` : 'Không còn cung phụng nào điều động được.');
+    return c;
+  };
+  // Hồn thú có tên ('ten:<mã>', như Thái Thản Tuyết Ma Vương 19 vạn năm): chỉ cung phụng tìm tới được đúng con ấy.
+  if (loaiId.startsWith('ten:')) {
+    if (ai !== 'cung_phung') throw new PlayerError('Chỉ cung phụng Võ Hồn Điện mới tìm tới được hồn thú có tên.');
+    const c = cungPhung();
+    hoSanTen(ctx, { ten: c.ten, realm: c.realm }, c.cap, loaiId.slice(4));
+    thanThem(ctx, [c.id], DAN_HAO_CAM, 'dan_san');
+    return;
+  }
+  const loai = loaiThu(loaiId);
+  if (!loai) throw new PlayerError('Không biết loài hồn thú này.');
+  if (ai === 'cung_phung') {
+    const c = cungPhung();
     const list = HON_THU.filter((t) => t.chac && t.nam[0] <= c.cap);
     if (!list.some((t) => t.id === loai.id)) throw new PlayerError(`${c.ten} không đưa đi săn ${loai.ten} được (quá sức).`);
     const m = macDinhSan(run, loai, c.cap, nam, huong);
