@@ -668,14 +668,15 @@ export class Game {
     return this.act((c) => askBook(c, npc));
   }
 
-  useItem(id: string): boolean {
+  /** so: số lượng (tinh giao luyện hóa nhiều viên một lần; vật khác dùng một). */
+  useItem(id: string, so = 1): boolean {
     return this.act((c) => {
       const item = this.items.get(id), p = c.run.player;
       if (!item || !(p.bag[id] > 0)) throw new PlayerError('Không có vật này.');
       // Tiên thảo: ăn (tien_thao.ts).
       if (item.tienThao) return anTienThao(c, item.tienThao);
       // Tinh giao: luyện hóa, căn cốt tăng (the_chat.ts).
-      if (item.tinhGiao !== undefined) return luyenTinhGiao(c, item);
+      if (item.tinhGiao !== undefined) return luyenTinhGiao(c, item, so);
       if (!item.use && !item.flag) throw new PlayerError('Vật này không dùng trực tiếp được.');
       if (item.flag && c.run.flags[item.flag]) throw new PlayerError('Dược lực lần trước vẫn còn.');
       const k = potency(id, p.realm);

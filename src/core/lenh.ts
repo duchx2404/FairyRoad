@@ -88,7 +88,9 @@ function danhBa(run: RunState, world: World): Muc[] {
     out.push({ loai: 'nguoi', id: n.id, ten: n.name, khoa: [bo(n.name), ...(hieu.length >= 4 && hieu !== bo(n.name) ? [hieu] : [])], uu: (n.known ? 3000 : 0) + (n.place === run.place ? 500 : 0) - xa(n.place) / 10 });
   }
   const hs = isHonSu();
-  for (const i of ITEMS) if (!!i.hs === hs) out.push({ loai: 'vat', id: i.id, ten: i.name, khoa: [bo(i.name)], uu: run.player.bag[i.id] > 0 ? 1000 : 0 });
+  // "Tinh giao" không nói bậc: hiểu là tinh giao vạn năm (loại hay dùng nhất); nói bậc thì tên đầy đủ dài hơn, khớp đúng bậc.
+  const goi = (id: string): string[] => (id === 'hs_tinh_giao.3' ? ['tinh giao'] : []);
+  for (const i of ITEMS) if (!!i.hs === hs) out.push({ loai: 'vat', id: i.id, ten: i.name, khoa: [bo(i.name), ...goi(i.id)], uu: run.player.bag[i.id] > 0 ? 1000 : 0 });
   if (hs) for (const t of HON_THU) if (t.chac) out.push({ loai: 'thu', id: t.id, ten: t.ten, khoa: [bo(t.ten)], uu: 0 });
   return out;
 }
@@ -214,9 +216,9 @@ export function hieuLenh(text: string, run: RunState, world: World): Hieu {
     const v: Viec = { lenh, cau, ...(doi && { doi }) };
     const so = soNam(cau);
     if (so !== undefined && (lenh === 'tu_luyen' || lenh === 'tinh_duong')) v.so = so;
-    // "Mua 3 Kim Sang Dược": số lượng.
-    const sl = lenh === 'mua' ? cau.match(/\b(\d+)\b/) : null;
-    if (sl) v.so = Math.max(1, Math.min(99, Number(sl[1])));
+    // "Mua 3 Kim Sang Dược", "Luyện hóa 50 tinh giao": số lượng.
+    const sl = lenh === 'mua' || lenh === 'dung' ? cau.match(/\b(\d+)\b/) : null;
+    if (sl) v.so = Math.max(1, Math.min(lenh === 'mua' ? 99 : 9999, Number(sl[1])));
     if (lenh === 'nhap_hoc' && co(cau, 'cong doc')) v.cong = true;
     viec.push(v);
     if (doi) truoc = doi;
@@ -231,6 +233,7 @@ export const taViec = (v: Viec): string => {
       + `${v.huong ? ` hướng ${TEN_HUONG[v.huong]}` : ''}${cung.length ? ` cùng ${cung.join(', ')}` : ''}${v.vua ? ' (con vừa vòng kế)' : ''}`;
   }
   if (v.lenh === 'bao_kho') return `Nhờ gia tộc điều động ${v.so && v.so > 1 ? `${v.so} ` : ''}${v.doi?.ten ?? ''}`;
+  if (v.lenh === 'dung') return `Dùng ${v.so && v.so > 1 ? `${v.so} ` : ''}${v.doi?.ten ?? ''}`;
   if (v.lenh === 'mua') return `Mua ${v.so && v.so > 1 ? `${v.so} ` : ''}${v.doi?.ten ?? ''}`;
   return taViecChung(v);
 };
@@ -379,7 +382,7 @@ export function lamViec(game: Game, list: Viec[]): string[] {
       case 'mua': ok = muaViec(v, ta); break;
       case 'bao_kho': ok = goi(game.layBaoKho(id, v.so ?? 1), ta); break;
       case 'thuc_tinh': ok = goi(game.thucTinhViec('xem'), ta); break;
-      case 'dung': ok = goi(game.useItem(id), ta); break;
+      case 'dung': ok = goi(game.useItem(id, v.so ?? 1), ta); break;
     }
     if (!ok) {
       // Bị trận, chuyện dọc đường cắt ngang giữa việc: xong việc ấy thì gõ lại, đi tiếp từ chỗ đang đứng.
@@ -398,4 +401,4 @@ export function lamViec(game: Game, list: Viec[]): string[] {
 }
 
 /** Câu mẫu gợi ý khi không hiểu. */
-export const MAU = ['Đi đến Nặc Đinh Thành', 'Tìm Tiểu Vũ và làm quen', 'Tu luyện 2 năm', 'Tĩnh dưỡng 3 tháng', 'Săn hồn thú', 'Đi săn Mạn Đà La Xà cùng Đường Tam, Tiểu Vũ', 'Nhờ thầy Đại Sư giúp săn Mạn Đà La Xà', 'Mua 2 Kim Sang Dược', 'Dò xét quanh đây', 'Luận bàn với Đường Tam', 'Tặng quà Tiểu Vũ', 'Nhập học ở Nặc Đinh Học Viện', 'Hấp thu hồn hoàn'];
+export const MAU = ['Đi đến Nặc Đinh Thành', 'Tìm Tiểu Vũ và làm quen', 'Tu luyện 2 năm', 'Tĩnh dưỡng 3 tháng', 'Săn hồn thú', 'Lấy 10 Tinh giao vạn năm trong bảo khố gia tộc', 'Đi săn Mạn Đà La Xà cùng Đường Tam, Tiểu Vũ', 'Nhờ thầy Đại Sư giúp săn Mạn Đà La Xà', 'Mua 2 Kim Sang Dược', 'Dò xét quanh đây', 'Luận bàn với Đường Tam', 'Tặng quà Tiểu Vũ', 'Nhập học ở Nặc Đinh Học Viện', 'Hấp thu hồn hoàn'];

@@ -68,12 +68,26 @@ test('tinh giao: rất rẻ ở tiệm thuốc (vạn năm 5 đồng), mười v
   assert.ok(g.useItem(TG), g.message);
   assert.equal(g.run!.player.stats.can, 11);
   assert.ok(Math.abs(g.run!.year - y - 1 / 12) < 1e-6);
-  assert.deepEqual(g.outcome?.changes.slice(0, 1), ['Căn cốt +1']);
+  assert.deepEqual(g.outcome?.changes.slice(0, 1), ['Căn cốt +1 (nay 11)']);
   // Càng cao càng chậm, nhưng vẫn lên mãi.
   assert.ok(canThem(2, 20) < canThem(2, 10) && canThem(2, 40) > 0);
   for (let i = 0; i < 39; i++) assert.ok(g.useItem(TG), g.message);
   const can = g.run!.player.stats.can;
   assert.ok(can > 20 && can < 40, `căn cốt sau 40 viên: ${can}`);
+  // Luyện hóa số lượng lớn một lần: đúng bằng luyện từng viên (cùng căn cốt, cùng thời gian).
+  const mot = gameAt(), lo = gameAt();
+  mot.run!.player.bag[TG] = 30;
+  lo.run!.player.bag[TG] = 30;
+  for (let i = 0; i < 30; i++) assert.ok(mot.useItem(TG), mot.message);
+  assert.ok(lo.useItem(TG, 30), lo.message);
+  assert.deepEqual([lo.run!.player.stats.can, lo.run!.player.hs!.canLe, lo.run!.player.bag[TG] ?? 0], [mot.run!.player.stats.can, mot.run!.player.hs!.canLe, 0]);
+  assert.ok(Math.abs(lo.run!.year - mot.run!.year) < 1e-6);
+  assert.match(lo.outcome!.changes[0], /^Căn cốt \+\d+ \(nay \d+\)$/);
+  // Lệnh gõ chữ có số lượng.
+  const go = gameAt();
+  go.run!.player.bag[TG] = 50;
+  lamViec(go, hieuLenh('luyện hóa 20 tinh giao', go.run!, W).viec);
+  assert.equal(go.run!.player.bag[TG], 30);
 });
 
 test('bảo khố gia tộc: đích hệ, chi thứ đại gia tộc nhờ người điều động ở đâu cũng được; không giới hạn số món, gia tộc chi tối đa 500 kim mỗi tháng', () => {
@@ -104,6 +118,10 @@ test('lệnh gõ chữ: nhờ gia tộc điều động, lấy trong bảo khố
   const h = hieuLenh('Nhờ gia tộc mua 10 Tinh giao vạn năm rồi luyện hóa Tinh giao vạn năm', g.run!, W);
   assert.deepEqual(h.viec.map((v) => [v.lenh, v.doi?.id, v.so]), [['bao_kho', TG, 10], ['dung', TG, undefined]]);
   assert.deepEqual(hieuLenh('lấy 3 Kim Sang Dược trong bảo khố', g.run!, W).viec.map((v) => [v.lenh, v.doi?.id, v.so]), [['bao_kho', 'hs_kim_sang', 3]]);
+  // "Tinh giao" không nói bậc: tinh giao vạn năm; nói bậc thì đúng bậc.
+  assert.deepEqual(hieuLenh('Lấy Tinh giao từ bảo khố gia tộc', g.run!, W).viec.map((v) => [v.lenh, v.doi?.id, v.so]), [['bao_kho', TG, undefined]]);
+  assert.deepEqual(hieuLenh('lấy 5 tinh giao nghìn năm trong bảo khố', g.run!, W).viec.map((v) => [v.lenh, v.doi?.id, v.so]), [['bao_kho', 'hs_tinh_giao.2', 5]]);
+  assert.deepEqual(hieuLenh('luyện hóa tinh giao', g.run!, W).viec.map((v) => [v.lenh, v.doi?.id]), [['dung', TG]]);
   const out = lamViec(g, h.viec);
   assert.equal(g.run!.player.bag[TG], 9, out.join(' | '));
   assert.equal(g.run!.player.stats.can, 11, out.join(' | '));

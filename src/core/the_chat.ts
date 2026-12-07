@@ -18,24 +18,34 @@ import { ITEMS } from '../data/items.ts';
 /** Căn cốt một viên tinh giao thêm ở mức căn cốt hiện tại: mức của bậc × 10 / căn cốt (dưới 10 tính như 10). */
 export const canThem = (bac: number, can: number): number => (TINH_GIAO[bac]?.can ?? 0) * 10 / Math.max(10, can);
 
-/** Luyện hóa một viên tinh giao: mất thời gian theo bậc; căn cốt tăng, phần lẻ cộng dồn. */
-export function luyenTinhGiao(ctx: Ctx, item: ItemDef): void {
+/** Luyện hóa ngần này viên tinh giao (user 2026-12-07: cho luyện số lượng lớn): mỗi viên mất thời gian theo bậc, căn cốt tăng
+ *  từng viên một (càng cao càng ít), phần lẻ cộng dồn. Thọ nguyên cạn giữa chừng thì chỉ tính những viên đã luyện xong. */
+export function luyenTinhGiao(ctx: Ctx, item: ItemDef, so = 1): void {
   const { run } = ctx, p = run.player, hs = p.hs, t = TINH_GIAO[item.tinhGiao ?? -1];
   if (!hs || !t) throw new PlayerError('Chỉ hồn sư luyện hóa được tinh giao.');
-  if (!(p.bag[item.id] > 0)) throw new PlayerError('Không có vật này.');
-  ctx.outcome = { title: item.name, choice: 'Luyện hóa', text: [], changes: [], items: [] };
-  giveItem(ctx, item.id, -1);
-  passTime(ctx, t.nam);
-  if (run.dead) return;
-  const tong = (hs.canLe ?? 0) + canThem(item.tinhGiao!, p.stats.can), nguyen = Math.floor(tong + 1e-9);
-  hs.canLe = Math.round((tong - nguyen) * 1000) / 1000;
-  p.stats.can += nguyen;
-  ctx.outcome.text.push(nguyen
-    ? `Ngươi ngồi luyện hóa ${item.name}. Tinh khí thấm vào xương cốt, thân thể rắn thêm một bậc: chịu được hồn hoàn niên hạn cao hơn.`
-    : `Ngươi ngồi luyện hóa ${item.name}. Tinh khí thấm dần vào xương cốt.`);
-  if (nguyen) ctx.outcome.changes.push(`Căn cốt +${nguyen}`);
+  const co = p.bag[item.id] ?? 0, n = Math.min(Math.max(1, Math.floor(so)), co);
+  if (!(co > 0)) throw new PlayerError('Không có vật này.');
+  ctx.outcome = { title: item.name, choice: n > 1 ? `Luyện hóa ${n} viên` : 'Luyện hóa', text: [], changes: [], items: [] };
+  const real = passTime(ctx, n * t.nam), xong = run.dead ? Math.min(n, Math.floor(real / t.nam + 1e-9)) : n;
+  giveItem(ctx, item.id, -n);
+  if (!xong) return;
+  const can0 = p.stats.can;
+  let le = hs.canLe ?? 0;
+  for (let i = 0; i < xong; i++) {
+    le += canThem(item.tinhGiao!, p.stats.can);
+    const nguyen = Math.floor(le + 1e-9);
+    p.stats.can += nguyen;
+    // Làm tròn sau mỗi viên như luyện từng viên một, để luyện một lúc nhiều viên ra đúng kết quả ấy.
+    le = Math.round((le - nguyen) * 1000) / 1000;
+  }
+  hs.canLe = le;
+  const them = p.stats.can - can0;
+  ctx.outcome.text.push(them
+    ? `Ngươi ngồi luyện hóa ${xong > 1 ? `${xong} viên ` : ''}${item.name}. Tinh khí thấm vào xương cốt, thân thể rắn thêm: chịu được hồn hoàn niên hạn cao hơn.`
+    : `Ngươi ngồi luyện hóa ${xong > 1 ? `${xong} viên ` : ''}${item.name}. Tinh khí thấm dần vào xương cốt.`);
+  if (them) ctx.outcome.changes.push(`Căn cốt +${them} (nay ${p.stats.can})`);
   if (hs.canLe > 0) ctx.outcome.changes.push(`Tích lũy ${Math.round(hs.canLe * 100)}% tới điểm căn cốt kế`);
-  addLog(ctx, `Luyện hóa ${item.name}${nguyen ? `: căn cốt +${nguyen}, nay ${p.stats.can}` : ''}.`, nguyen ? 'good' : undefined);
+  addLog(ctx, `Luyện hóa ${xong > 1 ? `${xong} viên ` : ''}${item.name}${them ? `: căn cốt +${them}, nay ${p.stats.can}` : ''}.`, them ? 'good' : undefined);
 }
 
 // ---------- Bảo khố gia tộc ----------

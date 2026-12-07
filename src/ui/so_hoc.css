@@ -10,6 +10,8 @@ h3 { margin: 0; font-size: 18px; line-height: 1.3; color: #5a1712; }
 .sach, .vat { display: grid; grid-template-columns: 42px minmax(0, 1fr) auto; gap: 4px 10px; align-items: start; padding: 10px 0; border-bottom: 1px dashed var(--vien); }
 li.sach:last-child, li.vat:last-child { border-bottom: 0; }
 .vat { grid-template-columns: 38px minmax(0, 1fr) auto; } .vat .an { vertical-align: 1px; }
+/* Nút dài (luyện hóa nhiều viên kèm thời gian) xuống dòng, không chiếm hết chỗ phần mô tả trên điện thoại. */
+.vat .acts button { max-width: 9.5em; white-space: normal; line-height: 1.25; }
 .sach p { margin: 1px 0 0; line-height: 1.4; } .sach .uy { font-size: 15px; } .sach .sub { font-size: 14px; }
 .sach .acts { flex-direction: column; align-items: flex-end; }
 .sach.on { background: linear-gradient(90deg, rgba(44, 95, 60, .12), transparent 70%); box-shadow: -8px 0 0 rgba(44, 95, 60, .12); }
