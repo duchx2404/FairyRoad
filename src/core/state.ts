@@ -247,6 +247,8 @@ export interface RunState {
   cho?: Record<string, [number, Record<string, number>]>;
   /** Hồn sư: tuyến truyện Đấu La 1 (truyen.ts): mốc đã lan tin, mốc đã tận mắt xem. */
   truyen?: TruyenState;
+  /** Lựa chọn lúc tạo kiếp (xuất thân, tư chất, mẫu hình): "Chơi lại" dựng lại đúng như thế. */
+  tao?: Pick<NewRun, 'xuatThan' | 'tuChat' | 'hinhBo'>;
   /** Trò chuyện với NPC (tro_chuyen.ts): mã NPC → các câu gần nhất. */
   troChuyen?: Record<string, CauChat[]>;
   log: LogLine[];

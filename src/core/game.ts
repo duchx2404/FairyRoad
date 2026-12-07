@@ -203,6 +203,8 @@ export class Game {
   newRun(o: NewRun, setup?: (run: RunState) => void): void {
     if (this.locked) return;
     const run = createRun(o, this.world);
+    const tao = { ...(o.xuatThan && { xuatThan: o.xuatThan }), ...(o.tuChat && { tuChat: { ...o.tuChat } }), ...(o.hinhBo && { hinhBo: o.hinhBo }) };
+    run.tao = tao; // rỗng = mọi thứ trời gieo
     discover(run, this.world, run.place);
     syncWorld(this.ctx(run));
     // Đích hệ của tộc giữ tông: sinh ra đã có tên trong tông.
@@ -355,7 +357,12 @@ export class Game {
     const run = this.run;
     if (!run || this.locked) return false;
     const p = run.player, hoaHinh = p.origin === 'hs:hoa_hinh' ? p.hs?.vh : undefined;
-    this.newRun({ seed: run.seed, name: p.name, gender: p.gender, ...(hoaHinh ? { hoaHinh } : p.hs && { nho: true }) });
+    // Giữ xuất thân, tư chất, mẫu hình đã chọn lúc tạo kiếp (user 2026-12-07: chơi lại mà đổi xuất thân, chỉ số là sai).
+    // Kiếp tạo trước khi có run.tao: xuất thân, tộc lấy từ thân thế; chưa hấp thu hồn hoàn, hồn cốt thì chỉ số hiện tại là chỉ số gốc.
+    const xt = p.origin.startsWith('hs:') ? p.origin.slice(3) : p.origin;
+    const cu = { xuatThan: p.hs?.toc && xt !== 'hoa_hinh' ? `${xt}:${p.hs.toc}` : xt, ...(p.hs && !p.hs.rings.length && !p.hs.cot?.some(Boolean) && { tuChat: { ...p.stats } }) };
+    const tao = run.tao ?? cu;
+    this.newRun({ seed: run.seed, name: p.name, gender: p.gender, ...(hoaHinh ? { hoaHinh } : p.hs && { nho: true }), ...tao, ...(p.hinhBo && { hinhBo: p.hinhBo }) });
     return true;
   }
   /** Bảo khố gia tộc của người chơi (đích hệ, chi thứ đại gia tộc): hàng, số kim gia tộc còn chi được tháng này. */
