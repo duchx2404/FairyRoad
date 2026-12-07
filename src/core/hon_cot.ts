@@ -93,14 +93,14 @@ export const OAN_CHET = 6;
 export const fuseYears = (nam: number): number => (nam >= 100000 ? 0.5 : nam >= 10000 ? 0.25 : 1 / 12);
 
 /** Mỗi thuộc tính (căn cốt, ngộ tính, tinh thần lực, khí vận) tăng ngần này khi hấp thu thành công một hồn hoàn hay dung hợp một
- *  khối hồn cốt (user 2026-12-07: niên hạn càng cao tăng càng nhiều; mười vạn năm phải tăng mạnh): căn bậc hai của niên hạn chia 10,
- *  ít nhất 1. Trăm năm +1, nghìn năm +3, vạn năm +10, mười vạn năm +32, trăm vạn năm +100. Đề xuất, đo lại bằng bot. */
-export const chiSoThem = (nam: number): number => Math.max(1, Math.round(Math.sqrt(nam) / 10));
+ *  khối hồn cốt (user 2026-12-07): niên hạn chia 10, lấy phần nguyên, ít nhất 1. 10 năm +1, 30 năm +3, 100 năm +10, 420 năm +42,
+ *  429 năm +42, 1.000 năm +100, mười vạn năm +10.000. */
+export const chiSoThem = (nam: number): number => Math.max(1, Math.floor(nam / 10));
 /** Cộng mức tăng vào bốn thuộc tính, ghi dòng thay đổi vào kết quả. */
 export function tangChiSo(ctx: Ctx, nam: number): void {
   const them = chiSoThem(nam), p = ctx.run.player;
   for (const k of ['can', 'ngo', 'than', 'khi'] as const) p.stats[k] += them;
-  ctx.outcome?.changes.push(`Căn cốt, ngộ tính, tinh thần lực, khí vận +${them}`);
+  ctx.outcome?.changes.push(`Căn cốt, ngộ tính, tinh thần lực, khí vận +${them.toLocaleString("vi-VN")}`);
 }
 
 /** Dung hợp khối thứ i trong túi vào vị trí của nó; vị trí đã có thì khối cũ vỡ mất. Không giới hạn theo căn cốt hay tinh thần lực
