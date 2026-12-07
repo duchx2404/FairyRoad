@@ -48,10 +48,8 @@ echo  https://duchx2404.github.io/FairyRoad/
 echo.
 git status --porcelain | findstr . >nul
 if not errorlevel 1 echo  Luu y: con thay doi chua commit o nhanh main ^(ban web van da cap nhat^).
-pause
 exit /b 0
 
 :fail
 echo.
-pause
 exit /b 1
