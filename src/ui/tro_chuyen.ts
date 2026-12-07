@@ -1,0 +1,87 @@
+// Hộp trò chuyện với một NPC (core/tro_chuyen.ts, core/tro_chuyen_ai.ts): lịch sử các câu, ô gõ, NPC trả lời qua Ollama trên máy.
+import type { Game } from '../core/game.ts';
+import { bacHaoCam, DAI_NHAT } from '../core/tro_chuyen.ts';
+import { hoiNv } from '../core/tro_chuyen_ai.ts';
+import { hinhNv, hinhTa } from '../core/truyen.ts';
+import { npcPath } from '../data/paths.ts';
+import { matAnimeHtml, portraitHtml } from './battle.ts';
+import { esc } from './html.ts';
+
+export class ChatBox {
+  private readonly box: HTMLDialogElement;
+  private readonly game: Game;
+  private id = '';
+  private cho = false;
+  private bao = '';
+
+  constructor(box: HTMLDialogElement, game: Game) {
+    this.box = box;
+    this.game = game;
+    box.addEventListener('submit', (e) => { e.preventDefault(); void this.noi(); });
+    box.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('[data-chat=dong]')) box.close(); });
+    box.addEventListener('keydown', (e) => {
+      // Enter gửi, Shift+Enter xuống dòng.
+      const t = e.target as HTMLElement;
+      if (t.matches('textarea') && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void this.noi(); }
+    });
+  }
+
+  /** loi: lời gõ sẵn từ ô lệnh ("trò chuyện với X: …") thì nói luôn. */
+  open(id: string, loi = ''): void {
+    this.id = id;
+    this.bao = '';
+    this.ve(loi);
+    if (!this.box.open) this.box.showModal();
+    this.o()?.focus();
+    if (loi) void this.noi();
+  }
+
+  private o(): HTMLTextAreaElement | null { return this.box.querySelector('textarea'); }
+
+  private mat(ai: 'ta' | 'nv'): string {
+    const run = this.game.run!, w = this.game.world;
+    if (ai === 'ta') { const p = run.player; return matAnimeHtml(hinhTa(p, run.year)) || portraitHtml(p.path, p.gender, p.realm); }
+    const n = run.npcs[this.id];
+    return matAnimeHtml(hinhNv(n, run.year)) || portraitHtml(npcPath(run.seed, n, w), n.gender, n.realm);
+  }
+
+  private ve(giu = ''): void {
+    const run = this.game.run, n = run?.npcs[this.id];
+    if (!run || !n) { this.box.close(); return; }
+    const ds = run.troChuyen?.[this.id] ?? [], why = this.game.troChuyenBlock(this.id), hc = Math.round(n.affinity);
+    const cau = ds.map((c) => `<li class="ch-${c.ai}"><i class="nguoi-mat">${this.mat(c.ai)}</i><div>${c.cu ? `<p class="ch-cu">${esc(c.cu)}</p>` : ''}<p>${esc(c.loi)}</p></div></li>`).join('');
+    this.box.innerHTML = `<form><div class="ch-dau"><i class="nguoi-mat">${this.mat('nv')}</i><div><h2 id="chatt">${esc(n.name)}</h2><p class="sub">Hảo cảm ${hc} (${bacHaoCam(hc, n.gender, run.player.gender)})</p></div>
+        <button type="button" data-chat="dong" aria-label="Đóng">Đóng</button></div>
+      <ol class="ch-ds" aria-live="polite">${cau || `<li class="sub ch-trong">Chưa nói chuyện lần nào. Gõ lời muốn nói rồi Enter.</li>`}${this.cho ? `<li class="ch-nv ch-cho"><i class="nguoi-mat">${this.mat('nv')}</i><div><p class="sub">${esc(n.name)} đang nghĩ…</p></div></li>` : ''}</ol>
+      ${this.bao ? `<p class="msg" role="status">${esc(this.bao)}</p>` : ''}
+      ${why ? `<p class="msg">${esc(why)}</p>` : ''}
+      <div class="ch-go"><textarea rows="2" maxlength="${DAI_NHAT}" placeholder="Nói với ${esc(n.name)}… (Enter gửi, Shift+Enter xuống dòng)" ${why || this.cho ? 'disabled' : ''}>${esc(giu)}</textarea>
+        <button class="main" ${why || this.cho ? 'disabled' : ''}>Nói</button></div>
+      <p class="sub">Lời của NPC do AI (Ollama) trên máy này viết theo hồ sơ trong game. Hảo cảm qua trò chuyện tăng tối đa +3 mỗi câu, +6 mỗi năm.</p></form>`;
+    const l = this.box.querySelector('.ch-ds');
+    if (l) l.scrollTop = l.scrollHeight;
+  }
+
+  private async noi(): Promise<void> {
+    const o = this.o(), cau = o?.value.trim() ?? '';
+    if (!cau || this.cho || this.game.troChuyenBlock(this.id)) return;
+    const run = this.game.run!, id = this.id;
+    this.cho = true;
+    this.bao = '';
+    // Hiện ngay câu vừa nói trong lúc chờ (chưa ghi vào bản lưu).
+    this.ve();
+    const l = this.box.querySelector('.ch-ds')!;
+    l.querySelector('.ch-trong')?.remove();
+    l.querySelector('.ch-cho')?.insertAdjacentHTML('beforebegin', `<li class="ch-ta"><i class="nguoi-mat">${this.mat('ta')}</i><div><p>${esc(cau)}</p></div></li>`);
+    l.scrollTop = l.scrollHeight;
+    const tl = await hoiNv(run, this.game.world, id, cau);
+    this.cho = false;
+    if (this.id !== id) return;
+    if (tl.loi === undefined) { this.bao = tl.why; this.ve(cau); this.o()?.focus(); return; }
+    const doi = this.game.troChuyen(id, cau, tl);
+    if (doi === undefined) { this.bao = this.game.message ?? 'Không ghi được lượt này.'; this.ve(cau); return; }
+    this.bao = doi ? `Hảo cảm ${doi > 0 ? '+' : ''}${doi}.` : '';
+    this.ve();
+    this.o()?.focus();
+  }
+}

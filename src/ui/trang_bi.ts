@@ -9,7 +9,8 @@ import type { RunState } from '../core/state.ts';
 import { voHon } from '../core/thuc_tinh.ts';
 import { TEN_HUONG } from '../data/hon_su/kieu.ts';
 import { SKILLS } from '../data/skills.ts';
-import { spriteHtml } from './battle.ts';
+import { boHinhTa, hinhTa } from '../core/truyen.ts';
+import { animeHtml, matAnimeHtml, portraitHtml, spriteHtml } from './battle.ts';
 import { esc } from './html.ts';
 import { itemSvg } from './vat.ts';
 
@@ -33,7 +34,13 @@ export function trangBiHtml(game: Game, run: RunState, chon: string, vatChiTiet:
     const style = `width:${150 + i * 30}px`;
     return `<img class="tb-vong sau" src="${anhVong(r.nam)}" alt="" style="${style}"><img class="tb-vong truoc" src="${anhVong(r.nam)}" alt="" style="${style}">`;
   }).join('');
-  const hinh = `<div class="tb-hinh">${elip}<span class="tb-nguoi">${spriteHtml(p.path, p.gender, 'dung', 3)}</span></div>`;
+  // Hình anime (mẫu đã chọn, theo tuổi) nếu có, không thì hình pixel. Hàng mặt nhỏ bên dưới để đổi mẫu (chỉ đổi hình).
+  const anime = hinhTa(p, run.year), mau = hs ? boHinhTa(p.gender) : [];
+  const chonMau = mau.length ? `<div class="tb-mau" role="group" aria-label="Mẫu hình">${mau.map((b, i) => {
+    const id = hinhTa({ hinhBo: b, born: p.born }, run.year);
+    return `<button type="button" data-act="doihinh" data-arg="${b}" aria-pressed="${p.hinhBo === b}" title="Mẫu ${i + 1}">${matAnimeHtml(id)}</button>`;
+  }).join('')}<button type="button" data-act="doihinh" data-arg="" aria-pressed="${!p.hinhBo}" title="Hình điểm ảnh">${portraitHtml(p.path, p.gender, p.realm)}</button></div>` : '';
+  const hinh = `<div class="tb-hinh">${elip}<span class="tb-nguoi">${anime ? animeHtml(anime, 'dung', 250) : spriteHtml(p.path, p.gender, 'dung', 3)}</span>${chonMau}</div>`;
   let cotTrai = '', cotPhai = '', duoi = '';
   if (hs) {
     const cot = hs.cot ?? [];

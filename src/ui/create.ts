@@ -11,7 +11,8 @@ import { isHonSu, REALMS } from '../data/realms.ts';
 import { awakenHtml } from './hon_su.ts';
 import { LOAI_HOA_HINH } from '../core/thuc_tinh.ts';
 import { elSvg } from './beast-art.ts';
-import { spriteHtml } from './battle.ts';
+import { animeHtml, matAnimeHtml, portraitHtml, spriteHtml } from './battle.ts';
+import { boHinhTa, hinhTa } from '../core/truyen.ts';
 import { esc, num } from './html.ts';
 import { fitTag } from './so_hoc.ts';
 import { bookSvg } from './vat.ts';
@@ -34,14 +35,17 @@ export class CreateBox {
   private xuatThan = '';
   /** Tư chất tự chỉnh; không có = trời gieo. */
   private tuChat?: Record<Stat, number>;
+  /** Mẫu hình anime (hồn sư): mã bộ pc_nam1…, "-" = hình điểm ảnh, rỗng = mẫu 1. */
+  private mau = '';
 
   constructor(box: HTMLDialogElement, world: World, done: (o: NewRun) => void) {
     this.box = box;
     this.world = world;
     this.done = done;
     try {
-      const s = JSON.parse(localStorage.getItem(KEY) ?? '{}') as { gender?: string; xuatThan?: string; tuChat?: Record<Stat, number> };
+      const s = JSON.parse(localStorage.getItem(KEY) ?? '{}') as { gender?: string; xuatThan?: string; tuChat?: Record<Stat, number>; mau?: string };
       if (s.gender === 'nu') this.gender = 'nu';
+      if (s.mau) this.mau = s.mau;
       // Lựa chọn của thế giới này (mã xuất thân hai thế giới khác nhau, không lẫn).
       if (s.xuatThan && this.xuatThanList().some(([v]) => v === s.xuatThan)) this.xuatThan = s.xuatThan;
       if (s.tuChat) this.tuChat = s.tuChat;
@@ -83,6 +87,7 @@ export class CreateBox {
       else if (id === 'rut') { const i = this.input(); i.value = this.anyName(); i.focus(); }
       else if (id === 'doi_tp') this.doiThanPhan();
       else if (id === 'tc_goc') { this.tuChat = undefined; this.redraw(); }
+      else if (id === 'mau') { this.mau = (e.target as HTMLElement).closest<HTMLElement>('[data-mau]')!.dataset.mau ?? ''; this.look(); }
     });
     box.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -91,7 +96,7 @@ export class CreateBox {
       this.seed = '';
       this.vh = {};
       try {
-        localStorage.setItem(KEY, JSON.stringify({ gender: this.gender, xuatThan: this.xuatThan, ...(this.tuChat && { tuChat: this.tuChat }) }));
+        localStorage.setItem(KEY, JSON.stringify({ gender: this.gender, xuatThan: this.xuatThan, mau: this.mau, ...(this.tuChat && { tuChat: this.tuChat }) }));
         localStorage.removeItem(SEED);
         localStorage.removeItem(SEED_VH);
       } catch { /* không lưu được thì thôi */ }
@@ -109,7 +114,8 @@ export class CreateBox {
   }
   /** Xuất thân, tư chất người chơi tự chọn (hóa hình thì không có xuất thân). */
   private chon(): Partial<NewRun> {
-    return { ...(this.xuatThan && !(isHonSu() && this.hoaHinh) && { xuatThan: this.xuatThan }), ...(this.tuChat && { tuChat: this.tuChat }) };
+    const bo = this.hinhBo();
+    return { ...(bo && { hinhBo: bo }), ...(this.xuatThan && !(isHonSu() && this.hoaHinh) && { xuatThan: this.xuatThan }), ...(this.tuChat && { tuChat: this.tuChat }) };
   }
   /** Danh sách xuất thân chọn được của thế giới đang chơi: [mã, tên]. */
   private xuatThanList(): [string, string][] {
@@ -142,8 +148,18 @@ export class CreateBox {
     return `${any(n.family)} ${any(this.gender === 'nam' ? n.nam : n.nu)}`.trim() || 'Vô Danh';
   }
   private look(): void {
-    const run = this.preview();
-    this.box.querySelector('.cr-hinh')!.innerHTML = spriteHtml(run.player.path, this.gender, 'dung', 2);
+    const run = this.preview(), p = run.player, anime = hinhTa(p, run.year);
+    // Hồn sư: chọn mẫu hình anime (giới nào đã có hình thì mới hiện), mặc định mẫu 1.
+    const mau = isHonSu() ? boHinhTa(this.gender) : [];
+    const chon = mau.length ? `<div class="cr-mau" role="group" aria-label="Mẫu hình">${mau.map((b, i) =>
+      `<button type="button" data-cr="mau" data-mau="${b}" aria-pressed="${p.hinhBo === b}" title="Mẫu ${i + 1}">${matAnimeHtml(hinhTa({ hinhBo: b, born: p.born }, run.year))}</button>`).join('')}<button type="button" data-cr="mau" data-mau="-" aria-pressed="${!p.hinhBo}" title="Hình điểm ảnh">${portraitHtml(p.path, p.gender, 0)}</button></div>` : '';
+    this.box.querySelector('.cr-hinh')!.innerHTML = (anime ? animeHtml(anime, 'dung', 170) : spriteHtml(p.path, this.gender, 'dung', 2)) + chon;
+  }
+  /** Mẫu hình đang chọn: chưa chọn thì mẫu 1; "-" = hình điểm ảnh. */
+  private hinhBo(): string | undefined {
+    if (this.mau === '-') return undefined;
+    const ds = isHonSu() ? boHinhTa(this.gender) : [];
+    return ds.includes(this.mau) ? this.mau : ds[0];
   }
   private preview(): RunState {
     return createRun({ seed: this.seed, name: '', gender: this.gender, ...this.honSuOf(this.vh), ...this.chon() }, this.world);

@@ -8,7 +8,7 @@ export const OLLAMA = 'http://localhost:11434';
 /** Chờ: danh sách model; câu trả lời (model 12B trên máy thường mất 40–60 giây, lần đầu còn phải nạp model). */
 const CHO_TAGS = 1500, CHO_TRA_LOI = 90000;
 
-async function goi(url: string, ms: number, init?: RequestInit): Promise<Response | undefined> {
+export async function goi(url: string, ms: number, init?: RequestInit): Promise<Response | undefined> {
   const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms);
   try {
     const r = await fetch(url, { ...init, signal: ac.signal });
@@ -20,7 +20,7 @@ async function goi(url: string, ms: number, init?: RequestInit): Promise<Respons
   }
 }
 /** Model đang có; ưu tiên Qwen. */
-async function chonModel(): Promise<string | undefined> {
+export async function chonModel(): Promise<string | undefined> {
   const r = await goi(`${OLLAMA}/api/tags`, CHO_TAGS);
   const ds = ((await r?.json().catch(() => undefined)) as { models?: { name: string }[] } | undefined)?.models?.map((m) => m.name) ?? [];
   return ds.find((n) => /qwen/i.test(n)) ?? ds[0];

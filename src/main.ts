@@ -42,9 +42,12 @@ import { soTien, tien } from './core/tien.ts';
 import worldJson from './data/world.json';
 import worldHonSuJson from './data/world_hon_su.json';
 import { badgeSvg, KIND, RING } from './ui/badges.ts';
-import { BattleView, portraitHtml } from './ui/battle.ts';
+import { BattleView, matAnimeHtml, portraitHtml } from './ui/battle.ts';
+import { hinhNv, hinhTa } from './core/truyen.ts';
 import { elSvg } from './ui/beast-art.ts';
 import { CreateBox } from './ui/create.ts';
+import { ChatBox } from './ui/tro_chuyen.ts';
+import { lenhTroChuyen } from './core/tro_chuyen.ts';
 import { btn, coin, esc, ngayThang, num, pct, years } from './ui/html.ts';
 import { MapView } from './ui/map.ts';
 import { auctionHtml, auctionSection, farNote, homeSection, leaving, openGroups, readBtn, sectSection, shelfSection } from './ui/nguon_sach.ts';
@@ -98,6 +101,7 @@ const DANGER = ['Yên ổn', 'Hơi hiểm', 'Hiểm', 'Rất hiểm', 'Tử đ�
 const regionName = (id: string) => world.regionName(id) ?? 'Ngoài biên';
 
 const battle = new BattleView($('battle'), game);
+const chat = new ChatBox($<HTMLDialogElement>('chat'), game);
 // Seed (hộp tạo nhân vật gieo) là chỗ duy nhất dùng ngẫu nhiên thật: chọn kiếp, không phải luật chơi.
 const create = new CreateBox($<HTMLDialogElement>('create'), world, (o) => {
   map.selected = undefined;
@@ -117,7 +121,7 @@ const map = new MapView($<HTMLCanvasElement>('map'), world, (id) => {
 function thanhHtml(run: RunState): string {
   const p = run.player, ready = run.dead || HON_SU ? 0 : learnable(game, run).length, tv = HON_SU ? 'Hồn lực' : 'Tu vi';
   const nut = (t: Tab, ten: string, dem = 0) => `<button data-act="tab" data-arg="${t}" aria-pressed="${t === tab || (t === 'tu' && (tab === 'phap' || tab === 'trang'))}">${ten}${dem ? `<span class="dem">${dem}</span>` : ''}</button>`;
-  return `<div class="thanh-nv"><span class="nguoi"><i>${portraitHtml(p.path, p.gender, p.realm)}</i><span><b>${esc(p.name)}</b> <span class="sub">${p.hs?.than ? `Thần cấp 100, ${esc(p.hs.than.ten)}` : realmName(p.realm, p.stage)}</span>
+  return `<div class="thanh-nv"><span class="nguoi"><i>${matAnimeHtml(hinhTa(p, run.year)) || portraitHtml(p.path, p.gender, p.realm)}</i><span><b>${esc(p.name)}</b> <span class="sub">${p.hs?.than ? `Thần cấp 100, ${esc(p.hs.than.ten)}` : realmName(p.realm, p.stage)}</span>
       <span class="thanh-dong">${ngayThang(run.year).replace('ngày', 'Ngày')}. Tuổi ${Math.floor(age(run))} / ${Number.isFinite(lifespan(p)) ? Math.floor(lifespan(p)) : 'bất tận'}. ${HON_SU ? `Hồn tệ ${tien(p.stones)}` : `${MONEY} ${coin(p.stones)}`}</span>
       <span class="bar" role="img" aria-label="${tv} ${pct(p.progress)}"><i style="width:${p.progress * 100}%"></i></span>
       <span class="sub">${tv} ${pct(p.progress)}${HON_SU ? ` tới cấp kế, ${p.hs?.rings.length ?? 0} hồn hoàn` : ''}. Thương thế ${Math.round(p.injury)}${HON_SU ? '' : `. Tâm ma ${Math.round(p.demon)}`}${p.scar >= 0.5 ? `. Vết tổn ${Math.round(p.scar)}` : ''}</span></span></span>
@@ -139,12 +143,24 @@ function hopHtml(run: RunState): string {
 // ---------- Nhập hành động bằng chữ (core/lenh.ts) ----------
 let lenhKq: string[] = [], lenhBan = false;
 function lenhHtml(): string {
-  return `<div class="lenh"><input id="lenh" type="text" maxlength="200" autocomplete="off" aria-label="Nhập hành động" placeholder="Gõ việc muốn làm, Enter: Đi đến Nặc Đinh Thành; Tìm Tiểu Vũ và làm quen…" ${lenhBan ? 'disabled' : ''}>${btn('lenh', lenhBan ? 'Đang hiểu…' : 'Làm', lenhBan)}</div>
+  return `<div class="lenh"><input id="lenh" type="text" maxlength="200" autocomplete="off" aria-label="Nhập hành động" placeholder="Gõ việc muốn làm, Enter: Đi đến Nặc Đinh Thành; Tìm Tiểu Vũ và làm quen; Trò chuyện với Tiểu Vũ: …" ${lenhBan ? 'disabled' : ''}>${btn('lenh', lenhBan ? 'Đang hiểu…' : 'Làm', lenhBan)}</div>
     ${lenhKq.length ? `<div class="lenh-kq">${lenhKq.map((l) => `<p>${esc(l)}</p>`).join('')}</div>` : ''}`;
 }
 async function chayLenh(): Promise<void> {
   const o = document.getElementById('lenh') as HTMLInputElement | null, text = o?.value.trim() ?? '';
   if (!text || !game.run || lenhBan) return;
+  // "Trò chuyện với <người>: <lời>": mở hộp trò chuyện (NPC trả lời qua Ollama), có lời thì nói luôn.
+  const tc = lenhTroChuyen(game.run, text);
+  if (tc) {
+    const why = tc.id ? game.troChuyenBlock(tc.id) : `Chưa quen ai tên ${tc.ten}.`;
+    if (why) { lenhKq = [why]; render(); return; }
+    if (o) o.value = '';
+    lenhGo = '';
+    lenhKq = [];
+    render();
+    chat.open(tc.id, tc.loi);
+    return;
+  }
   let h = hieuLenh(text, game.run, world);
   const kq: string[] = [];
   if (h.khong.length) {
@@ -176,7 +192,7 @@ let lenhGo = '';
 /** Một người trong danh sách: mặt nhỏ, tên, dòng phụ. */
 const person = (run: RunState, n: NpcState, sub: string, why = ''): string => {
   const path = npcPath(run.seed, n, world);
-  return `<span class="nguoi"><i>${portraitHtml(path, n.gender, n.realm)}</i><span><b>${esc(n.name)}</b> <span class="sub">${esc(sub)}${HON_SU ? '' : `, ${PATHS[path].name}`}</span>${why ? `<span class="ly">Xin truyền: ${esc(why)}</span>` : ''}</span></span>`;
+  return `<span class="nguoi"><i>${matAnimeHtml(hinhNv(n, run.year)) || portraitHtml(path, n.gender, n.realm)}</i><span><b>${esc(n.name)}</b> <span class="sub">${esc(sub)}${HON_SU ? '' : `, ${PATHS[path].name}`}</span>${why ? `<span class="ly">Xin truyền: ${esc(why)}</span>` : ''}</span></span>`;
 };
 
 function placeTab(run: RunState): string {
@@ -213,7 +229,8 @@ function placeTab(run: RunState): string {
   else if (asking) s += `<p class="msg" role="status">Nơi đây toàn ${esc(hint)}. Thua là dễ mất mạng. Ngươi vẫn muốn săn?</p>${btn('hunt', 'Vẫn săn', false, true, 'chac')}${btn('nohunt', 'Thôi')}`;
   else s += `<p class="${hint.includes('quá sức') ? 'msg mark' : 'sub'}">Săn ở đây: ${esc(hint)}; thua có thể mất mạng.</p>`;
   // Nút làm việc với một người của thế giới hồn sư: quen rồi thì luận bàn, việc riêng với nhân vật truyện, đạo lữ; chưa thì làm quen.
-  const nutHs = (n: NpcState): string => (n.known ? btn('spar', 'Luận bàn', !!game.sparBlock(n.id), false, n.id, game.sparBlock(n.id)) + truyenBtns(game, run, n) + daoLuBtns(game, run, n) : btn('meet', 'Làm quen', !!run.dead, false, n.id));
+  const nutChat = (n: NpcState): string => (n.known && !run.dead ? btn('chat', 'Trò chuyện', !!game.troChuyenBlock(n.id), false, n.id, game.troChuyenBlock(n.id)) : '');
+  const nutHs = (n: NpcState): string => (n.known ? nutChat(n) + btn('spar', 'Luận bàn', !!game.sparBlock(n.id), false, n.id, game.sparBlock(n.id)) + truyenBtns(game, run, n) + daoLuBtns(game, run, n) : btn('meet', 'Làm quen', !!run.dead, false, n.id));
   s += `</section>${HON_SU ? thucTinhSection(game, run) + truyenSection(game, run) + hocVienSection(game, run) + kyTucSection(game, run, nutHs) + cungPhungSection(run, cpChon) + tongSection(game, run) + giaDinhSection(game, run) + chienDoiSection(run) + dauHonSection(game, run) + choSection(game, run) + auctionSection(game, run, id) : shelfSection(game, run) + auctionSection(game, run, id) + sectSection(game, run)}`;
   // Người ở ký túc xá riêng của Thánh Tử hiện ở mục ấy, không lặp lại ở đây (user 2026-12-07).
   const ppl = peopleAt(run, id).filter((n) => !n.kyTuc);
@@ -221,7 +238,7 @@ function placeTab(run: RunState): string {
     const ask = n.known && !HON_SU ? game.askBookBlock(n.id) : undefined;
     // Thánh Tử: đưa người ở đây về ký túc xá riêng (core/ky_tuc.ts); người đang ở đó thì ghi rõ.
     const kyTuc = HON_SU && n.place === run.place && !duaKyTucBlock(run, n) ? btn('kytuc', 'Đưa về ký túc xá', false, false, n.id) : '';
-    return `<li>${person(run, n, `${realmName(n.realm, n.stage)}, ${Math.floor(run.year - n.born)} tuổi${HON_SU ? vhNote(n) + daoLuNote(n) : ''}${n.faction ? `, ${world.factions.get(n.faction)?.name ?? ''}` : ''}${n.known ? `, hảo cảm ${Math.round(n.affinity)}` : ''}`, ask)}<span class="acts doc">${n.known ? btn('spar', 'Luận bàn', !!game.sparBlock(n.id), false, n.id, game.sparBlock(n.id)) + (HON_SU ? truyenBtns(game, run, n) + daoLuBtns(game, run, n) : btn('ask', 'Xin truyền', !!ask, !ask, n.id, ask)) : btn('meet', 'Làm quen', !!run.dead, false, n.id)}${kyTuc}</span></li>`;
+    return `<li>${person(run, n, `${realmName(n.realm, n.stage)}, ${Math.floor(run.year - n.born)} tuổi${HON_SU ? vhNote(n) + daoLuNote(n) : ''}${n.faction ? `, ${world.factions.get(n.faction)?.name ?? ''}` : ''}${n.known ? `, hảo cảm ${Math.round(n.affinity)}` : ''}`, ask)}<span class="acts doc">${n.known ? nutChat(n) + btn('spar', 'Luận bàn', !!game.sparBlock(n.id), false, n.id, game.sparBlock(n.id)) + (HON_SU ? truyenBtns(game, run, n) + daoLuBtns(game, run, n) : btn('ask', 'Xin truyền', !!ask, !ask, n.id, ask)) : btn('meet', 'Làm quen', !!run.dead, false, n.id)}${kyTuc}</span></li>`;
   }).join('')}</ul></section>`;
   const near = world.next(id).sort((a, b) => a.road.len - b.road.len);
   s += `<section><h2>Đường đi</h2><ul>${near.map(({ id: to, road }) =>
@@ -490,6 +507,8 @@ const acts: Record<string, (arg: string) => void> = {
   hvvao: (cong) => void game.nhapHoc(cong === 'cong'),
   baokho: (arg) => { const [id, so] = arg.split('|'); void game.layBaoKho(id, Number(so) || 1); },
   kytuc: (id) => void game.duaKyTuc(id),
+  doihinh: (bo) => void game.doiHinh(bo),
+  chat: (id) => chat.open(id),
   roikytuc: (id) => void game.roiKyTuc(id),
   thuctinh: (arg) => void game.thucTinhViec(arg.startsWith('chon:') ? { chon: arg.slice(5) } : arg.startsWith('song:') ? { song: arg.slice(5) } : arg === 'doi' || arg === 'nhan' || arg === 'bo_song' ? arg : 'xem'),
   choilai: () => { xacNhanChoiLai = true; render(); },

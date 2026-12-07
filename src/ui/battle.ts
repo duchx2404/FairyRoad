@@ -109,6 +109,18 @@ export function portraitHtml(dang?: string, gender = 'nam', realm = 0): string {
   const [x, y, w] = p.heads[Math.min(realm + 1, p.heads.length - 1)];
   return `<span class="mat" style="background-image:url(${p.src});--w:${w};background-position:calc(${-x}px*var(--z)) calc(${-y}px*var(--z));background-size:calc(${p.w}px*var(--z)) auto"></span>`;
 }
+/** Mặt vuông của bộ hình anime (art_hon_su.ts). */
+export function matAnimeHtml(id: string | undefined): string {
+  const a = id ? HINH_HS[id] : undefined;
+  return a ? `<span class="mat anime" style="background-image:url(${a.mat})"></span>` : '';
+}
+/** Một dáng hình anime đứng riêng, cao h px (Trang bị, hộp tạo kiếp). */
+export function animeHtml(id: string, pose: Pose, h: number): string {
+  const a = HINH_HS[id];
+  if (!a) return '';
+  const [x, y, w, hh] = a.poses[pose], s = h / hh;
+  return `<span class="hinh anime" style="width:${Math.round(w * s)}px;height:${h}px;background:url(${a.src}) ${-x * s}px ${-y * s}px/${a.w * s}px auto no-repeat"></span>`;
+}
 /** Một dáng sprite đứng riêng (hộp tạo nhân vật). */
 export function spriteHtml(path: string, gender: string, pose: Pose, k: number): string {
   const s = SPRITES[`${anhDang(path, gender)}_${gender}` as LookId];

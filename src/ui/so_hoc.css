@@ -71,6 +71,9 @@ li.sach:last-child, li.vat:last-child { border-bottom: 0; }
 /* Tư chất chỉnh tay (2026-12-07): ô số nằm trên thanh, chọn xuất thân ngay đầu khung. */
 .cr-so dd { height: 28px; } .cr-so dd input { position: relative; width: 56px; height: 24px; margin: 0 2px 0 0; padding: 0 4px; font: inherit; font-size: 14px; text-align: right; color: inherit; background: rgba(255, 250, 235, .9); border: 1px solid #a08a5f; border-radius: 3px; }
 .cr-menh .cr-h { display: flex; align-items: center; gap: 8px; margin: 8px 0 4px; } .cr-menh .cr-h button { min-height: 28px; margin: 0 0 0 auto; padding: 0 10px; font-size: 14px; }
+.cr-mau { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-top: 6px; }
+.cr-mau button { width: 30px; height: 30px; min-height: 0; margin: 0; padding: 0; overflow: hidden; border: 1px solid #a08a5f; border-radius: 4px; background: #f3e7cb; --s: 28; }
+.cr-mau button[aria-pressed="true"] { border: 2px solid #8a1c14; }
 .cr-xt { display: block; margin: 0 0 8px; } .cr-xt select { display: block; width: 100%; margin-top: 4px; font: inherit; min-height: 38px; padding: 4px 8px; color: inherit; background: var(--sang); border: 1px solid #a08a5f; border-radius: 4px; }
 .cr-sach { display: flex; align-items: center; gap: 14px; padding-top: 8px; border-top: 1px dashed var(--vien); line-height: 1.4; } p.cr-sach { margin: 0 !important; }
 .duoc { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 8px 0; padding: 8px 12px; background: var(--sang); border: 1px solid var(--vien); border-radius: 4px; } .duoc li { justify-content: flex-start; font-weight: 600; color: #23512f; padding: 0; }

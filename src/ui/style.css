@@ -145,6 +145,10 @@ td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
 .tb-nguoi { position: relative; z-index: 2; margin-bottom: 22px; }
 .tb-nguoi .hinh { image-rendering: pixelated; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, .2)); }
 .tb-vong { position: absolute; left: 50%; bottom: 28px; height: auto; aspect-ratio: 3.5 / 1; object-fit: fill; transform: translate(-50%, 50%); filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, .6)); opacity: .95; }
+.hinh.anime, .tb-nguoi .hinh.anime { image-rendering: auto; }
+.tb-mau { position: absolute; top: 0; left: 50%; z-index: 4; display: flex; gap: 4px; transform: translateX(-50%); }
+.tb-mau button { width: 36px; height: 36px; min-height: 0; margin: 0; padding: 0; overflow: hidden; border: 1px solid #a08a5f; border-radius: 4px; background: #f3e7cb; --s: 34; }
+.tb-mau button[aria-pressed="true"] { border: 2px solid #8a1c14; }
 .tb-vong.sau { z-index: 1; clip-path: inset(0 0 50% 0); }
 .tb-vong.truoc { z-index: 3; clip-path: inset(50% 0 0 0); }
 .tb-do { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
@@ -155,7 +159,7 @@ td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
 .tb-xem { min-height: 80px; }
 @media (max-width: 760px) {
   .tb { grid-template-columns: minmax(0, 1fr); padding: 10px; }
-  .tb-hinh { height: 270px; }
+  .tb-hinh { height: 270px; } .tb-nguoi .hinh.anime { transform: scale(.78); transform-origin: 50% 100%; }
   .tb-san { grid-template-columns: auto minmax(110px, 1fr) auto; gap: 4px; }
   .tb-o { width: 54px; }
 }

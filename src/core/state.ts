@@ -7,6 +7,7 @@ import type { DauHonState } from './dau_hon.ts';
 import type { TongState } from './tong_hs.ts';
 import type { EventDef } from './events.ts';
 import type { World } from './world.ts';
+import { HINH_HS } from '../data/art_hon_su.ts';
 import { skillBook } from '../data/books.ts';
 import { EL_NAME } from '../data/els.ts';
 import { ORIGIN_IDS, ORIGIN_LOOK, ORIGINS, rootName } from '../data/origins.ts';
@@ -44,6 +45,8 @@ export interface Player {
   hs?: HonSu;
   /** Bộ hình anime riêng (src/data/art_hon_su.ts), chỉ nhân vật truyện có; không có thì vẽ hình pixel theo lối. */
   hinh?: string;
+  /** Mẫu hình anime người chơi chọn (pc_nam1…), giai đoạn g1/g2 theo tuổi (truyen.ts hinhTa). Không có thì vẽ pixel. */
+  hinhBo?: string;
 }
 
 export interface Mach {
@@ -141,6 +144,14 @@ export interface NpcState {
   capThem?: number;
 }
 
+/** Một câu trong cuộc trò chuyện: ai nói (ta = người chơi, nv = NPC), lời, cử chỉ kèm theo (lời kể ngắn), năm. */
+export interface CauChat {
+  ai: 'ta' | 'nv';
+  loi: string;
+  cu?: string;
+  nam: number;
+}
+
 export interface LogLine {
   year: number;
   text: string;
@@ -236,6 +247,8 @@ export interface RunState {
   cho?: Record<string, [number, Record<string, number>]>;
   /** Hồn sư: tuyến truyện Đấu La 1 (truyen.ts): mốc đã lan tin, mốc đã tận mắt xem. */
   truyen?: TruyenState;
+  /** Trò chuyện với NPC (tro_chuyen.ts): mã NPC → các câu gần nhất. */
+  troChuyen?: Record<string, CauChat[]>;
   log: LogLine[];
   dead?: { year: number; cause: string };
 }
@@ -336,6 +349,8 @@ export interface NewRun {
   xuatThan?: string;
   /** Tư chất người chơi tự chỉnh (căn cốt, ngộ tính, thần thức / tinh thần lực, khí vận); không có = trời gieo. */
   tuChat?: Record<Stat, number>;
+  /** Hồn sư: mẫu hình anime chọn ở hộp tạo kiếp (pc_nam1…). */
+  hinhBo?: string;
 }
 /** Khoảng tư chất người chơi tự chỉnh lúc tạo kiếp. */
 export const TU_CHAT: [number, number] = [1, 20];
@@ -372,6 +387,7 @@ function createHonSuRun(o: NewRun, world: World): RunState {
   const [xtChon, tocChon] = (o.xuatThan ?? '').split(':');
   const chon = xtChon && XUAT_THAN[xtChon] && xtChon !== 'hoa_hinh' ? { xt: xtChon, ...(tocChon && { toc: tocChon }) } : undefined;
   const b = birthOf(o.seed), { el, rng } = b, stats = tuChatOf(o.tuChat, b.stats);
+  const bo = o.hinhBo && o.hinhBo.startsWith(`pc_${o.gender}`) && Object.keys(HINH_HS).some((k) => k.startsWith(`${o.hinhBo}_g`)) ? { hinhBo: o.hinhBo } : {};
   const t = o.hoaHinh ? thucTinhHoaHinh(o.seed, world, o.hoaHinh) : thucTinh(o.seed, world, o.voHon, chon), pos = hsPos(t.hs.tt), v = voHon(t.hs.vh)!;
   const v2 = t.hs.vh2 ? voHon(t.hs.vh2) : undefined;
   const tt = String(t.hs.tt).replace('.', ',');
@@ -379,7 +395,7 @@ function createHonSuRun(o: NewRun, world: World): RunState {
     return {
       version: SAVE_VERSION, seed: o.seed, rng, worldId: world.def.id, began: 1000, year: 1000, place: t.home, home: t.home, map: {}, slots: {},
       player: {
-        name: o.name, gender: o.gender, origin: 'hs:hoa_hinh', path: t.look, el, born: 1000 - 6, lifeBonus: 0, stats, root: 1,
+        name: o.name, gender: o.gender, origin: 'hs:hoa_hinh', path: t.look, el, born: 1000 - 6, lifeBonus: 0, stats, root: 1, ...bo,
         ...pos, injury: 0, demon: 0, stones: 0, bag: {}, scar: 0, books: {}, mach: { chieu: [] }, hs: t.hs,
       },
       npcs: {}, flags: {}, seen: {}, pity: {}, draws: 0, bought: {}, bids: {}, cong: {}, exams: {}, jobs: {}, lent: {},
@@ -392,7 +408,7 @@ function createHonSuRun(o: NewRun, world: World): RunState {
   return {
     version: SAVE_VERSION, seed: o.seed, rng, worldId: world.def.id, began: nam, year: nam, place: t.home, home: t.home, map: {}, slots: {},
     player: {
-      name: o.name, gender: o.gender, origin: `hs:${t.xt}`, path: nho ? 'the' : t.look, el, born: 1000 - 6, lifeBonus: 0, stats, root: 1,
+      name: o.name, gender: o.gender, origin: `hs:${t.xt}`, path: nho ? 'the' : t.look, el, born: 1000 - 6, lifeBonus: 0, stats, root: 1, ...bo,
       ...(nho ? hsPos(0) : pos), injury: 0, demon: 0, stones: t.stones, bag: {}, scar: 0, books: {}, mach: { chieu: [] }, hs: nho ? { ...t.hs, chuaThuc: true } : t.hs,
     },
     npcs: {}, flags: {}, seen: {}, pity: {}, draws: 0, bought: {}, bids: {}, cong: {}, exams: {}, jobs: {}, lent: {},

@@ -29,7 +29,7 @@ import { tienNote } from './tien.ts';
 import { vlId, VL_PHAN } from '../data/hon_su/hang.ts';
 import { HON_THU_CO_TEN } from '../data/hon_su/hon_thu.ts';
 import { SKILLS } from '../data/skills.ts';
-import { hinhNv, KET_SAN, ketSanAi, ketSau } from './truyen.ts';
+import { hinhNv, hinhTa, KET_SAN, ketSanAi, ketSau } from './truyen.ts';
 import { ttMods } from './tien_thao.ts';
 import { dongLoai, HOA_HINH_HP, phucKichSettle } from './hoa_hinh.ts';
 import { khaoSettle, quang as haiQuang, songThanSettle } from './hai_than.ts';
@@ -96,7 +96,7 @@ export function playerUnit(run: RunState): Unit {
   const boost = tm && ((r: Ring) => 1 + tm.moi + (tm.huong[r.huong] ?? 0));
   const { skills, power, names, kyVong } = p.hs ? hsSkills(p.realm, p.hs.rings, p.hs.vh, 1, p.hs.vh2, p.hs.rings2, p.hs.cot, boost) : { ...battleSkills(p), names: undefined, kyVong: undefined };
   const u = build(
-    { key: 'ta', side: 'ta', kind: 'nguoi', name: p.name, gender: p.gender, ...(way ? { path: way } : { look: p.path }), player: true, ...(p.hinh && { hinh: p.hinh }), realm: p.realm, stage: p.stage, ...(!p.hs && { el: p.el }), skills, power, ...(names && { names }),
+    { key: 'ta', side: 'ta', kind: 'nguoi', name: p.name, gender: p.gender, ...(way ? { path: way } : { look: p.path }), player: true, ...(hinhTa(p, run.year) && { hinh: hinhTa(p, run.year) }), realm: p.realm, stage: p.stage, ...(!p.hs && { el: p.el }), skills, power, ...(names && { names }),
       ...(p.hs && { row: rowOf(p.hs.vh, p.hs.rings), ...(!p.hs.chuaThuc && { vh: p.hs.vh }), vong: p.hs.rings.map((r) => r.nam), huong: dinhVi(p.hs.vh, p.hs.rings), kyVong }) }, 1,
     { can: p.stats.can, ngo: p.stats.ngo, speed: (way ? PATH_SPEED[way] ?? 1 : 1) * (1 + (p.stats.than - 10) * 0.02), crit: clamp(0.07 + (p.stats.khi - 10) * 0.008 + critOf(way), 0.01, 0.4) },
   );

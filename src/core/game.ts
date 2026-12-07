@@ -23,7 +23,8 @@ import { banCot, banCotBlock, dangMac, hacCot, hangAt, mac, macBlock, mua, muaCo
 import { roundTien } from './tien.ts';
 import { dangKy, dauHonInfo, khieuChien, lenDai, thachBlock, type DauHonInfo } from './dau_hon.ts';
 import { doiCong, ghiTenLucSinh, giaNhap, hoSanInfo, khoTong, lamViec, nhoHoSan, roiTong, thangBac, thangBlock, tongInfo, viecList, type DoiHang, type HoSanInfo, type TongInfo, type Viec, type ViecId } from './tong_hs.ts';
-import { chungKien, datLaiTruyen, GIAI_DOC_TIME, giaiDoc, HAI_THAN_TIME, giaiDocInfo, haiThanInfo, mocTai, mocXem, nhanHaiThan, tangTuongTu, thatQuaiInfo, tuLapDoi, tuongTuInfo, vaoThatQuai, XEM_TIME } from './truyen.ts';
+import { ghiTroChuyen, troChuyenBlock } from './tro_chuyen.ts';
+import { chungKien, datLaiTruyen, doiHinh, GIAI_DOC_TIME, giaiDoc, HAI_THAN_TIME, giaiDocInfo, haiThanInfo, mocTai, mocXem, nhanHaiThan, tangTuongTu, thatQuaiInfo, tuLapDoi, tuongTuInfo, vaoThatQuai, XEM_TIME } from './truyen.ts';
 import type { MocDef } from '../data/hon_su/dau_la_1.ts';
 import { CAU_TU_TIME, cauTu, cauTuBlock, doiDiCung, ketBlock, ketDaoLu, quaBlock, tangQua } from './dao_lu.ts';
 import { apBanDo } from './bien_co.ts';
@@ -364,6 +365,19 @@ export class Game {
   /** Nhờ người trong tộc điều động ngần này món (gia tộc trả, trong hạn mức tháng). */
   layBaoKho(id: string, so = 1): boolean {
     return this.act((c) => void layBaoKho(c, id, so));
+  }
+  /** Ghi một lượt trò chuyện với NPC (lời NPC do Ollama viết ở giao diện); không mất thời gian, không làm tan hồn hoàn. */
+  troChuyen(id: string, ta: string, nv: { loi: string; cu?: string; haoCam: number }): number | undefined {
+    let doi: number | undefined;
+    const ok = this.act((c) => { doi = ghiTroChuyen(c, id, ta, nv); }, false, false, true);
+    return ok ? doi : undefined;
+  }
+  troChuyenBlock(id: string): string | undefined {
+    return this.run ? troChuyenBlock(this.run, id) : 'Chưa có kiếp nào.';
+  }
+  /** Đổi mẫu hình anime của người chơi (chỉ đổi hình): làm lúc nào cũng được, kể cả trong trận, không làm tan hồn hoàn. */
+  doiHinh(bo: string): boolean {
+    return this.act((c) => doiHinh(c, bo), true, true, true);
   }
   /** Thánh Tử: đưa người đang ở cùng chỗ về ở ký túc xá riêng (ky_tuc.ts). */
   duaKyTuc(id: string): boolean {

@@ -20,6 +20,7 @@ CAO = 300  # chiều cao người đứng trong tấm trận (px)
 TI_LE = {'dung': 1.0, 'di1': 0.97, 'di2': 0.97, 'thu': 0.88, 'danh': 0.86, 'phep': 0.99, 'thien': 0.56}
 TRANG = 238  # điểm nền: kênh tối nhất từ mức này trở lên và gần như không màu
 VIEN = 2  # bề dày viền làm mềm (px)
+VANH_TOI = 160 # lỗ trắng kẹp giữa tay chân chỉ là nền nếu vành quanh nó tối hơn mức này (nét mực)
 
 
 def tach_nen(im):
@@ -32,10 +33,20 @@ def tach_nen(im):
     bg = np.isin(nhan, list(mep))
     # Khoảng kẹp: chỉ nhận vùng trắng tinh đủ rộng, để không ăn vào cổ tay áo trắng ngà có bóng.
     tinh = (lo >= 250) & (hi - lo <= 6)
+    # Áo trắng cũng có mảng trắng tinh: lỗ nền thật bị nét mực đậm bao quanh, còn mảng sáng trên áo chuyển dần sang
+    # bóng xám nhạt. Xét độ tối trung bình của vành 3 px quanh lỗ (2026-12-07, Tiểu Vũ áo trắng bị khoét).
     nh2, n2 = nd.label(tinh & ~bg)
     if n2:
         co = nd.sum(np.ones_like(lo), nh2, range(1, n2 + 1))
-        bg |= np.isin(nh2, [i + 1 for i, s in enumerate(co) if s >= 300])
+        nhan_lo = []
+        for i, s in enumerate(co):
+            if s < 300:
+                continue
+            o = nh2 == i + 1
+            vanh = nd.binary_dilation(o, iterations=3) & ~o
+            if lo[vanh].mean() < VANH_TOI:
+                nhan_lo.append(i + 1)
+        bg |= np.isin(nh2, nhan_lo)
     alpha = (~bg).astype(np.float32)
     ke = nd.binary_dilation(bg, iterations=VIEN) & ~bg
     mem = np.clip((255 - lo) / (255 - TRANG + 25), 0, 1)

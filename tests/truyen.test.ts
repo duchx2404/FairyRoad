@@ -170,7 +170,8 @@ test('hình anime theo tuổi: Đường Tam 6 tuổi dùng bộ G1, 13 tuổi G
   assert.equal(hinhNv(dt, 1000.5), 'duong_tam_g1');
   assert.equal(hinhNv(dt, 1007), 'duong_tam_g2');
   assert.equal(hinhNv(dt, 1014), 'duong_tam_g3');
-  assert.equal(hinhNv(nv(g, 'tieu_vu'), 1000.5), undefined); // chưa cắt hình vào game
+  assert.equal(hinhNv(nv(g, 'tieu_vu'), 1000.5), 'tieu_vu_g1'); // đã cắt hình vào game 2026-12-07
+  assert.equal(hinhNv(nv(g, 'dai_su'), 1000.5), undefined); // chưa có hình
   g.rest(0.3);
   assert.ok(g.visit(dt.id));
   assert.ok(g.spar(dt.id), g.message);

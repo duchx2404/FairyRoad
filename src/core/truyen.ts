@@ -5,7 +5,7 @@
 // Dữ liệu: src/data/hon_su/dau_la_1.ts. Thiết kế: mod/dau_la/TONG_HOP.md mục 2–4, docs/THE_GIOI_HON_SU.md mục 0.6.
 import { addAffinity, addNpc, kill, meet } from './npc.ts';
 import { keyed } from './rng.ts';
-import { addLog, age, hsPos, PlayerError, type Ctx, type NpcState, type RunState, type TruyenState } from './state.ts';
+import { addLog, age, hsPos, PlayerError, type Ctx, type NpcState, type Player, type RunState, type TruyenState } from './state.ts';
 import type { World } from './world.ts';
 import { MOC, NHAN_VAT, VAI, type GiauDef, type MocDef, type NhanVatDef, type VaiDef } from '../data/hon_su/dau_la_1.ts';
 import { HS_PHAM, HS_PHAM_TOP } from '../data/hon_su/hang.ts';
@@ -68,7 +68,26 @@ export function vhOf(seed: string, d: NhanVatDef): string {
 /** Hình anime của nhân vật truyện theo tuổi (tuổi từ → mã hình trong art_hon_su.ts); chỉ dùng hình đã cắt vào game. */
 const HINH_NV: Record<string, [number, string][]> = {
   duong_tam: [[0, 'duong_tam_g1'], [10, 'duong_tam_g2'], [17, 'duong_tam_g3']],
+  tieu_vu: [[0, 'tieu_vu_g1'], [10, 'tieu_vu_g2']],
 };
+/** Tuổi bắt đầu mỗi giai đoạn hình (g1 nhỏ, g2 thiếu niên, g3 trưởng thành), như Đường Tam. */
+const GIAI_DOAN: [number, string][] = [[0, 'g1'], [10, 'g2'], [17, 'g3']];
+/** Các mẫu hình anime người chơi chọn được theo giới (đã cắt vào game): pc_nam1, pc_nam2… */
+export const boHinhTa = (gender: string): string[] =>
+  [...new Set(Object.keys(HINH_HS).filter((k) => k.startsWith(`pc_${gender}`)).map((k) => k.replace(/_g\d$/, '')))].sort();
+/** Hình anime của người chơi lúc này: bộ riêng (p.hinh) hoặc mẫu đã chọn (p.hinhBo) theo tuổi; không có thì vẽ pixel. */
+export function hinhTa(p: Pick<Player, 'hinh' | 'hinhBo' | 'born'>, year: number): string | undefined {
+  if (p.hinh) return HINH_HS[p.hinh] ? p.hinh : undefined;
+  if (!p.hinhBo) return undefined;
+  const ds = GIAI_DOAN.map(([t, g]): [number, string] => [t, `${p.hinhBo}_${g}`]).filter(([, id]) => HINH_HS[id]);
+  return ds.length ? doan(ds, year - p.born) : undefined;
+}
+/** Đổi mẫu hình người chơi (chỉ là hình, không đổi gì khác); rỗng = về hình pixel. */
+export function doiHinh(ctx: Ctx, bo: string): void {
+  const p = ctx.run.player;
+  if (bo && !boHinhTa(p.gender).includes(bo)) throw new PlayerError('Không có mẫu hình này.');
+  if (bo) p.hinhBo = bo; else delete p.hinhBo;
+}
 export function hinhNv(n: NpcState, year: number): string | undefined {
   const list = n.truyen ? HINH_NV[n.truyen] : undefined;
   if (!list) return undefined;
