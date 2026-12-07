@@ -1,27 +1,21 @@
 // Lễ thức tỉnh trong game (user 2026-12-07): kiếp bắt đầu 5 tuổi năm 999, chưa có võ hồn; 6 tuổi (năm 1000) có nút Thức tỉnh.
-// Thức tỉnh xong xem kết quả: đổi tự do (luôn ra võ hồn khác, vẫn theo luật gia tộc), mua võ hồn bằng kim hồn tệ theo phẩm
-// (con nhà gia tộc trừ vào hạn mức bảo khố trước), hoặc nhận. Nhận rồi mới có hồn lực, tu luyện, học viện…
+// Thức tỉnh xong xem kết quả: đổi tự do (luôn ra võ hồn khác, vẫn theo luật gia tộc), tìm rồi chọn võ hồn chính và song sinh
+// (user 2026-12-07: miễn phí, tiên thiên theo phẩm võ hồn chính), hoặc nhận. Nhận rồi mới có hồn lực, tu luyện, học viện…
 // Kết quả gieo sẵn lúc tạo kiếp nằm ở player.hs (vh, tt, vh2) với cờ chuaThuc; giao diện không cho thấy trước khi làm lễ.
 import { addLog, age, hsPos, PlayerError, type Ctx, type RunState } from './state.ts';
-import { baoKho } from './the_chat.ts';
-import { LOOK, thucTinh, ttOf, VO_HON_MUA, voHon } from './thuc_tinh.ts';
-import { roundTien, tien } from './tien.ts';
+import { LOOK, thucTinh, ttOf, VO_HON_CHON, voHon } from './thuc_tinh.ts';
 
 /** Tuổi làm lễ thức tỉnh. */
 export const TUOI_THUC = 6;
-/** Giá mua võ hồn theo phẩm (kim hồn tệ): Phế, Phổ thông, Ưu tú, Cực phẩm, Đỉnh cấp. Đề xuất, user chốt kim hồn tệ theo phẩm. */
-export const GIA_PHAM = [1, 10, 50, 200, 1000];
 
-export interface VoHonMua { id: string; ten: string; pham: number; gia: number; block?: string }
 export interface ThucTinhInfo {
   /** Đủ 6 tuổi chưa. */
   mo: boolean;
   daXem: boolean;
   vh: string; tt: number; vh2?: string;
   block?: string;
-  /** Có thể trả: tiền mang theo cộng phần bảo khố gia tộc còn chi được tháng này. */
-  coTien: number;
-  mua: VoHonMua[];
+  /** Võ hồn chọn được (id), xếp phẩm cao trước. */
+  chon: string[];
 }
 
 /** Lễ thức tỉnh của người chơi chưa thức tỉnh; đã thức tỉnh (hoặc không phải hồn sư) thì undefined. */
@@ -31,16 +25,12 @@ export function thucTinhInfo(run: RunState): ThucTinhInfo | undefined {
   const mo = age(run) >= TUOI_THUC - 1e-9;
   const block = run.dead ? 'Kiếp này đã hết.' : run.active || run.battle ? 'Đang có việc dở.'
     : !mo ? `Sáu tuổi mới làm lễ thức tỉnh (năm ${Math.ceil(run.player.born + TUOI_THUC)}).` : undefined;
-  const kho = baoKho(run)?.con ?? 0, coTien = roundTien(run.player.stones + kho);
-  const mua = VO_HON_MUA.map((v): VoHonMua => {
-    const gia = GIA_PHAM[v.pham] ?? GIA_PHAM[GIA_PHAM.length - 1];
-    const why = block ?? (!hs.daXem ? 'Làm lễ thức tỉnh trước.' : v.id === hs.vh ? 'Đang là võ hồn này.' : gia > coTien ? `Cần ${tien(gia)}, ngươi có ${tien(coTien)}${kho ? ' (gồm phần bảo khố gia tộc)' : ''}.` : undefined);
-    return { id: v.id, ten: v.ten, pham: v.pham, gia, ...(why && { block: why }) };
-  }).sort((a, b) => b.pham - a.pham || a.ten.localeCompare(b.ten, 'vi'));
-  return { mo, daXem: !!hs.daXem, vh: hs.vh, tt: hs.tt, ...(hs.vh2 && { vh2: hs.vh2 }), ...(block && { block }), coTien, mua };
+  const chon = [...VO_HON_CHON].sort((a, b) => Number(!!b.tt20) - Number(!!a.tt20) || b.pham - a.pham || a.ten.localeCompare(b.ten, 'vi')).map((v) => v.id);
+  return { mo, daXem: !!hs.daXem, vh: hs.vh, tt: hs.tt, ...(hs.vh2 && { vh2: hs.vh2 }), ...(block && { block }), chon };
 }
 
-export type ViecThucTinh = 'xem' | 'doi' | 'nhan' | { mua: string };
+/** chon: đổi võ hồn chính (giữ song sinh nếu khác); song: đặt võ hồn song sinh; bo_song: bỏ song sinh. */
+export type ViecThucTinh = 'xem' | 'doi' | 'nhan' | 'bo_song' | { chon: string } | { song: string };
 
 /** Làm lễ (xem), đổi võ hồn, mua võ hồn, hoặc nhận. */
 export function thucTinhViec(ctx: Ctx, viec: ViecThucTinh): void {
@@ -76,20 +66,23 @@ export function thucTinhViec(ctx: Ctx, viec: ViecThucTinh): void {
     addLog(ctx, `Lễ thức tỉnh: võ hồn ${v.ten}${v2 ? `, song sinh ${v2.ten}` : ''}, tiên thiên hồn lực ${tt} cấp.`, 'mark');
     return;
   }
-  // Mua: trừ phần bảo khố gia tộc còn chi được tháng này trước, rồi tới tiền mang theo.
-  const h = info.mua.find((x) => x.id === viec.mua);
-  if (!h) throw new PlayerError('Không mua được võ hồn này.');
-  if (h.block) throw new PlayerError(h.block);
-  const kho = baoKho(run), tuKho = Math.min(kho?.con ?? 0, h.gia);
-  if (kho && tuKho > 0) {
-    const thang = Math.floor(run.year * 12 + 1e-9), da = run.baoKho?.[0] === thang ? run.baoKho[1] : 0;
-    run.baoKho = [thang, roundTien(da + tuKho)];
+  // Chọn (miễn phí, không mở hộp kết quả: mục Lễ thức tỉnh hiện ngay võ hồn mới).
+  if (viec === 'bo_song') {
+    if (!hs.vh2) throw new PlayerError('Không có võ hồn song sinh.');
+    datVoHon(run, hs.vh, hs.tt);
+    return;
   }
-  p.stones = roundTien(p.stones - (h.gia - tuKho));
-  const v = voHon(h.id)!;
-  datVoHon(run, v.id, ttOf(`${run.seed}|mua|${v.id}`, v, p.origin.replace(/^hs:/, '') === 'dich_he'));
-  ra('Mua võ hồn', `Ngươi trả ${tien(h.gia)}${tuKho ? ` (gia tộc trả ${tien(tuKho)})` : ''}, chấp sự Võ Hồn Điện làm lễ dẫn ${v.ten} vào người ngươi. ${moTa(hs.vh, hs.tt, hs.vh2)}`);
-  addLog(ctx, `Mua võ hồn ${v.ten}, ${tien(h.gia)}.`);
+  const id = 'chon' in viec ? viec.chon : viec.song, v = info.chon.includes(id) ? voHon(id) : undefined;
+  if (!v) throw new PlayerError('Không chọn được võ hồn này.');
+  if ('chon' in viec) {
+    if (id === hs.vh) throw new PlayerError(`Đang là võ hồn ${v.ten}.`);
+    // Tiên thiên theo phẩm võ hồn chính (đích hệ lấy mức cao nhất của phẩm); song sinh trùng thì bỏ.
+    datVoHon(run, id, ttOf(`${run.seed}|chon|${id}`, v, p.origin.replace(/^hs:/, '') === 'dich_he'), hs.vh2 !== id ? hs.vh2 : undefined);
+    return;
+  }
+  if (id === hs.vh) throw new PlayerError(`${v.ten} đang là võ hồn chính, song sinh phải là võ hồn khác.`);
+  if (id === hs.vh2) throw new PlayerError(`Song sinh đang là ${v.ten}.`);
+  datVoHon(run, hs.vh, hs.tt, id);
 }
 
 function datVoHon(run: RunState, vh: string, tt: number, vh2?: string): void {

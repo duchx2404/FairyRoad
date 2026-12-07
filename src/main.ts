@@ -24,7 +24,7 @@ import { ITEMS } from './data/items.ts';
 import { originName, rootName } from './data/origins.ts';
 import { npcPath, PATHS } from './data/paths.ts';
 import { REALMS, realmName, useRules } from './data/realms.ts';
-import { cuopBox, honCotHtml, hsCultTab, namedBox, ringBox, thucTinhSection, voHonTab } from './ui/hon_su.ts';
+import { boDau, CHON_VH_TOI_DA, cuopBox, honCotHtml, hsCultTab, namedBox, ringBox, thucTinhSection, voHonTab } from './ui/hon_su.ts';
 import { chienDoiSection, hocVienSection } from './ui/hoc_vien.ts';
 import { choSection } from './ui/cho.ts';
 import { dauHonSection } from './ui/dau_hon.ts';
@@ -153,6 +153,8 @@ async function chayLenh(): Promise<void> {
 }
 /** Giữ chữ đang gõ và con trỏ qua mỗi lần vẽ lại bảng bên phải. */
 let lenhGo = '';
+/** Chữ đang gõ ở ô tìm võ hồn (lễ thức tỉnh): giữ qua các lần vẽ lại. */
+let timVh = '';
 
 /** Một người trong danh sách: mặt nhỏ, tên, dòng phụ. */
 const person = (run: RunState, n: NpcState, sub: string, why = ''): string => {
@@ -305,6 +307,8 @@ function render(): void {
   if (tab !== 'noi') map.route = [];
   const cu = document.getElementById('lenh') as HTMLInputElement | null, dangGo = !!cu && document.activeElement === cu, cho = cu?.selectionStart ?? null;
   if (cu) lenhGo = cu.value;
+  const timCu = document.getElementById('tim_vh') as HTMLInputElement | null, dangTim = !!timCu && document.activeElement === timCu;
+  if (timCu) timVh = timCu.value;
   panel.innerHTML = head(run) + (HON_SU
     ? { noi: placeTab, phap: (r: RunState) => voHonTab(r) + honCotHtml(r), tu: (r: RunState) => hsCultTab(r, world, xacNhanChoiLai), tui: bagTab, nhatky: logTab }
     : { noi: placeTab, phap: (r: RunState) => soHocTab(game, r), tu: cultTab, tui: bagTab, nhatky: logTab })[tab](run);
@@ -314,6 +318,12 @@ function render(): void {
     moi.value = lenhGo;
     if (dangGo && !moi.disabled) { moi.focus({ preventScroll: true }); if (cho !== null) moi.setSelectionRange(cho, cho); }
   }
+  const tim = document.getElementById('tim_vh') as HTMLInputElement | null;
+  if (tim) {
+    tim.value = timVh;
+    if (dangTim) tim.focus({ preventScroll: true });
+    locVoHon();
+  }
   // ?xem=toan: chỉ để duyệt bản đồ, bản đồ vẽ như đã tới mọi nơi; kiếp thật không đổi.
   map.show(XEM_TOAN ? { ...run, map: Object.fromEntries(world.def.places.map((p) => [p.id, 'den'])) } as RunState : run);
   battle.render();
@@ -322,6 +332,19 @@ function render(): void {
   show($('event'), run.battle || bidding ? '' : eventBox(run));
   show($('auction'), bidding ? auctionHtml(game, run) : '');
   if (bidding) { const l = document.querySelector('.dg-loi'); if (l) l.scrollTop = l.scrollHeight; }
+}
+/** Lễ thức tỉnh: lọc danh sách chọn võ hồn theo ô tìm (bỏ dấu), hiện nhiều nhất CHON_VH_TOI_DA dòng khớp. */
+function locVoHon(): void {
+  const tim = document.getElementById('tim_vh') as HTMLInputElement | null, dem = document.getElementById('tim_vh_dem');
+  if (!tim) return;
+  const tu = boDau(tim.value).split(/\s+/).filter(Boolean), li = [...document.querySelectorAll<HTMLLIElement>('.chon-vh-ds > li')];
+  let khop = 0;
+  for (const x of li) {
+    const ok = tu.every((w) => x.dataset.tim!.includes(w));
+    if (ok) khop++;
+    x.hidden = !ok || khop > CHON_VH_TOI_DA;
+  }
+  if (dem) dem.textContent = !khop ? 'Không có võ hồn nào khớp.' : khop > CHON_VH_TOI_DA ? `${khop} võ hồn khớp, hiện ${CHON_VH_TOI_DA}; gõ thêm để thu hẹp.` : `${khop} võ hồn khớp.`;
 }
 function show(box: HTMLDialogElement, html: string): void {
   if (html) {
@@ -416,7 +439,7 @@ const acts: Record<string, (arg: string) => void> = {
   huntfit: () => void game.hunt(true),
   hvvao: (cong) => void game.nhapHoc(cong === 'cong'),
   baokho: (arg) => { const [id, so] = arg.split('|'); void game.layBaoKho(id, Number(so) || 1); },
-  thuctinh: (arg) => void game.thucTinhViec(arg.startsWith('mua:') ? { mua: arg.slice(4) } : arg === 'doi' ? 'doi' : arg === 'nhan' ? 'nhan' : 'xem'),
+  thuctinh: (arg) => void game.thucTinhViec(arg.startsWith('chon:') ? { chon: arg.slice(5) } : arg.startsWith('song:') ? { song: arg.slice(5) } : arg === 'doi' || arg === 'nhan' || arg === 'bo_song' ? arg : 'xem'),
   choilai: () => { xacNhanChoiLai = true; render(); },
   choilaithoi: () => { xacNhanChoiLai = false; render(); },
   choilaiok: () => { xacNhanChoiLai = false; game.choiLai(); },
@@ -483,8 +506,9 @@ const acts: Record<string, (arg: string) => void> = {
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && (e.target as HTMLElement).id === 'lenh' && !e.isComposing) { e.preventDefault(); void chayLenh(); }
 });
+document.addEventListener('input', (e) => { if ((e.target as HTMLElement).id === 'tim_vh') locVoHon(); });
 document.addEventListener('click', (e) => {
-  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-act]');
+  const b =(e.target as HTMLElement).closest<HTMLButtonElement>('button[data-act]');
   if (!b || b.disabled) return;
   asking = false;
   leaving.on = false;

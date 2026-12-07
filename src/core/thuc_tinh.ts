@@ -137,6 +137,10 @@ function rollVoHon(seed: string, key: string): VoHonDef {
 }
 /** Võ hồn mua được lúc thức tỉnh (le_thuc_tinh.ts): mọi võ hồn rút được, trừ võ hồn riêng và cấp thần. */
 export const VO_HON_MUA: readonly VoHonDef[] = POOL.filter((v) => !v.tt20);
+/** Chọn ở lễ thức tỉnh (user 2026-12-07: tìm rồi chọn tự do, miễn phí, chọn được song sinh): mọi võ hồn, kể cả cấp thần, của
+ *  gia tộc, của riêng người trong truyện; trừ võ hồn chỉ có nhờ tiến hóa. */
+const CHI_TIEN_HOA = new Set(['cuu_bao_luu_ly_thap', 'mac_ngoc_than_truc']);
+export const VO_HON_CHON: readonly VoHonDef[] = VO_HON_DU.filter((v) => !CHI_TIEN_HOA.has(v.id));
 /** Tiên thiên của một võ hồn; đích hệ lấy mức cao nhất của phẩm. */
 export function ttOf(seed: string, v: VoHonDef, top: boolean): number {
   if (v.ttCo !== undefined) return v.ttCo;
