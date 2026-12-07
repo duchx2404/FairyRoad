@@ -245,6 +245,7 @@ button.bu:disabled { opacity: 1; cursor: default; pointer-events: none; }
 .ch-ds { flex: 1 1 auto; min-height: 160px; max-height: 52dvh; overflow: auto; margin: 0; padding: 8px; list-style: none; background: var(--sang); border: 1px solid var(--vien); border-radius: 4px; }
 .ch-ds li { display: flex; justify-content: flex-start; align-items: flex-start; gap: 8px; margin: 6px 0; } .ch-ds li > div { max-width: 80%; padding: 6px 10px; border-radius: 6px; background: #efe2c2; } .ch-ds p { margin: 0; line-height: 1.45; }
 .ch-ta { flex-direction: row-reverse; } .ch-ta > div { background: #e4d3ef !important; }
+.ch-hon { display: block; width: 100%; height: 100%; object-fit: contain; background: #1f3a3a; }
 .ch-cu { font-style: italic; color: #6b5a3c; font-size: 14px; margin-bottom: 2px !important; }
 .ch-go { display: flex; gap: 8px; align-items: stretch; } .ch-go textarea { flex: 1; font: inherit; padding: 6px 10px; color: inherit; background: var(--sang); border: 1px solid #a08a5f; border-radius: 4px; resize: none; } .ch-go button { margin: 0; }
 #chat .sub:last-child { margin: 0; font-size: 13px; }

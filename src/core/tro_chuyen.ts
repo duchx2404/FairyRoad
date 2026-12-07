@@ -34,11 +34,33 @@ const TINH_THUONG = [
   'đa nghi, ít tin người lạ', 'vui vẻ, hay cười, dễ kết bạn', 'nghiêm túc, chăm chỉ tu luyện, ít để ý chuyện khác', 'tò mò, thích hỏi han chuyện thiên hạ',
 ];
 
+/** Hồn A Ngân trong bản thể Lam Ngân Hoàng (hoa_hinh.ts) chưa là NPC mà vẫn nói chuyện được bằng thần niệm (user 2026-12-07):
+ *  đã tìm thấy nàng và đang đứng ở hang sau thác (coc21), đang mang bản thể theo người, hoặc tới Băng Hỏa (bicanh32) nơi ngươi
+ *  gửi nàng. Hồi sinh rồi thì là NPC "a_ngan", nói như mọi người; lời đã nói giữ chung một mã. */
+export const A_NGAN = 'a_ngan';
+export type HonANgan = 'hang' | 'theo' | 'bh';
+export function honANgan(run: RunState): HonANgan | undefined {
+  const t = run.truyen;
+  if (!t?.aNganGap || run.npcs[A_NGAN]) return undefined;
+  if (!t.aNgan && run.place === 'coc21') return 'hang';
+  if (t.aNgan === 'ta') return 'theo';
+  if (t.aNgan === 'bh' && t.aNganBoi === 'ta' && run.place === 'bicanh32') return 'bh';
+  return undefined;
+}
+const CANH_HON: Record<HonANgan, string> = {
+  hang: 'Hồn nàng nương trong một khóm Lam Ngân Thảo ánh vàng nhạt mọc trong hang đá khô sau màn thác nước gần Thánh Hồn Thôn; sinh khí yếu như ngọn đèn sắp tắt.',
+  theo: 'Người chơi đã nhổ khóm Lam Ngân Thảo bản thể của nàng mang theo người, để tìm chỗ cho nàng hồi phục (Băng Hỏa Lưỡng Nghi Nhãn hoặc Lam Ngân Sâm Lâm).',
+  bh: 'Bản thể nàng được người chơi gửi ở mắt suối Băng Hỏa Lưỡng Nghi Nhãn để hồi phục; sinh khí đang khá dần.',
+};
+/** Tên người đang nói chuyện (NPC hoặc hồn A Ngân). */
+export const tenNguoiNoi = (run: RunState, id: string): string => run.npcs[id]?.name ?? (id === A_NGAN ? 'A Ngân' : id);
+
 /** Có trò chuyện được không; lý do nếu không. */
 export function troChuyenBlock(run: RunState, id: string): string | undefined {
   const n = run.npcs[id];
   if (run.dead) return 'Kiếp này đã hết.';
   if (run.battle) return 'Đang giao chiến.';
+  if (!n && id === A_NGAN) return honANgan(run) ? undefined : 'Không cảm nhận được hồn A Ngân ở đây.';
   if (!n || !n.alive) return 'Người này không còn.';
   if (n.an) return 'Không gặp được người này.';
   if (!n.known) return 'Chưa quen người này: làm quen trước đã.';
@@ -61,8 +83,8 @@ function quanHe(n: NpcState): string[] {
 }
 
 /** Hồ sơ NPC và người chơi + luật đóng vai: system prompt cho Ollama. */
-export function heThongNv(run: RunState, world: World, n: NpcState): string {
-  const p = run.player, hs = isHonSu(), d = nvOf(n), tc = d ? TINH_CACH[d.id] : undefined;
+export function heThongNv(run: RunState, world: World, n: NpcState, hon?: HonANgan): string {
+  const p = run.player, hs = isHonSu(), d = nvOf(n), tc = TINH_CACH[d?.id ?? n.id];
   const fac = n.faction ? world.factions.get(n.faction)?.name : undefined;
   const vh = hs && n.vh ? voHon(n.vh)?.ten : undefined;
   const tinh = tc?.tinh ?? (d ? 'Giữ đúng tính cách của nhân vật này trong nguyên tác Đấu La Đại Lục nếu biết; không chắc thì cư xử hợp thân phận.' : keyed(run.seed, 'tinh_cach', n.id).pick(TINH_THUONG)!);
@@ -73,9 +95,11 @@ export function heThongNv(run: RunState, world: World, n: NpcState): string {
     `Ngươi đóng vai ${n.name} trong một game nhập vai ${hs ? 'thế giới Đấu La Đại Lục (hồn sư, võ hồn, hồn hoàn)' : 'tu tiên'}. Chỉ nói và làm như ${n.name}; không bao giờ nhận mình là AI, không bình luận ngoài vai.`,
     '',
     `HỒ SƠ ${n.name.toUpperCase()}:`,
-    `- ${n.gender === 'nu' ? 'Nữ' : 'Nam'}, ${tuoi(run, n.born)} tuổi; ${hs ? `hồn lực ${realmName(n.realm, n.stage)}` : `cảnh giới ${realmName(n.realm, n.stage)}`}${vh ? `; võ hồn ${vh}` : ''}${fac ? `; thuộc ${fac}` : ''}.`,
-    `- Đang ở ${world.place(n.place).name}.`,
-    d ? `- Là nhân vật trong truyện Đấu La Đại Lục.` : '',
+    hon
+      ? `- Hồn của Lam Ngân Hoàng mười vạn năm, không có thân thể, không cử động được; chỉ nói bằng thần niệm vang lên trong đầu người nghe, mỗi lần nói là hao sức. ${CANH_HON[hon]}`
+      : `- ${n.gender === 'nu' ? 'Nữ' : 'Nam'}, ${tuoi(run, n.born)} tuổi; ${hs ? `hồn lực ${realmName(n.realm, n.stage)}` : `cảnh giới ${realmName(n.realm, n.stage)}`}${vh ? `; võ hồn ${vh}` : ''}${fac ? `; thuộc ${fac}` : ''}.`,
+    hon ? '' : `- Đang ở ${world.place(n.place).name}.`,
+    d || tc ? `- Là nhân vật trong truyện Đấu La Đại Lục.` : '',
     `- Tính cách: ${tinh}`,
     tc?.noi ? `- Cách nói: ${tc.noi}` : '',
     n.giau ? `- Người ngoài đang thấy ${n.name} là: ${n.giau}. Phải giữ đúng vỏ bọc này.` : '',
@@ -83,7 +107,10 @@ export function heThongNv(run: RunState, world: World, n: NpcState): string {
     '',
     'NGƯỜI ĐANG NÓI CHUYỆN VỚI NGƯƠI (người chơi):',
     `- ${p.name}, ${p.gender === 'nu' ? 'nữ' : 'nam'}, ${tuoi(run, p.born)} tuổi; ${hs ? (p.hs?.chuaThuc ? 'chưa thức tỉnh võ hồn' : `hồn lực ${realmName(p.realm, p.stage)}${vhTa ? `, võ hồn ${vhTa}` : ''}`) : `cảnh giới ${realmName(p.realm, p.stage)}`}${xt ? `; xuất thân: ${xt.toLowerCase()}` : ''}.`,
-    `- Hảo cảm của ${n.name} với người này: ${hc} trên thang -100..100 (${bacHaoCam(hc, n.gender, p.gender)}).${qh.length ? ` ${n.name} ${qh.join(', ')}.` : ''}`,
+    hon
+      ? `- Người này đã tìm thấy nàng sau màn thác${hon === 'hang' ? '' : ' và đang giúp nàng hồi phục'}; nàng cảm kích, dịu dàng với họ.`
+      : `- Hảo cảm của ${n.name} với người này: ${hc} trên thang -100..100 (${bacHaoCam(hc, n.gender, p.gender)}).${qh.length ? ` ${n.name} ${qh.join(', ')}.` : ''}`,
+    hon ? '- "cu_chi" thì tả khóm Lam Ngân Thảo (ánh vàng lam chập chờn, lá khẽ rung) thay cho nét mặt.' : '',
     '',
     'LUẬT:',
     `- Thái độ đúng mức hảo cảm: thù địch thì lạnh, gay gắt, có thể đuổi đi; trung lập thì xã giao, dè dặt; thiện cảm, thân thiết thì cởi mở, quan tâm. Hảo cảm không nhảy vọt vì một câu nói.`,
@@ -94,6 +121,16 @@ export function heThongNv(run: RunState, world: World, n: NpcState): string {
     '',
     'TRẢ VỀ JSON: {"cu_chi": lời kể ngắn ngôi thứ ba về nét mặt hay cử chỉ của nhân vật (có thể rỗng), "loi": câu nói của nhân vật, "hao_cam": số nguyên từ -10 đến 3 là hảo cảm thay đổi sau câu của người chơi (lễ độ, chân thành, quan tâm, hợp ý: +1 đến +3; bình thường: 0; vô lễ, xúc phạm, đe dọa, nhắc điều nhân vật ghét: âm)}.',
   ].filter((s) => s !== '').join('\n');
+}
+
+/** System prompt cho người mang mã này: NPC, hoặc hồn A Ngân chưa hồi sinh. */
+export function heThong(run: RunState, world: World, id: string): string | undefined {
+  const n = run.npcs[id];
+  if (n) return heThongNv(run, world, n);
+  const hon = id === A_NGAN ? honANgan(run) : undefined;
+  if (!hon) return undefined;
+  const gia: NpcState = { id, name: 'A Ngân', gender: 'nu', born: run.year - 30, talent: 1, realm: 0, stage: 0, home: run.place, place: run.place, alive: true, affinity: 60, nextAt: 0, ticks: 0, since: 0, caps: {} };
+  return heThongNv(run, world, gia, hon);
 }
 
 /** Lịch sử gần đây dưới dạng tin nhắn chat cho Ollama. */
@@ -115,6 +152,7 @@ export function lenhTroChuyen(run: RunState, cau: string): { id: string; ten: st
   if (!ten) return undefined;
   const ds = Object.values(run.npcs).filter((n) => n.alive && n.known && bo(n.name) === k);
   const n = ds.find((x) => !troChuyenBlock(run, x.id)) ?? ds[0];
+  if (!n && ['a ngan', 'lam ngan hoang'].includes(k) && honANgan(run)) return { id: A_NGAN, ten, loi };
   return { id: n?.id ?? '', ten, loi };
 }
 
@@ -131,5 +169,6 @@ export function ghiTroChuyen(ctx: Ctx, id: string, ta: string, nv: { loi: string
   ds.push({ ai: 'nv', loi, ...(cu && { cu }), nam: run.year });
   if (ds.length > GIU_CAU) ds.splice(0, ds.length - GIU_CAU);
   const d = Math.max(HC_LUOT[0], Math.min(HC_LUOT[1], Math.round(Number.isFinite(nv.haoCam) ? nv.haoCam : 0)));
-  return d ? addAffinity(run, n, d, 'tro_chuyen', TRAN_NAM, 1) : 0;
+  // Hồn A Ngân chưa là NPC: chưa có hảo cảm để đổi (hồi sinh nhờ người chơi thì hảo cảm 90, hoa_hinh.ts).
+  return d && n ? addAffinity(run, n, d, 'tro_chuyen', TRAN_NAM, 1) : 0;
 }

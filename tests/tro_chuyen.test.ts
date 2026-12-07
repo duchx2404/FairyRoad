@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { Game } from '../src/core/game.ts';
 import type { Store } from '../src/core/save.ts';
 import { createRun, type NpcState, type RunState } from '../src/core/state.ts';
-import { GIU_CAU, heThongNv, lenhTroChuyen, TRAN_NAM, troChuyenBlock } from '../src/core/tro_chuyen.ts';
+import { A_NGAN, GIU_CAU, heThong, heThongNv, honANgan, lenhTroChuyen, TRAN_NAM, troChuyenBlock } from '../src/core/tro_chuyen.ts';
 import { boHinhTa, hinhNv, hinhTa, nvId } from '../src/core/truyen.ts';
 import { World, type WorldDef } from '../src/core/world.ts';
 import { ITEMS } from '../src/data/items.ts';
@@ -84,6 +84,31 @@ test('lệnh gõ trò chuyện: tìm đúng người đã quen, tách lời mu�
   assert.equal(lenhTroChuyen(run, 'noi chuyen voi tieu vu')!.id, TV);
   assert.equal(lenhTroChuyen(run, 'Nói chuyện với Người Lạ')!.id, '');
   assert.equal(lenhTroChuyen(run, 'Đi đến Nặc Đinh Thành'), undefined);
+});
+
+test('hồn A Ngân: tìm thấy sau thác thì nói chuyện được bằng thần niệm; mang theo thì ở đâu cũng nói được; không đổi hảo cảm', () => {
+  const g = new Game({ store: new Mem(), world: W, events: [], items: ITEMS });
+  g.newRun({ seed: 'an1', name: 'Thử', gender: 'nam' }, (run) => { run.place = 'coc21'; });
+  assert.match(troChuyenBlock(g.run!, A_NGAN)!, /Không cảm nhận/, 'chưa tìm thấy');
+  assert.ok(g.aNgan('tim'));
+  g.outcome = undefined;
+  assert.equal(honANgan(g.run!), 'hang');
+  assert.equal(troChuyenBlock(g.run!, A_NGAN), undefined);
+  const s = heThong(g.run!, W, A_NGAN)!;
+  assert.match(s, /thần niệm/);
+  assert.match(s, /Đường Hạo/); // trong phần giữ kín
+  assert.equal(lenhTroChuyen(g.run!, 'Trò chuyện với A Ngân: nàng là ai?')!.id, A_NGAN);
+  assert.equal(g.troChuyen(A_NGAN, 'Nàng là ai?', { loi: 'Ta là A Ngân.', haoCam: 3 }), 0);
+  assert.equal(g.run!.troChuyen![A_NGAN].length, 2);
+  // Rời thác mà không mang theo: không nói được.
+  g.run!.place = 'thon20';
+  assert.ok(troChuyenBlock(g.run!, A_NGAN));
+  // Mang bản thể theo: đi đâu cũng nói được.
+  g.run!.place = 'coc21';
+  assert.ok(g.aNgan('mang'));
+  g.run!.place = 'thon20';
+  assert.equal(honANgan(g.run!), 'theo');
+  assert.equal(troChuyenBlock(g.run!, A_NGAN), undefined);
 });
 
 test('hình anime: Tiểu Vũ và người chơi đổi giai đoạn theo tuổi; chọn mẫu ở hộp tạo kiếp, đổi được trong game', () => {

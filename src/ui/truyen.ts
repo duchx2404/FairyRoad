@@ -7,6 +7,7 @@ import { btn, esc, num, years } from './html.ts';
 import { realmName } from '../data/realms.ts';
 import { HEO, TT } from '../core/tien_thao.ts';
 import { A_NGAN_HOI, type ANganViec } from '../core/hoa_hinh.ts';
+import { A_NGAN as A_NGAN_ID, honANgan } from '../core/tro_chuyen.ts';
 import { KHAO, KHAO_TV, QUANG, thanHoa } from '../core/hai_than.ts';
 import { CAM_HOA_THO, CAM_HOA_THUONG, CAM_HOA_TIME, LA_SAT_HAN, NGHE_TIME } from '../core/la_sat.ts';
 import { CHI_DIEM, DI_TIME, MOI_HAN } from '../core/de_tu.ts';
@@ -57,9 +58,11 @@ const A_NGAN: Record<ANganViec, [string, string]> = {
 };
 /** A Ngân: tìm sau thác nước, mang theo, gửi Băng Hỏa hoặc tới Lam Ngân Sâm Lâm. */
 function aNganSection(game: Game): string {
-  const list = game.aNganViec();
-  if (!list.length) return '';
-  return `<section><h2>${A_NGAN[list[0].viec][0]}</h2>${list.map((v) => btn('angan', A_NGAN[v.viec][1], !!v.block, false, v.viec, v.block)).join(' ')}</section>`;
+  const list = game.aNganViec(), hon = game.run ? honANgan(game.run) : undefined;
+  if (!list.length && !hon) return '';
+  // Trò chuyện với hồn A Ngân bằng thần niệm (tro_chuyen.ts): đã tìm thấy nàng, đang mang theo, hay tới chỗ đã gửi.
+  const chat = hon ? btn('chat', 'Trò chuyện với A Ngân', false, false, A_NGAN_ID) : '';
+  return `<section><h2>${list.length ? A_NGAN[list[0].viec][0] : 'Bản thể Lam Ngân Hoàng'}</h2>${chat}${list.map((v) => btn('angan', A_NGAN[v.viec][1], !!v.block, false, v.viec, v.block)).join(' ')}</section>`;
 }
 
 /** Hồn hoàn hiến tế đang giữ (không tan), hấp thu khi tới bình cảnh. */

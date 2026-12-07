@@ -1,6 +1,6 @@
 // Hộp trò chuyện với một NPC (core/tro_chuyen.ts, core/tro_chuyen_ai.ts): lịch sử các câu, ô gõ, NPC trả lời qua Ollama trên máy.
 import type { Game } from '../core/game.ts';
-import { bacHaoCam, DAI_NHAT } from '../core/tro_chuyen.ts';
+import { A_NGAN, bacHaoCam, DAI_NHAT, tenNguoiNoi } from '../core/tro_chuyen.ts';
 import { hoiNv } from '../core/tro_chuyen_ai.ts';
 import { hinhNv, hinhTa } from '../core/truyen.ts';
 import { npcPath } from '../data/paths.ts';
@@ -42,15 +42,19 @@ export class ChatBox {
     const run = this.game.run!, w = this.game.world;
     if (ai === 'ta') { const p = run.player; return matAnimeHtml(hinhTa(p, run.year)) || portraitHtml(p.path, p.gender, p.realm); }
     const n = run.npcs[this.id];
+    // Hồn A Ngân chưa hồi sinh: mặt là khóm Lam Ngân Thảo.
+    if (!n) return '<img class="ch-hon" src="hs/vh/lam_ngan_thao_tri_lieu_1.webp" alt="">';
     return matAnimeHtml(hinhNv(n, run.year)) || portraitHtml(npcPath(run.seed, n, w), n.gender, n.realm);
   }
 
   private ve(giu = ''): void {
-    const run = this.game.run, n = run?.npcs[this.id];
-    if (!run || !n) { this.box.close(); return; }
-    const ds = run.troChuyen?.[this.id] ?? [], why = this.game.troChuyenBlock(this.id), hc = Math.round(n.affinity);
+    const run = this.game.run, nv = run?.npcs[this.id];
+    if (!run || (!nv && this.id !== A_NGAN)) { this.box.close(); return; }
+    const n = { name: tenNguoiNoi(run, this.id) };
+    const ds = run.troChuyen?.[this.id] ?? [], why = this.game.troChuyenBlock(this.id), hc = Math.round(nv?.affinity ?? 0);
+    const phu = nv ? `Hảo cảm ${hc} (${bacHaoCam(hc, nv.gender, run.player.gender)})` : 'Hồn Lam Ngân Hoàng trong bản thể, nói bằng thần niệm';
     const cau = ds.map((c) => `<li class="ch-${c.ai}"><i class="nguoi-mat">${this.mat(c.ai)}</i><div>${c.cu ? `<p class="ch-cu">${esc(c.cu)}</p>` : ''}<p>${esc(c.loi)}</p></div></li>`).join('');
-    this.box.innerHTML = `<form><div class="ch-dau"><i class="nguoi-mat">${this.mat('nv')}</i><div><h2 id="chatt">${esc(n.name)}</h2><p class="sub">Hảo cảm ${hc} (${bacHaoCam(hc, n.gender, run.player.gender)})</p></div>
+    this.box.innerHTML = `<form><div class="ch-dau"><i class="nguoi-mat">${this.mat('nv')}</i><div><h2 id="chatt">${esc(n.name)}</h2><p class="sub">${esc(phu)}</p></div>
         <button type="button" data-chat="dong" aria-label="Đóng">Đóng</button></div>
       <ol class="ch-ds" aria-live="polite">${cau || `<li class="sub ch-trong">Chưa nói chuyện lần nào. Gõ lời muốn nói rồi Enter.</li>`}${this.cho ? `<li class="ch-nv ch-cho"><i class="nguoi-mat">${this.mat('nv')}</i><div><p class="sub">${esc(n.name)} đang nghĩ…</p></div></li>` : ''}</ol>
       ${this.bao ? `<p class="msg" role="status">${esc(this.bao)}</p>` : ''}

@@ -22,6 +22,11 @@ export const TINH_CACH: Record<string, TinhCach> = {
     noi: 'Nhí nhảnh, hay tự xưng "Tiểu Vũ tỷ" với người nhỏ tuổi hơn.',
     kin: 'Là nhu cốt thố mười vạn năm hóa hình thành người; sợ Võ Hồn Điện, tuyệt đối không để lộ thân phận hồn thú. Với người ngoài, nàng là một cô bé bình thường có võ hồn Nhu Cốt Thố (võ hồn hình con thỏ), không bao giờ nói mình là thỏ hay linh vật.',
   },
+  a_ngan: {
+    tinh: 'Lam Ngân Hoàng mười vạn năm, vợ hiền dịu, kiên nhẫn, buồn mà không oán; ngày đêm mong chồng con. Biết ơn ai đối tốt với mình, hay hỏi han người đối diện.',
+    noi: 'Giọng nữ dịu dàng, chậm, xưng "ta"; gọi trẻ nhỏ là "hài tử".',
+    kin: 'Từng hóa hình làm người, lấy Đường Hạo (Hạo Thiên Đấu La); khi Võ Hồn Điện truy sát đã tự hiến tế cho chồng; con trai là Đường Tam. Chỉ nói "chồng con ta", không nói tên họ, không nói mình từng là hồn thú, trừ khi người kia đã nói đúng tên họ trước.',
+  },
   duong_hao: {
     tinh: 'Ngoài mặt là gã thợ rèn say khướt, cộc cằn, lạnh nhạt, ít khi để ý ai; trong lòng mang thù lớn và nỗi đau mất vợ.',
     noi: 'Cụt lủn, gắt gỏng, hay đuổi người.',
