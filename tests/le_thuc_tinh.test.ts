@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { Game } from '../src/core/game.ts';
 import { diHocInfo } from '../src/core/hoc_vien.ts';
-import { GIA_PHAM } from '../src/core/le_thuc_tinh.ts';
+import { GIA_PHAM, moTa } from '../src/core/le_thuc_tinh.ts';
 import { hieuLenh, lamViec } from '../src/core/lenh.ts';
 import type { Store } from '../src/core/save.ts';
 import { age, hsPos, type RunState } from '../src/core/state.ts';
@@ -77,6 +77,11 @@ test('sáu tuổi (năm 1000): Thức tỉnh, đổi tự do (luôn khác, giữ
   assert.equal(p.path, LOOK[voHon(uu.id)!.nhom]);
   assert.ok(g.run!.log.some((l) => l.text.startsWith(`Lễ thức tỉnh: võ hồn ${uu.ten}`)));
   assert.equal(g.thucTinhInfo(), undefined, 'thức tỉnh rồi thì hết lễ');
+});
+
+test('lời tả lễ thức tỉnh: ghi phẩm cho cả võ hồn song sinh', () => {
+  assert.equal(moTa('hao_thien_chuy', 9, 'lam_ngan_hoang'), `Võ hồn: Hạo Thiên Chùy (${voHon('hao_thien_chuy')!.tt20 ? 'cấp thần' : 'Đỉnh cấp'}), tiên thiên hồn lực 9 cấp; song sinh Lam Ngân Hoàng (Đỉnh cấp).`);
+  assert.match(moTa('truong_thuong', 3, 'cuoc_go'), /Trường Thương \(\S[^)]*\).*song sinh Cuốc Gỗ \(\S[^)]*\)\.$/);
 });
 
 test('con nhà gia tộc mua võ hồn: trừ vào hạn mức bảo khố tháng này trước, rồi mới tới tiền mang theo', () => {

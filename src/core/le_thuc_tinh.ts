@@ -102,5 +102,7 @@ const PHAM = ['Phế võ hồn', 'Phổ thông', 'Ưu tú', 'Cực phẩm', 'Đ�
 /** "Võ hồn: X (Ưu tú), tiên thiên hồn lực 6 cấp; song sinh Y." */
 export function moTa(vh: string, tt: number, vh2?: string): string {
   const v = voHon(vh), v2 = vh2 ? voHon(vh2) : undefined;
-  return `Võ hồn: ${v?.ten ?? vh}${v ? ` (${v.tt20 ? 'cấp thần' : PHAM[v.pham]})` : ''}, tiên thiên hồn lực ${String(tt).replace('.', ',')} cấp${v2 ? `; song sinh ${v2.ten}` : ''}.`;
+  // Phẩm ghi cho cả võ hồn song sinh (user 2026-12-07).
+  const pham = (x: NonNullable<typeof v>): string => ` (${x.tt20 ? 'cấp thần' : PHAM[x.pham]})`;
+  return `Võ hồn: ${v?.ten ?? vh}${v ? pham(v) : ''}, tiên thiên hồn lực ${String(tt).replace('.', ',')} cấp${v2 ? `; song sinh ${v2.ten}${pham(v2)}` : ''}.`;
 }
