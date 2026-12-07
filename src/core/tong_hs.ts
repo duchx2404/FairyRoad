@@ -86,7 +86,7 @@ export function tongInfo(run: RunState, world: World): TongInfo | undefined {
   else if (run.active || run.battle) block = 'Đang có việc dở.';
   else if (!p.hs) block = 'Chỉ hồn sư.';
   else if (t) block = `Ngươi đang ở ${tongOf(world, t.fac)?.fac.name ?? 'tông khác'}, phải rời đó trước.`;
-  else if (cach === 'khach' && lv < KHACH_CAP && p.hs.tt < KHACH_TT) block = `${d.fac.name} chỉ nhận người trong tộc. Người ngoài làm khách khanh phải đủ mạnh (từ cấp ${KHACH_CAP}) hoặc đủ thiên tài (tiên thiên từ ${KHACH_TT}).`;
+  else if (cach === 'khach' && lv < KHACH_CAP && (p.hs.chuaThuc || p.hs.tt < KHACH_TT)) block = `${d.fac.name} chỉ nhận người trong tộc. Người ngoài làm khách khanh phải đủ mạnh (từ cấp ${KHACH_CAP}) hoặc đủ thiên tài (tiên thiên từ ${KHACH_TT}).`;
   else if (cach === 'vhd' && lv < CAN_VHD[0][1]) block = `Võ Hồn Điện nhận hồn sư từ cấp ${CAN_VHD[0][1]}.`;
   else if (cach === 'khao' && lv < CAN_TONG[0][1]) block = `${d.fac.name} nhận đệ tử từ cấp ${CAN_TONG[0][1]} (đã có hồn hoàn).`;
   else if (cach === 'khao' && run.flags[`khao:${d.fac.id}`] === Math.floor(run.year)) block = 'Năm nay đã thi khảo hạch ở đây, sang năm thi lại.';
@@ -289,7 +289,8 @@ const TRUONG_LAO = [0, 5, 7, 9];
 export interface HoSanInfo { thay: { ten: string; realm: number }; cap: number; loai: HonThuDef[]; block?: string }
 export function hoSanInfo(run: RunState, world: World): HoSanInfo | undefined {
   const t = run.tong, d = t && tongOf(world, t.fac), here = tongAt(world, run.place);
-  if (!t || !d || here?.fac.id !== t.fac) return undefined;
+  // Chưa thức tỉnh (kiếp bắt đầu 5 tuổi): chưa có gì để săn hồn hoàn, không hiện việc nhờ hộ săn.
+  if (!t || !d || here?.fac.id !== t.fac || run.player.hs?.chuaThuc) return undefined;
   const realm = d.loai === 'vhd' ? 9 : TRUONG_LAO[d.tier], cap = thayCap(realm), loai = HON_THU.filter((x) => x.chac && x.nam[0] <= cap);
   const ten = `Trưởng lão ${d.fac.name} (${REALMS[realm].n})`;
   const block = run.dead ? 'Kiếp này đã hết.' : run.active || run.battle ? 'Đang có việc dở.' : !fitCap(run) ? 'Chỉ nhờ hộ săn khi đã tới bình cảnh, cần hồn hoàn kế tiếp.'

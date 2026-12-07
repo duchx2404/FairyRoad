@@ -52,6 +52,19 @@ test('thức tỉnh mãn hồn lực hoặc võ hồn Đỉnh cấp: Võ Hồn �
   assert.equal(tu.moiDeTuInfo(), undefined);
 });
 
+test('lời mời chỉ tới sau lễ thức tỉnh (không lộ tư chất gieo sẵn); người Thiên gia, người đã ở Võ Hồn Điện thì không được mời', () => {
+  const g = new Game({ store: new Mem(), world: W, events: [], items: ITEMS });
+  g.newRun({ seed: 'vhd1', name: 'Thử', gender: 'nam', nho: true }, (run) => { Object.assign(run.player.hs!, { tt: 10, vh: thuong, vh2: undefined }); });
+  assert.equal(g.moiDeTuInfo(), undefined, '5 tuổi chưa thức tỉnh');
+  g.rest(1);
+  assert.equal(g.moiDeTuInfo(), undefined, 'sáu tuổi mà chưa làm lễ');
+  assert.ok(g.thucTinhViec('xem') && g.thucTinhViec('nhan'), g.message);
+  assert.equal(g.run!.player.hs!.tt, 10);
+  assert.ok(g.moiDeTuInfo(), 'thức tỉnh mãn hồn lực trong năm 1000 thì có lời mời');
+  assert.equal(gameAt('thon20', (run) => { tuChat(10)(run); run.player.hs!.toc = 'thien'; }).moiDeTuInfo(), undefined, 'người Thiên gia');
+  assert.equal(gameAt('thon20', (run) => { tuChat(10)(run); run.tong = { fac: F_VHD, bac: 1, congHien: 0, congTich: 0, vao: 1000, luong: 0 }; }).moiDeTuInfo(), undefined, 'đã ở Võ Hồn Điện');
+});
+
 test('nhận làm đệ tử: vào Võ Hồn Điện, về Võ Hồn Thành, thầy chỉ điểm, đồng môn Hoàng Kim Nhất Đại, thầy dẫn đi săn; rời Võ Hồn Điện thì thôi', () => {
   const g = gameAt('thon20', tuChat(10));
   assert.ok(g.nhanMoiDeTu(true), g.message);

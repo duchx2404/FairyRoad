@@ -31,7 +31,8 @@ const DINH_CAP = 4;
 /** Thức tỉnh đủ tư chất: tiên thiên từ 10 hoặc võ hồn Đỉnh cấp. */
 export function duTuChat(run: RunState): boolean {
   const hs = run.player.hs;
-  if (!hs || hs.hoaHinh) return false;
+  // Chưa thức tỉnh (kiếp bắt đầu 5 tuổi): chưa ai biết tư chất; võ hồn, tiên thiên gieo sẵn không được lộ ra.
+  if (!hs || hs.hoaHinh || hs.chuaThuc) return false;
   return hs.tt >= 10 || [hs.vh, hs.vh2].some((id) => !!id && (voHon(id)?.pham ?? 0) >= DINH_CAP);
 }
 const thay = (run: RunState): NpcState | undefined => {
@@ -46,6 +47,8 @@ export const laDeTu = (run: RunState): boolean => run.truyen?.deTu === 'nhan' &&
 export function moiInfo(run: RunState): { block?: string } | undefined {
   const t = run.truyen;
   if (!t || t.deTu || run.year >= MOI_HAN || !duTuChat(run) || !thay(run)) return undefined;
+  // Đã là người Võ Hồn Điện (đích hệ Thiên gia có tên từ lúc sinh) hoặc người Thiên gia: không có chuyện sứ giả tới mời vào.
+  if (run.tong?.fac === F_VHD || run.player.hs?.toc === 'thien') return undefined;
   if (run.dead) return { block: 'Kiếp này đã hết.' };
   if (run.battle || run.active) return { block: 'Đang có việc dở.' };
   if (run.tong && run.tong.fac !== F_VHD) return { block: 'Ngươi đang ở tông khác, phải rời đó trước.' };
