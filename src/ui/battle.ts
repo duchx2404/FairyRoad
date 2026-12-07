@@ -97,15 +97,18 @@ export function faceHtml(u: Pick<Unit, 'kind' | 'beast' | 'path' | 'look' | 'gen
   if (a) return `<span class="mat anime" style="background-image:url(${a.mat})"></span>`;
   return portraitHtml(u.path ?? u.look, u.gender, u.realm) || '<span class="mat"></span>';
 }
-export function portraitHtml(path?: string, gender = 'nam', realm = 0): string {
-  const p = path && PORTRAITS[`${path}_${gender}` as LookId];
+/** Ảnh nữ của dáng thể tu tóc ngắn, vạm vỡ, trông như con trai: ở thế giới hồn sư, nữ mang dáng ấy (NPC như Tiểu Vũ, người chơi
+ *  có võ hồn thú) vẽ bằng ảnh nữ dáng đan (user 2026-12-07). Chỉ đổi ảnh; dáng (tốc độ, chí mạng trong trận) giữ nguyên. */
+const anhDang = (path: string | undefined, gender?: string): string | undefined => (isHonSu() && gender === 'nu' && path === 'the' ? 'dan' : path);
+export function portraitHtml(dang?: string, gender = 'nam', realm = 0): string {
+  const path = anhDang(dang, gender), p = path && PORTRAITS[`${path}_${gender}` as LookId];
   if (!p) return '';
   const [x, y, w] = p.heads[Math.min(realm + 1, p.heads.length - 1)];
   return `<span class="mat" style="background-image:url(${p.src});--w:${w};background-position:calc(${-x}px*var(--z)) calc(${-y}px*var(--z));background-size:calc(${p.w}px*var(--z)) auto"></span>`;
 }
 /** Một dáng sprite đứng riêng (hộp tạo nhân vật). */
 export function spriteHtml(path: string, gender: string, pose: Pose, k: number): string {
-  const s = SPRITES[`${path}_${gender}` as LookId];
+  const s = SPRITES[`${anhDang(path, gender)}_${gender}` as LookId];
   if (!s) return '';
   const [x, y] = s.poses[pose], w = 60, h = 82, x0 = x + s.foot[0] - w / 2, y0 = y + s.foot[1] + 3 - h;
   return `<span class="hinh" style="width:${w * k}px;height:${h * k}px;background:url(${s.src}) ${-x0 * k}px ${-y0 * k}px/${s.w * k}px auto no-repeat"></span>`;
@@ -310,7 +313,7 @@ export class BattleView {
   }
   private sheet(u: Unit): Sprite | undefined {
     if (u.kind !== 'nguoi') return undefined;
-    return (u.hinh && HINH_HS[u.hinh]) || SPRITES[`${u.path ?? u.look ?? 'kiem'}_${u.gender ?? 'nam'}` as LookId];
+    return (u.hinh && HINH_HS[u.hinh]) || SPRITES[`${anhDang(u.path ?? u.look ?? 'kiem', u.gender)}_${u.gender ?? 'nam'}` as LookId];
   }
   private unit(key: string): Unit | undefined { return this.b.units.find((u) => u.key === key); }
   private pose(key: string, p: Pose): void {

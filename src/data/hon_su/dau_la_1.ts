@@ -73,7 +73,8 @@ export const NHAN_VAT: readonly NhanVatDef[] = [
     id: 'tieu_vu', ten: 'Tiểu Vũ', gt: 'nu', tuoi: 6, vh: 'nhu_cot_tho', chinh: true, hoaHinh: 100000,
     // Từ 1014,25 (phục kích): hiến tế / hồi sinh / thoát nạn do hoa_hinh.ts quyết; thoát nạn thì về lõi Tinh Đấu.
     o: [[1000, ND], [1009.25, TD_LOI], [1013.9, TD_GIUA], [1014.25, TD_LOI]],
-    cap: [[1000, 8], [1006, 29], [1009, 38], [1014, 50], [1018, 90]],
+    // Tiên thiên mãn hồn lực: cấp 10 lúc vào Nặc Đinh (user 2026-12-07).
+    cap: [[1000, 10], [1006, 29], [1009, 38], [1014, 50], [1018, 90]],
   },
   {
     id: 'duong_hao', ten: 'Đường Hạo', gt: 'nam', tuoi: 34, vh: 'hao_thien_chuy', fac: F_HTT, chinh: true, giau: { den: 1009, la: 'thợ rèn trong thôn, suốt ngày say rượu', cap: 0 },
