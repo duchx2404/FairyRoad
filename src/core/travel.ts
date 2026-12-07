@@ -22,11 +22,13 @@ export interface TravelPlan {
   block?: string;
 }
 
-/** Tính trước chuyến đi; không đổi gì. Chỉ đi qua nơi đã từng tới, đích chỉ cần nghe nói. */
-export function travelPlan(run: RunState, world: World, to: string): TravelPlan {
+/** Tính trước chuyến đi; không đổi gì. Chỉ đi qua nơi đã từng tới, đích chỉ cần nghe nói.
+ *  hoi: hỏi đường, theo biển chỉ dẫn (lệnh gõ chữ, user 2026-12-07): đích chưa nghe nói, đường qua nơi chưa từng tới cũng đi được;
+ *  đường quá hiểm so với cảnh giới thì vẫn tránh. */
+export function travelPlan(run: RunState, world: World, to: string, hoi = false): TravelPlan {
   if (to === run.place) return { years: 0, block: 'Đang ở đây rồi.' };
-  if (!world.places.has(to) || !run.map[to]) return { years: 0, block: 'Chưa biết nơi này.' };
-  const known = (id: string) => run.map[id] === 'den';
+  if (!world.places.has(to) || (!hoi && !run.map[to])) return { years: 0, block: 'Chưa biết nơi này.' };
+  const known = hoi ? () => true : (id: string) => run.map[id] === 'den';
   const route = world.route(run.place, to, run.player.realm, known);
   if (!route) {
     const ever = world.route(run.place, to, 99, known);
@@ -36,10 +38,10 @@ export function travelPlan(run: RunState, world: World, to: string): TravelPlan 
 }
 
 /** Trả true nếu tới nơi, false nếu bị chặn giữa đường (sự kiện ở run.active, trận ở run.battle) hoặc hết thọ. */
-export function travel(ctx: Ctx, to: string): boolean {
+export function travel(ctx: Ctx, to: string, hoi = false): boolean {
   const { run, world } = ctx;
   if (run.active) throw new PlayerError('Đang có việc dở.');
-  const plan = travelPlan(run, world, to);
+  const plan = travelPlan(run, world, to, hoi);
   if (plan.block || !plan.route) throw new PlayerError(plan.block ?? 'Không đi được.');
   const { path } = plan.route;
   for (let i = 1; i < path.length; i++) {

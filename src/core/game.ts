@@ -291,9 +291,10 @@ export class Game {
       meet(c, id);
     });
   }
-  travel(to: string): boolean {
+  /** hoi: hỏi đường mà đi (lệnh gõ chữ), qua được nơi chưa từng tới. */
+  travel(to: string, hoi = false): boolean {
     return this.act((c) => {
-      travel(c, to);
+      travel(c, to, hoi);
       openDue(c);
       truySat(c);
     });

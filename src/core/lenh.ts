@@ -159,23 +159,27 @@ export function lamViec(game: Game, list: Viec[]): string[] {
     if (game.outcome) return '';
     return undefined;
   };
+  /** Bị cắt ngang (trận, chuyện trên đường, hộp kết quả): ghi lý do, trả true. */
+  const catNgang = (): boolean => {
+    const d = dung();
+    if (d === undefined) return false;
+    if (d) out.push(d);
+    return true;
+  };
   /** Gọi một lệnh Game; false thì ghi lý do. */
   const goi = (ok: boolean, ta: string): boolean => {
     if (!ok) { out.push(`${ta}: không được. ${game.message ?? ''}`.trim()); return false; }
     out.push(`${ta}.`);
     return true;
   };
-  /** Đi tới nơi. Chưa biết đường (luật khám phá: chỉ đi qua nơi đã tới) thì đi tới nơi đã biết gần đích nhất, báo dò xét tiếp. */
+  /** Đi tới nơi bằng được (user 2026-12-07): chưa từng tới, chưa biết đường thì hỏi đường, theo biển chỉ dẫn mà đi.
+   *  Chỉ chịu khi mọi đường đều quá hiểm so với cảnh giới. Nút đi trên bản đồ vẫn theo luật khám phá. */
   const diToi = (to: string, ta: string): boolean => {
-    const run = game.run!, w = game.world;
-    if (!travelPlan(run, w, to).block) return goi(game.travel(to), ta);
-    const dich = w.place(to), xa = (id: string) => Math.hypot(w.place(id).x - dich.x, w.place(id).y - dich.y);
-    const gan = Object.keys(run.map).filter((id) => run.map[id] === 'den' && id !== run.place && !travelPlan(run, w, id).block && xa(id) < xa(run.place))
-      .sort((a, b) => xa(a) - xa(b))[0];
-    if (!gan) { out.push(`${ta}: chưa biết đường tới. Dò xét quanh đây để tìm đường.`); return false; }
-    if (!goi(game.travel(gan), `Chưa biết đường tới ${dich.name}; đi tới ${w.place(gan).name}, nơi đã biết gần đó nhất`)) return false;
-    out.push(`Dò xét quanh đây để tìm đường tiếp tới ${dich.name}.`);
-    return false;
+    const run = game.run!, w = game.world, plan = travelPlan(run, w, to, true);
+    if (plan.block || !plan.route) { out.push(`${ta}: không được. ${plan.block ?? ''}`.trim()); return false; }
+    const la = plan.route.path.slice(1).filter((id) => run.map[id] !== 'den').length;
+    if (la) out.push(`Chưa từng đi đường này: hỏi đường, theo biển chỉ dẫn mà đi (${la} nơi chưa tới).`);
+    return goi(game.travel(to, true), ta);
   };
   /** Tới chỗ người ấy đang ở (người đã rời đi thì báo). */
   const toiNguoi = (id: string): boolean => {
@@ -184,7 +188,7 @@ export function lamViec(game: Game, list: Viec[]): string[] {
     if (n.place === game.run!.place) return true;
     const ten = game.world.place(n.place).name;
     if (!diToi(n.place, `Đi tới ${ten} tìm ${n.name}`)) return false;
-    if (dung() !== undefined) return false;
+    if (catNgang()) return false;
     if (game.run!.npcs[id]?.place !== game.run!.place) { out.push(`Tới nơi thì ${n.name} đã rời đi.`); return false; }
     return true;
   };
@@ -212,11 +216,11 @@ export function lamViec(game: Game, list: Viec[]): string[] {
       case 'san': ok = goi(game.hunt(!!v.vua), ta); break;
       case 'do_xet': ok = goi(game.explore(), ta); break;
       case 'nhap_hoc':
-        if (v.doi && game.run!.place !== id) ok = diToi(id, `Đi tới ${v.doi.ten}`) && dung() === undefined;
+        if (v.doi && game.run!.place !== id) ok = diToi(id, `Đi tới ${v.doi.ten}`) && !catNgang();
         if (ok) ok = goi(game.nhapHoc(!!v.cong), ta);
         break;
       case 'gia_nhap':
-        if (v.doi && game.run!.place !== id) ok = diToi(id, `Đi tới ${v.doi.ten}`) && dung() === undefined;
+        if (v.doi && game.run!.place !== id) ok = diToi(id, `Đi tới ${v.doi.ten}`) && !catNgang();
         if (ok) ok = goi(game.giaNhap(), ta);
         break;
       case 'hap_thu': ok = goi(game.absorb(true), ta); break;

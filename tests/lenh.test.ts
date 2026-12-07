@@ -30,6 +30,18 @@ const gameAt = (place: string, setup?: (run: RunState) => void): Game => {
   return g;
 };
 const hieu = (g: Game, s: string) => hieuLenh(s, g.run!, W);
+/** Như người chơi: gặp trận hay chuyện trên đường thì xong việc ấy (thắng / chọn đầu) rồi gõ lại lệnh, tới khi làm hết. */
+const lamHet = (g: Game, s: string): string[] => {
+  const out: string[] = [];
+  for (let k = 0; k < 8; k++) {
+    out.push(...lamViec(g, hieu(g, s).viec));
+    const run = g.run!;
+    if (run.battle) { run.battle.end = 'thang'; g.battle({ do: 'dong' }); }
+    else if (run.active) g.choose(0);
+    else break;
+  }
+  return out;
+};
 
 test('hiểu câu: đi tới nơi (kể cả tên học viện, tông môn), tìm người rồi làm quen, gõ không dấu cũng hiểu', () => {
   const g = gameAt('thon20');
@@ -66,14 +78,27 @@ test('làm việc: tìm Tiểu Vũ ở Nặc Đinh (đi tới nơi), làm quen; 
   assert.equal(g.run!.year, y, 'không tu luyện sau việc lỗi');
 });
 
-test('chưa biết đường (luật khám phá giữ nguyên): không đi xuyên, báo dò xét để tìm đường', () => {
+test('lệnh ghi làm bằng được (user 2026-12-07): chưa biết đường thì hỏi đường mà đi, tới nơi rồi làm tiếp; nút bản đồ vẫn theo luật khám phá', () => {
   const g = new Game({ store: new Mem(), world: W, events: [], items: ITEMS });
   g.newRun({ seed: 'lenh2', name: 'Thử', gender: 'nam' }, (run) => { run.place = 'thon20'; run.year = 1000.3; });
-  const truoc = g.run!.place;
-  const out = lamViec(g, hieu(g, 'Tìm Tiểu Vũ và làm quen').viec);
-  assert.ok(out.some((l) => l.includes('Dò xét')), out.join(' | '));
-  assert.ok(g.run!.place === truoc || g.run!.map[g.run!.place] === 'den');
-  assert.ok(!g.run!.npcs[nvId('tieu_vu')].known);
+  const tv = g.run!.npcs[nvId('tieu_vu')];
+  assert.ok(g.run!.map[tv.place] !== 'den', 'chưa từng tới chỗ Tiểu Vũ');
+  const out = lamHet(g, 'Tìm Tiểu Vũ và làm quen');
+  assert.ok(out.some((l) => l.includes('hỏi đường')), out.join(' | '));
+  assert.equal(g.run!.place, tv.place, out.join(' | '));
+  assert.equal(g.run!.map[tv.place], 'den', 'đi qua rồi thì biết');
+  assert.ok(g.run!.npcs[nvId('tieu_vu')].known, out.join(' | '));
+  // Đích chưa từng nghe nói tới cũng đi được bằng lệnh; nút đi (travel thường) thì vẫn chặn.
+  const xa = new Game({ store: new Mem(), world: W, events: [], items: ITEMS });
+  xa.newRun({ seed: 'lenh2', name: 'Thử', gender: 'nam' }, (run) => { run.place = 'thon20'; });
+  const dich = W.def.places.find((p) => p.name === 'Sử Lai Khắc Học Viện')!.id;
+  assert.equal(xa.run!.map[dich], undefined);
+  assert.equal(xa.travel(dich), false);
+  assert.match(xa.message!, /Chưa biết/);
+  const y = xa.run!.year;
+  const di = lamHet(xa, 'Đi đến Sử Lai Khắc học viện');
+  assert.equal(xa.run!.place, dich, di.join(' | '));
+  assert.ok(xa.run!.year > y, 'đi đường mất thời gian');
 });
 
 test('làm việc: tĩnh dưỡng theo số năm gõ; đi tới nơi đang đứng thì báo', () => {
