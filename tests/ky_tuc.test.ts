@@ -86,6 +86,18 @@ test('Thánh Tử điều động cung phụng hộ săn: ở đâu cũng đư�
   assert.ok(g.nhoSan('cung_phung', loai.id, 800, loai.huong[0], 'nv.kim_ngac'), g.message);
   assert.ok(g.run!.battle, 'vào trận săn');
   assert.ok(g.run!.npcs['nv.kim_ngac'].affinity > 0, 'cung phụng thân thêm');
+  // Muốn 20 vạn năm: Thiên Đạo Lưu (cấp 99) đưa được tới 20 vạn; loài đứng đầu không còn dừng ở 10 vạn năm.
+  const tdl = cungPhungSan(gameAt(false).run!)!.ds.find((x) => x.id === 'nv.thien_dao_luu')!;
+  assert.equal(tdl.cap, 200000);
+  const g2 = gameAt(false);
+  Object.assign(g2.run!.player, hsPos(20), { progress: 1 });
+  const dau = HON_THU.find((t) => t.chac && t.nam[1] >= 100000)!;
+  assert.ok(g2.nhoSan('cung_phung', dau.id, 200000, dau.huong[0], 'nv.thien_dao_luu'), g2.message);
+  assert.equal(g2.run!.battle!.units.find((u) => u.side === 'dich')!.hon!.nam, 200000);
+  const g3 = gameAt(false);
+  Object.assign(g3.run!.player, hsPos(20), { progress: 1 });
+  assert.equal(g3.nhoSan('cung_phung', dau.id, 200000, dau.huong[0], 'nv.kim_ngac'), false, 'Kim Ngạc chỉ tới chừng 12,6 vạn');
+  assert.match(g3.message!, /tới 125\.992 năm/);
   // Không phải Thánh Tử: không điều động được.
   const k = gameAt(false, (r) => { r.player.hs!.toc = 'duong'; });
   Object.assign(k.run!.player, hsPos(20), { progress: 1 });

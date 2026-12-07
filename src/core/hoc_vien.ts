@@ -248,8 +248,15 @@ export function thayOf(run: RunState, world: World): { ten: string; realm: numbe
   const min = THAY_TOI_THIEU[d.den];
   return best && best.realm >= min ? { ten: best.name, realm: best.realm + best.stage / 10 } : { ten: 'Thầy hướng dẫn', realm: min };
 }
-/** Niên hạn cao nhất thầy đưa đi được: hồn thú yếu hơn thầy nửa đại cảnh giới. */
-export const thayCap = (realm: number): number => realmToNam(Math.max(1, realm - 0.5));
+/** Niên hạn cao nhất thầy đưa đi được: hồn thú yếu hơn thầy nửa đại cảnh giới. Từ Phong Hào trở lên (sau khi trừ nửa cảnh giới
+ *  vẫn từ 10) đưa được quá 10 vạn năm, mỗi 0,3 cảnh giới gấp đôi (user 2026-12-07: muốn chọn 20 vạn năm):
+ *  cung phụng cấp 97 chừng 12,6 vạn, Thiên Đạo Lưu cấp 99 chừng 20 vạn. */
+export const thayCap = (realm: number): number => {
+  const r = Math.max(1, realm - 0.5);
+  return r > 10 ? Math.round(100000 * 2 ** ((r - 10) / 0.3)) : realmToNam(r);
+};
+/** Niên hạn cao nhất của một loài khi có người dẫn đưa được tới cap: loài đứng đầu (ghi tới 10 vạn năm) già được tới đúng cap. */
+export const namToiDa = (loai: HonThuDef, cap: number): number => (loai.nam[1] >= 100000 ? Math.max(loai.nam[1], cap) : Math.min(loai.nam[1], cap));
 
 export interface ThaySan { thay?: { ten: string; realm: number }; cap: number; loai: HonThuDef[]; block?: string }
 export function thaySanInfo(run: RunState, world: World): ThaySan | undefined {
@@ -279,7 +286,7 @@ export function thaySan(ctx: Ctx, loaiId: string, nam: number, huong: Huong): vo
 export function hoSan(ctx: Ctx, thay: { ten: string; realm: number }, cap: number, list: readonly HonThuDef[], loaiId: string, nam: number, huong: Huong): void {
   const { run } = ctx, loai = list.find((t) => t.id === loaiId);
   if (!loai) throw new PlayerError(`${thay.ten} không đưa đi săn loài này được.`);
-  const hi = Math.min(loai.nam[1], cap);
+  const hi = namToiDa(loai, cap);
   if (!(nam >= loai.nam[0] && nam <= hi)) throw new PlayerError(`${loai.ten}: chọn niên hạn từ ${loai.nam[0].toLocaleString('vi-VN')} tới ${hi.toLocaleString('vi-VN')} năm.`);
   if (!loai.huong.includes(huong)) throw new PlayerError(`${loai.ten} không cho hồn hoàn hướng này.`);
   passTime(ctx, THAY_SAN_TIME);
