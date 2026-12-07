@@ -64,13 +64,16 @@ const kindName = (s: SkillDef): string => ({ danh: 'một đòn', lien: `${s.hit
 const VONG_MAU = ['#f6f1e1', '#f2c232', '#9a4fd8', '#1e1726', '#d9302a'];
 const vongMau = (nam: number): string => VONG_MAU[nam >= 1e5 ? 4 : nam >= 1e4 ? 3 : nam >= 1e3 ? 2 : nam >= 100 ? 1 : 0];
 /** Vòng hồn hoàn quanh thân, xếp từ chân lên đầu; nửa sau (sau lưng người) và nửa trước (đè lên người) vẽ ở hai lớp. */
+/** Hồn hoàn dưới chân (user 2026-12-07, như thẻ Trang bị): các elip đồng tâm nằm phẳng dưới chân, vòng 1 nhỏ nhất, mỗi vòng sau
+ *  rộng hơn; nửa xa vẽ sau thân (svg .sau), nửa gần đè lên trước (svg .truoc). */
 function vongSvg(svg: SVGSVGElement, list: readonly number[], h: number, front: boolean): void {
-  const n = list.length, rx = h * 0.3, ry = rx * 0.2, sw = Math.max(2, h * 0.02), W = rx * 2 + sw * 4, H = h + ry * 2 + sw * 2, cx = W / 2;
+  const n = list.length, rx0 = h * 0.26, buoc = h * 0.06, sw = Math.max(2, h * 0.02);
+  const rxMax = rx0 + (n - 1) * buoc, ryMax = rxMax * 0.22, W = rxMax * 2 + sw * 4, H = ryMax * 2 + sw * 4, cx = W / 2, cy = H / 2;
   svg.setAttribute('viewBox', `0 0 ${W.toFixed(1)} ${H.toFixed(1)}`);
   svg.setAttribute('width', W.toFixed(1));
   svg.setAttribute('height', H.toFixed(1));
   svg.innerHTML = list.map((nam, i) => {
-    const t = n > 1 ? i / (n - 1) : 0.45, cy = H - ry - sw - h * (0.06 + 0.82 * t), c = vongMau(nam);
+    const rx = rx0 + i * buoc, ry = rx * 0.22, c = vongMau(nam);
     const d = `M${(cx - rx).toFixed(1)} ${cy.toFixed(1)} A${rx.toFixed(1)} ${ry.toFixed(1)} 0 0 ${front ? 0 : 1} ${(cx + rx).toFixed(1)} ${cy.toFixed(1)}`;
     return `<g data-n="${i + 1}" style="--i:${i};color:${c}"><path d="${d}" class="hao"/><path d="${d}" stroke="${c}" stroke-width="${sw.toFixed(1)}"/></g>`;
   }).join('');
