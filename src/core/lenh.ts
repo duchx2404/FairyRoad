@@ -47,7 +47,7 @@ const DONG_TU: [string[], LenhId, Can][] = [
   [['mua'], 'mua', 'vat'],
   [['luyen hoa', 'su dung', 'dung', 'an', 'uong'], 'dung', 'vat'],
   [['hoi tham', 'den gap', 'di gap', 'tim gap', 'tim', 'gap', 'tham'], 'tim', 'nguoi'],
-  [['di den', 'di toi', 'tro ve', 'quay ve', 'den', 'toi', 've', 'sang', 'qua', 'di'], 'di', 'noi'],
+  [['di den', 'di toi', 'tro ve', 'quay ve', 'ghe qua', 'ghe', 'den', 'toi', 've', 'sang', 'qua', 'di'], 'di', 'noi'],
 ];
 const TEN_LENH: Record<LenhId, string> = {
   di: 'Đi tới', tim: 'Tìm', lam_quen: 'Làm quen', luan_ban: 'Luận bàn với', tang_qua: 'Tặng quà', moi_doi: 'Mời vào chiến đội', ket_dao_lu: 'Kết đạo lữ với',
@@ -64,6 +64,8 @@ export interface Viec {
   thu?: DoiTuong; cung?: DoiTuong[]; caDoi?: boolean; nam?: number; huong?: Huong;
   /** Nhờ dẫn săn: người được nhờ (đích danh), hoặc loại người dẫn. */
   thay?: DoiTuong; dan?: NguoiDan;
+  /** Việc với người chỉ làm ở chỗ đang đứng ("sang thôn bên cạnh tìm Tiểu Vũ"): không thấy thì thôi, không tự đi tới chỗ người ấy. */
+  tai?: boolean;
 }
 export interface Hieu { viec: Viec[]; khong: string[] }
 
@@ -125,6 +127,30 @@ function timDoi(cau: string, ba: Muc[], loai?: DoiTuong['loai']): DoiTuong | und
   }
   return best && { loai: best.m.loai, id: best.m.id, ten: best.m.ten };
 }
+/** Loại nơi gọi theo vị trí: chữ (bỏ dấu) → loại nơi trên bản đồ. */
+const LOAI_NOI: [string[], string][] = [
+  [['ngoi lang', 'lang', 'thon'], 'thon'], [['thi tran', 'tran'], 'tran'], [['kinh thanh', 'kinh do'], 'kinh'], [['thanh tri', 'thanh'], 'thanh'],
+  [['tong mon', 'tong'], 'tong'], [['khu rung', 'canh rung', 'rung'], 'rung'], [['ngon nui', 'day nui', 'nui'], 'nui'], [['thung lung', 'coc'], 'coc'],
+  [['phien cho', 'cho'], 'cho'], [['hon dao', 'dao'], 'dao'], [['dam lay', 'dam'], 'dam'], [['hang dong', 'hang'], 'hang'],
+];
+const GAN = ['ben canh', 'gan nhat', 'gan day', 'ke ben', 'lan can', 'lang gieng', 'sat ben', 'ben', 'gan', 'ke'];
+/** "Thôn bên cạnh", "trấn gần nhất", "khu rừng gần đây" (user 2026-12-07): nơi cùng loại gần nhất, ưu tiên nơi có đường đi thẳng
+ *  từ chỗ đang đứng. "Ở đây", "quanh đây" là chỗ đang đứng. */
+function noiGan(cau: string, run: RunState, world: World): DoiTuong | undefined {
+  const here = world.place(run.place);
+  if (['o day', 'quanh day', 'noi nay', 'tai day', 'cho nay'].some((k) => co(cau, k))) return { loai: 'noi', id: here.id, ten: here.name };
+  for (const [chu, kind] of LOAI_NOI) {
+    if (!chu.some((c) => GAN.some((g) => co(cau, `${c} ${g}`) || co(cau, `${c} nao ${g}`)))) continue;
+    const ke = world.next(here.id).filter((x) => world.place(x.id).kind === kind).sort((a, b) => a.road.len - b.road.len)[0];
+    const xa = (id: string) => Math.hypot(world.place(id).x - here.x, world.place(id).y - here.y);
+    const id = ke?.id ?? world.def.places.filter((p) => p.kind === kind && p.id !== here.id).sort((a, b) => xa(a.id) - xa(b.id))[0]?.id;
+    if (id) return { loai: 'noi', id, ten: world.place(id).name };
+  }
+  return undefined;
+}
+/** Câu nói tới một loại nơi rõ ràng (thôn, trấn, thành, tông môn, học viện) mà không khớp được nơi nào: không đoán. */
+const NOI_RO = ['thon', 'lang', 'tran', 'thanh', 'tong mon', 'hoc vien', 'kinh thanh'];
+
 /** Động từ đứng sớm nhất trong câu (người gõ thường mở đầu bằng việc); ngang chỗ thì cụm dài hơn. */
 function dongTu(cau: string): [string[], LenhId, Can] | undefined {
   let best: { d: [string[], LenhId, Can]; at: number; len: number } | undefined;
@@ -134,6 +160,26 @@ function dongTu(cau: string): [string[], LenhId, Can] | undefined {
     if (at >= 0 && (!best || at < best.at || (at === best.at && c.length > best.len))) best = { d, at, len: c.length };
   }
   return best?.d;
+}
+/** Động từ ngắn dễ trùng chữ trong tên riêng: không dùng làm chỗ tách vế. */
+const KHONG_TACH = new Set(['an', 'uong', 'dung', 'nghi', 'tang', 'moi', 'san', 'chao', 'gap', 'tham', 'tim', 'xin vao', 'nho']);
+/** Vế mở đầu bằng "đi / về / sang…" mà phía sau còn một việc không phải với người: cắt làm hai vế. */
+function tachSauDi(cau: string): [string, string] | undefined {
+  const s = ` ${cau} `, dau = dongTu(cau);
+  if (dau?.[1] !== 'di') return undefined;
+  let cat: number | undefined;
+  for (const [cum, lenh, can] of DONG_TU) {
+    // Nhập học, gia nhập nhận nơi làm đối tượng ("ghé học viện ở Nặc Đinh xin vào học"): để nguyên vế.
+    if (lenh === 'di' || can === 'nguoi' || can === 'noi') continue;
+    for (const c of cum) {
+      if (KHONG_TACH.has(c)) continue;
+      const at = s.indexOf(` ${c} `, 1);
+      if (at > 0 && (cat === undefined || at < cat)) cat = at;
+    }
+  }
+  if (cat === undefined) return undefined;
+  const a = s.slice(0, cat).trim(), b = s.slice(cat).trim();
+  return a && b && dongTu(a)?.[1] === 'di' ? [a, b] : undefined;
 }
 /** Niên hạn viết bằng số đổi ra chữ như tên vật: "10 vạn năm", "100.000 năm" → "mười vạn năm"; "1000 năm", "ngàn năm" → "nghìn
  *  năm"; "10000 năm" → "vạn năm"; "100 năm" → "trăm năm". Số ấy không còn bị hiểu là số lượng. */
@@ -170,8 +216,15 @@ export function hieuLenh(text: string, run: RunState, world: World): Hieu {
   const ba = danhBa(run, world), viec: Viec[] = [], khong: string[] = [];
   const doan = bo(text).split(/\s*(?:,|;|\.(?!\d)| va | roi | sau do | xong | tiep theo | voi lai )\s*/).map((s) => s.trim()).filter(Boolean);
   let truoc: DoiTuong | undefined;
-  for (const cau of doan) {
+  for (let iDoan = 0; iDoan < doan.length; iDoan++) {
+    let cau = doan[iDoan];
+    // "Về thôn bên cạnh tu luyện 1 năm", "sang trấn gần nhất mua thuốc": đi rồi làm việc khác trong cùng một vế, không có chữ "rồi".
+    // Tách ở động từ thứ hai (trừ việc với người: "đi X tìm Y" xử lý chung bên dưới để tìm tại chỗ).
+    const tach = tachSauDi(cau);
+    if (tach) { cau = tach[0]; doan.splice(iDoan + 1, 0, tach[1]); }
     let dt = dongTu(cau);
+    // "Ghé học viện ở Nặc Đinh xin vào học": đi để nhập học, gia nhập thì việc chính là nhập học, gia nhập (tự tới nơi).
+    if (dt?.[1] === 'di') dt = DONG_TU.find((d) => d[2] === 'noi' && d[1] !== 'di' && d[0].some((c) => co(cau, c))) ?? dt;
     // "Nhờ" mà không có chữ săn: bỏ chữ "nhờ", hiểu theo động từ còn lại.
     if (dt?.[1] === 'nho_san' && !co(cau, 'san')) dt = dongTu(` ${cau} `.replace(' nho ', ' ').trim());
     // "Nhờ gia tộc mua 10 Tinh giao vạn năm", "Lấy 3 Kim Sang Dược trong bảo khố": điều động từ bảo khố gia tộc (the_chat.ts).
@@ -234,6 +287,31 @@ export function hieuLenh(text: string, run: RunState, world: World): Hieu {
       const hv = ba.find((m) => m.loai === 'noi' && m.khoa[0].startsWith(goc) && m.khoa[0].endsWith('hoc vien'));
       if (hv) doi = { loai: 'noi', id: hv.id, ten: hv.ten };
     }
+    // Có cả nơi và người trong một việc: "sang thôn bên cạnh tìm Tiểu Vũ", "đi Nặc Đinh Thành làm quen Đường Tam", "tìm Tiểu Vũ ở
+    // Thánh Hồn Thôn" (user 2026-12-07): tới nơi ấy rồi chỉ tìm ở đó; không tự đi tới chỗ người ấy đang ở.
+    if (!lenh || lenh === 'di' || lenh === 'tim' || can === 'nguoi') {
+      const ng = timDoi(cau, ba, 'nguoi');
+      // Bỏ tên người khỏi câu trước khi tìm nơi, để "Chu Trúc Thanh" không bị hiểu là một tòa thành.
+      const khoa = ng ? ba.filter((m) => m.id === ng.id).flatMap((m) => m.khoa) : [];
+      const conLai = khoa.reduce((s, k) => ` ${s} `.replace(` ${k} `, ' ').trim(), cau);
+      const noi = noiGan(conLai, run, world) ?? timDoi(conLai, ba, 'noi');
+      if (ng && noi) {
+        if (noi.id !== run.place) viec.push({ lenh: 'di', cau, doi: noi });
+        viec.push({ lenh: can === 'nguoi' && lenh ? lenh : 'tim', cau, doi: ng, tai: true });
+        truoc = ng;
+        continue;
+      }
+      if (noi && !ng && (!lenh || lenh === 'di' || lenh === 'tim') && noi.id !== doi?.id) { doi = noi; lenh = 'di'; }
+      // Nói tới thôn, trấn, thành… mà không rõ là nơi nào: không đoán (để hỏi Ollama), không đổi sang tìm người.
+      else if (!noi && (!lenh || lenh === 'di' || lenh === 'tim') && NOI_RO.some((k) => co(conLai, k))) { khong.push(cau); continue; }
+    }
+    // Mua, dò xét, tu luyện, tĩnh dưỡng kèm nơi: "ra thị trấn gần đây mua 2 Kim Sang Dược", "về thôn bên cạnh tu luyện 1 năm":
+    // tới nơi ấy trước. Bỏ tên vật khỏi câu trước khi tìm nơi.
+    if (lenh === 'mua' || lenh === 'dung' || lenh === 'do_xet' || lenh === 'tu_luyen' || lenh === 'tinh_duong') {
+      const conLai = doi ? ` ${cv} `.replace(` ${bo(doi.ten)} `, ' ').trim() : cau;
+      const noi = noiGan(conLai, run, world) ?? timDoi(conLai, ba, 'noi');
+      if (noi && noi.id !== run.place) viec.push({ lenh: 'di', cau, doi: noi });
+    }
     if (!lenh) {
       if (doi?.loai === 'noi') lenh = 'di';
       else if (doi?.loai === 'nguoi') lenh = 'tim';
@@ -277,7 +355,7 @@ export const taViec = (v: Viec): string => {
   if (v.lenh === 'mua') return `Mua ${mon}${v.doi?.ten ?? ''}${chi}`;
   return taViecChung(v);
 };
-const taViecChung = (v: Viec): string => `${TEN_LENH[v.lenh]}${v.doi ? ` ${v.doi.ten}` : ''}${v.so ? ` ${v.so < 1 ? `${Math.round(v.so * 12)} tháng` : `${v.so} năm`}` : ''}${v.vua ? ' (con vừa vòng kế)' : ''}`;
+const taViecChung = (v: Viec): string => `${TEN_LENH[v.lenh]}${v.doi ? ` ${v.doi.ten}` : ''}${v.tai ? ' ở đó' : ''}${v.so ? ` ${v.so < 1 ? `${Math.round(v.so * 12)} tháng` : `${v.so} năm`}` : ''}${v.vua ? ' (con vừa vòng kế)' : ''}`;
 
 // ---------- Làm ----------
 
@@ -327,6 +405,15 @@ export function lamViec(game: Game, list: Viec[]): string[] {
     if (game.run!.npcs[id]?.place !== game.run!.place) { out.push(`Tới nơi thì ${n.name} đã rời đi.`); return false; }
     return true;
   };
+  /** Việc "tại chỗ": người ấy có ở đây không; không thì báo không thấy, không đi tìm nơi khác. */
+  const coMat = (v: Viec): boolean => {
+    const run = game.run!, n = run.npcs[v.doi!.id];
+    if (n?.alive && !n.an && n.place === run.place) { if (v.lenh === 'tim') out.push(`Gặp ${n.name} ở ${game.world.place(run.place).name}.`); return true; }
+    out.push(`Không thấy ${v.doi!.ten} ở ${game.world.place(run.place).name}.`);
+    return false;
+  };
+  /** Tới chỗ người ấy (hoặc chỉ xét ở đây nếu là việc tại chỗ). */
+  const den = (v: Viec): boolean => (v.tai ? coMat(v) : toiNguoi(v.doi!.id));
   /** Tới nơi nếu chưa ở đó; false nếu không tới được hoặc bị cắt ngang dọc đường. */
   const toiNoi = (to: string, ta: string): boolean => game.run!.place === to || (diToi(to, ta) && !catNgang());
   /** Gom người đi săn cùng: bạn trong chiến đội luôn đi theo; người quen ở nơi khác thì tới tìm; chưa quen thì làm quen. */
@@ -398,18 +485,18 @@ export function lamViec(game: Game, list: Viec[]): string[] {
         if (game.run!.place === id) out.push(`Đang ở ${v.doi!.ten} rồi.`);
         else ok = diToi(id, ta);
         break;
-      case 'tim': ok = toiNguoi(id); if (ok) out.push(`Gặp ${v.doi!.ten}.`); break;
+      case 'tim': ok = den(v); if (ok && !v.tai) out.push(`Gặp ${v.doi!.ten}.`); break;
       case 'lam_quen':
-        ok = toiNguoi(id);
+        ok = den(v);
         if (ok && game.run!.npcs[id]?.known) out.push(`Đã quen ${v.doi!.ten} rồi.`);
         else if (ok) ok = goi(game.visit(id), ta);
         break;
-      case 'luan_ban': ok = toiNguoi(id) && goi(game.spar(id), ta); break;
-      case 'tang_qua': ok = toiNguoi(id) && goi(game.tangQua(id), ta); break;
-      case 'moi_doi': ok = toiNguoi(id) && goi(game.moiVaoDoi(id), ta); break;
-      case 'ket_dao_lu': ok = toiNguoi(id) && goi(game.ketDaoLu(id), ta); break;
-      case 'giai_doc': ok = toiNguoi(id) && goi(game.giaiDoc(id), ta); break;
-      case 'ky_tuc': ok = toiNguoi(id) && goi(game.duaKyTuc(id), ta); break;
+      case 'luan_ban': ok = den(v) && goi(game.spar(id), ta); break;
+      case 'tang_qua': ok = den(v) && goi(game.tangQua(id), ta); break;
+      case 'moi_doi': ok = den(v) && goi(game.moiVaoDoi(id), ta); break;
+      case 'ket_dao_lu': ok = den(v) && goi(game.ketDaoLu(id), ta); break;
+      case 'giai_doc': ok = den(v) && goi(game.giaiDoc(id), ta); break;
+      case 'ky_tuc': ok = den(v) && goi(game.duaKyTuc(id), ta); break;
       case 'tu_luyen': ok = goi(game.cultivate(v.so ?? 1), taViec({ ...v, so: v.so ?? 1 })); break;
       case 'tinh_duong': ok = goi(game.rest(v.so ?? 1), taViec({ ...v, so: v.so ?? 1 })); break;
       case 'san': ok = sanViec(v, ta); break;
@@ -453,4 +540,4 @@ export function lamViec(game: Game, list: Viec[]): string[] {
 }
 
 /** Câu mẫu gợi ý khi không hiểu. */
-export const MAU = ['Đi đến Nặc Đinh Thành', 'Tìm Tiểu Vũ và làm quen', 'Tu luyện 2 năm', 'Tĩnh dưỡng 3 tháng', 'Săn hồn thú', 'Lấy 10 Tinh giao vạn năm trong bảo khố gia tộc', 'Đi săn Mạn Đà La Xà cùng Đường Tam, Tiểu Vũ', 'Nhờ thầy Đại Sư giúp săn Mạn Đà La Xà', 'Mua 2 Kim Sang Dược', 'Dò xét quanh đây', 'Luận bàn với Đường Tam', 'Tặng quà Tiểu Vũ', 'Nhập học ở Nặc Đinh Học Viện', 'Hấp thu hồn hoàn'];
+export const MAU = ['Đi đến Nặc Đinh Thành', 'Tìm Tiểu Vũ và làm quen', 'Sang thôn bên cạnh tìm Tiểu Vũ', 'Tu luyện 2 năm', 'Tĩnh dưỡng 3 tháng', 'Săn hồn thú', 'Lấy 10 Tinh giao vạn năm trong bảo khố gia tộc', 'Đi săn Mạn Đà La Xà cùng Đường Tam, Tiểu Vũ', 'Nhờ thầy Đại Sư giúp săn Mạn Đà La Xà', 'Mua 2 Kim Sang Dược', 'Dò xét quanh đây', 'Luận bàn với Đường Tam', 'Tặng quà Tiểu Vũ', 'Nhập học ở Nặc Đinh Học Viện', 'Hấp thu hồn hoàn'];

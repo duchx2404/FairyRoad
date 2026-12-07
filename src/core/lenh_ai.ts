@@ -33,7 +33,8 @@ export function tenGoiY(run: RunState, world: World): { noi: string[]; nguoi: st
   return { noi: [...new Set([...fac, ...noi])].slice(0, 80), nguoi: [...new Set(nguoi)].slice(0, 80) };
 }
 const MAU_LENH = [
-  'Đi đến <nơi>', 'Tìm <người>', 'Làm quen <người>', 'Luận bàn với <người>', 'Tặng quà <người>', 'Mời <người> vào chiến đội', 'Kết đạo lữ với <người>',
+  'Đi đến <nơi>', 'Đi đến <loại nơi> gần nhất (loại nơi: thôn, trấn, thành, tông môn, rừng, núi)', 'Đi đến <nơi> tìm <người>', 'Đi đến <loại nơi> gần nhất tìm <người>',
+  'Tìm <người> ở đây', 'Tìm <người>', 'Làm quen <người>', 'Luận bàn với <người>', 'Tặng quà <người>', 'Mời <người> vào chiến đội', 'Kết đạo lữ với <người>',
   'Giải độc cho <người>', 'Tu luyện <số> năm', 'Tĩnh dưỡng <số> tháng', 'Săn hồn thú', 'Săn hồn thú vừa vòng', 'Săn hồn thú <loài>',
   'Săn hồn thú <loài> cùng <người>, <người>', 'Nhờ thầy <người> giúp săn hồn thú <loài>', 'Nhờ trưởng lão dẫn đi săn <loài>', 'Dò xét quanh đây', 'Nhập học ở <nơi>',
   'Gia nhập <nơi>', 'Hấp thu hồn hoàn', 'Để hồn hoàn tan', 'Mua <số> <vật>', 'Dùng <vật>',
@@ -47,6 +48,8 @@ export async function hoiOllama(cau: string, goiY: { noi: string[]; nguoi: strin
     `Mẫu lệnh: ${MAU_LENH.join(' | ')}.`,
     `Tên nơi dùng được (chép đúng nguyên văn): ${goiY.noi.join(', ') || 'không có'}.`,
     `Tên người dùng được (chép đúng nguyên văn): ${goiY.nguoi.join(', ') || 'không có'}.`,
+    'Giữ đúng ý người chơi: nói nơi theo vị trí (thôn bên cạnh, trấn gần đây) thì viết "<loại nơi> gần nhất", không thay bằng tên nơi khác;',
+    'muốn tìm người ở một nơi cụ thể thì giữ nơi ấy ("Đi đến <nơi> tìm <người>"), không viết "Tìm <người>" trơn vì lệnh ấy là đi thẳng tới chỗ người ấy đang ở.',
     'Chỉ trả các dòng lệnh, không giải thích, không đánh số. Không chuyển được thì trả đúng một chữ: KHONG.',
     `Câu của người chơi: ${cau}`,
   ].join('\n');

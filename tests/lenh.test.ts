@@ -208,3 +208,45 @@ test('làm việc: tĩnh dưỡng theo số năm gõ; đi tới nơi đang đứ
   const out = lamViec(g, hieu(g, `đi đến ${W.place('thon20').name}`).viec);
   assert.ok(out[0].includes('Đang ở'));
 });
+
+test('nơi theo vị trí: "sang thôn bên cạnh tìm Tiểu Vũ" là tới thôn kề rồi tìm ở đó, không đi thẳng tới chỗ Tiểu Vũ (user 2026-12-07)', () => {
+  const g = gameAt('tong19'), tv = nvId('tieu_vu');
+  const a = hieu(g, 'Sang thôn bên cạnh tìm Tiểu Vũ');
+  assert.deepEqual(a.khong, []);
+  assert.deepEqual(a.viec.map((v) => [v.lenh, v.doi?.id, !!v.tai]), [['di', 'thon446', false], ['tim', tv, true]]);
+  // Không dấu, thêm việc sau: vẫn tìm tại chỗ, làm quen cũng tại chỗ.
+  const b = hieu(g, 'sang thon gan nhat tim tieu vu roi lam quen');
+  assert.deepEqual(b.viec.map((v) => [v.lenh, v.doi?.id]), [['di', 'thon446'], ['tim', tv], ['lam_quen', tv]]);
+  // Tiểu Vũ không ở thôn ấy: báo không thấy, dừng, không chạy sang chỗ nàng.
+  g.run!.npcs[tv].place = 'tong19';
+  const out = lamHet(g, 'Sang thôn bên cạnh tìm Tiểu Vũ rồi làm quen');
+  assert.equal(g.run!.place, 'thon446');
+  assert.ok(out.some((s) => s.startsWith('Không thấy Tiểu Vũ ở Nam Sơn Thôn')), out.join('\n'));
+  assert.ok(!g.run!.npcs[tv].known);
+  // Có ở đó thì gặp.
+  g.run!.npcs[tv].place = 'thon446';
+  assert.ok(lamViec(g, hieu(g, 'tìm Tiểu Vũ ở đây').viec).some((s) => s.startsWith('Gặp Tiểu Vũ ở')));
+});
+
+test('nơi kèm người: "đi Nặc Đinh Thành tìm X", "tìm X ở <nơi>"; thôn không rõ tên thì để hỏi Ollama, không đoán', () => {
+  const g = gameAt('thon20'), tv = nvId('tieu_vu');
+  assert.deepEqual(hieu(g, 'Đi Nặc Đinh Thành tìm Tiểu Vũ').viec.map((v) => [v.lenh, v.doi?.id, !!v.tai]), [['di', 'thanh18', false], ['tim', tv, true]]);
+  assert.deepEqual(hieu(g, `Tìm Tiểu Vũ ở ${W.place('tran319').name}`).viec.map((v) => [v.lenh, v.doi?.id]), [['di', 'tran319'], ['tim', tv]]);
+  const c = hieu(g, 'Sang thôn Hoa Đào tìm Tiểu Vũ');
+  assert.deepEqual(c.viec, []);
+  assert.equal(c.khong.length, 1);
+  // Tên người có chữ "Thanh" không bị hiểu là một tòa thành; "Tìm X" trơn vẫn như cũ.
+  assert.deepEqual(hieu(g, 'Tìm Chu Trúc Thanh').viec.map((v) => [v.lenh, v.doi?.id, !!v.tai]), [['tim', nvId('chu_truc_thanh'), false]]);
+  assert.deepEqual(hieu(g, 'Đi đến trấn gần nhất').viec.map((v) => [v.lenh, v.doi?.id]), [['di', 'tran319']]);
+});
+
+test('một vế hai việc: "về thôn bên cạnh tu luyện 1 năm", "ra trấn gần đây mua 2 Kim Sang Dược" là đi rồi làm', () => {
+  const g = gameAt('tong19');
+  const a = hieu(g, 'Về thôn bên cạnh tu luyện 1 năm');
+  assert.deepEqual(a.viec.map((v) => [v.lenh, v.doi?.id ?? v.so]), [['di', 'thon446'], ['tu_luyen', 1]]);
+  const b = hieu(g, 'Ra thị trấn gần đây mua 2 Kim Sang Dược');
+  assert.deepEqual(b.viec.map((v) => v.lenh), ['di', 'mua']);
+  assert.equal(b.viec[1].so, 2);
+  assert.deepEqual(hieu(g, 'Sang trấn gần nhất mua 2 Kim Sang Dược').viec.map((v) => v.lenh), ['di', 'mua']);
+  assert.deepEqual(hieu(g, 'Đi săn hồn thú').viec.map((v) => v.lenh), ['san']);
+});
