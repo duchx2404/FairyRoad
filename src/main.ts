@@ -1,7 +1,7 @@
 // Giao diện: bản đồ bên trái, bảng nhân vật và nơi chốn bên phải.
 import { EL_NAME, fightPreview, huntHint } from './core/battle.ts';
 import { atPeak, breakPlan, healYears, scarYears, speed, speedSources } from './core/cultivation.ts';
-import { chanceLabel, checkChance, choiceBlock, fill, worstInjury } from './core/events.ts';
+import { chanceLabel, checkChance, choiceBlock, EXPLORE_YEARS, fill, worstInjury } from './core/events.ts';
 import { Game, huntYears, MARKETS, sparYears } from './core/game.ts';
 import { askYears } from './core/home.ts';
 import { peopleAt } from './core/people.ts';
@@ -183,7 +183,7 @@ function placeTab(run: RunState): string {
   // Việc ở thôn cho quyển sách đầu tiên: đứng trước Dò xét.
   if (jobs) s += `</section>${jobs}<section>`;
   const huntName = HON_SU ? 'Săn hồn thú' : 'Săn yêu';
-  s += `<p class="sub">Ngươi đang ở đây.</p>${btn('explore', 'Dò xét quanh đây (1 mùa)', !!run.dead, !HON_SU || !!hunt)}${btn('hunt', `${huntName} (${years(huntYears(run.player.realm))})`, !!hunt || asking, HON_SU && !hunt, '', hunt)}`;
+  s += `<p class="sub">Ngươi đang ở đây.</p>${btn('explore', `Dò xét quanh đây (${years(EXPLORE_YEARS)})`, !!run.dead, !HON_SU || !!hunt)}${btn('hunt', `${huntName} (${years(huntYears(run.player.realm))})`, !!hunt || asking, HON_SU && !hunt, '', hunt)}`;
   if (HON_SU && !hunt && game.fitCap()) {
     const why = game.fitBlock();
     s += btn('huntfit', `Tìm con dưới ${coin(game.fitCap()!)} năm (${years(huntYears(run.player.realm) * 3)})`, !!why || asking, !why, '', why);
