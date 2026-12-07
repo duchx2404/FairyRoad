@@ -60,6 +60,8 @@ li.sach:last-child, li.vat:last-child { border-bottom: 0; }
 
 /* ---- vận mệnh lúc tạo nhân vật ---- */
 .cr-h { margin: 14px 0 6px; }
+.cr-gieo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 14px 0 6px; } .cr-gieo .cr-h { flex: 1 1 auto; margin: 0; }
+.cr-gieo button { min-height: 36px; margin: 0; padding: 2px 12px; } .cr-gieo button[hidden] { display: none; }
 .cr-info { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 4px 18px; align-items: center; padding: 10px 16px; border: 1px solid var(--vien); border-radius: 4px; background: linear-gradient(90deg, #efe2c2, var(--sang) 22%); }
 .cr-hinh { text-align: center; } .cr-menh p { margin: 0 0 8px; } .cr-ten { font-size: 20px; color: #5a1712; }
 .cr-can { display: flex; align-items: center; gap: 8px; } .cr-can .sub { margin-left: 6px; }
@@ -72,5 +74,5 @@ li.sach:last-child, li.vat:last-child { border-bottom: 0; }
 }
 #create .cr-go { position: sticky; bottom: -20px; margin: 8px -24px -20px; padding: 8px 24px 14px; background: linear-gradient(rgba(246, 236, 214, .7), var(--the) 30%); }
 @media (max-width: 720px) { #create .cr-go { bottom: -14px; margin: 8px -14px -14px; padding: 8px 14px 12px; } }
-@media (max-height: 640px) and (min-width: 721px) { #create { padding-top: 10px; } .cr-menh p { margin-bottom: 4px; } .cr-h { margin-top: 8px; } .cr-info { padding: 6px 16px; line-height: 1.4; } .dg-loi { height: 92px; } .dg-hinh { min-height: 80px; } .dg-hinh svg { height: 76px; } .dg-mon { padding: 6px 14px; margin-top: 4px; } #auction { padding: 10px 20px; } }
+@media (max-height: 640px) and (min-width: 721px) { #create { padding-top: 10px; } .cr-menh p { margin-bottom: 4px; } .cr-h { margin-top: 8px; } .cr-gieo { margin-top: 8px; } .cr-info { padding: 6px 16px; line-height: 1.4; } .dg-loi { height: 92px; } .dg-hinh { min-height: 80px; } .dg-hinh svg { height: 76px; } .dg-mon { padding: 6px 14px; margin-top: 4px; } #auction { padding: 10px 20px; } }
 @media (prefers-reduced-motion: reduce) { .mach.chay path, .sach.roi { animation: none; } }

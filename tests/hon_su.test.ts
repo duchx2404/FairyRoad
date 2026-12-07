@@ -64,6 +64,28 @@ test('thức tỉnh: tất định, võ hồn có thật, nơi sinh có thật, 
   assert.ok(song > 0);
 });
 
+test('gieo lại riêng: Đổi võ hồn giữ thân phận, Đổi thân phận giữ võ hồn', () => {
+  const s = SEEDS.slice(0, 200);
+  // Không gieo riêng: seed cũ ra đúng kiếp cũ.
+  for (const x of s) assert.deepEqual(thucTinh(x, W, {}), thucTinh(x, W));
+  // Seed võ hồn riêng: xuất thân, tộc, nơi sinh, tiền không đổi; võ hồn đổi được.
+  let khac = 0;
+  for (const [i, x] of s.entries()) {
+    const a = thucTinh(x, W), b = thucTinh(x, W, { seed: `vh${i}` });
+    assert.deepEqual([b.xt, b.hs.toc, b.home, b.stones], [a.xt, a.hs.toc, a.home, a.stones]);
+    if (b.hs.vh !== a.hs.vh) khac++;
+  }
+  assert.ok(khac > s.length / 2, `võ hồn đổi ${khac}`);
+  // Giữ võ hồn: thân phận theo seed mới, võ hồn, song sinh giữ; tiên thiên chỉ lên khi thành đích hệ.
+  const goc = thucTinh(seedWhere((t) => !!t.hs.vh2), W).hs, giu = { vh: goc.vh, tt: goc.tt, vh2: goc.vh2 };
+  for (const x of s) {
+    const t = thucTinh(x, W, { giu }), r = createRun({ seed: x, name: 'a', gender: 'nam', voHon: { giu } }, W).player;
+    assert.deepEqual([t.hs.vh, t.hs.vh2, r.hs!.vh, r.hs!.vh2], [goc.vh, goc.vh2, goc.vh, goc.vh2]);
+    assert.ok(t.xt === 'dich_he' ? t.hs.tt >= goc.tt : t.hs.tt === goc.tt);
+    assert.equal(r.origin, `hs:${thucTinh(x, W).xt}`);
+  }
+});
+
 test('kiếp hồn sư: 6 tuổi năm 1000, cảnh giới theo tiên thiên', () => {
   assert.deepEqual(hsPos(0), { realm: 0, stage: 0, progress: 0 });
   assert.deepEqual(hsPos(0.5), { realm: 0, stage: 0, progress: 0.5 });

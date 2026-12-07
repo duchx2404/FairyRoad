@@ -152,24 +152,40 @@ export function thucTinhHoaHinh(seed: string, world: World, vhId: string): ThucT
   return { xt: 'hoa_hinh', hs, stones: 0, look: LOOK[v.nhom], home };
 }
 
+/** Gieo võ hồn tách khỏi thân phận (hộp tạo nhân vật: nút Đổi võ hồn, Đổi thân phận).
+ *  seed: gieo võ hồn bằng seed riêng; giu: giữ nguyên võ hồn đã gieo khi chỉ đổi thân phận. */
+export interface GieoVoHon {
+  seed?: string;
+  giu?: { vh: string; tt: number; vh2?: string };
+}
+
+/** Gia tộc có võ hồn này làm võ hồn truyền thừa; người ngoài tộc không thức tỉnh ra được. */
+export const tocCuaVoHon = (vh: string): string | undefined => TOC_IDS.find((id) => TOC[id].vh === vh);
+
 /** Lễ thức tỉnh: xuất thân, nơi sinh, võ hồn, tiên thiên, song sinh. */
-export function thucTinh(seed: string, world: World): ThucTinh {
+export function thucTinh(seed: string, world: World, g: GieoVoHon = {}): ThucTinh {
   const rng = keyed(seed, 'xuat_than');
   const xt = rng.weighted(Object.values(XUAT_THAN), (x) => x.w)!;
   const toc = xt.ke ? rng.pick(TOC_IDS)! : undefined;
+  // Không gieo riêng thì võ hồn đi chung một dòng ngẫu nhiên với thân phận như cũ (seed cũ ra đúng kiếp cũ).
+  const vs = g.seed ?? seed, rv = g.seed ? keyed(g.seed, 'xuat_than', 'vo_hon') : rng;
   let v: VoHonDef;
-  if (toc) {
-    const t = TOC[toc], k = rng.weighted([0, 1, 2], (i) => xt.ke![i])!;
+  if (g.giu) v = voHon(g.giu.vh)!;
+  else if (toc) {
+    const t = TOC[toc], k = rv.weighted([0, 1, 2], (i) => xt.ke![i])!;
     const own = voHon(t.vh)!;
     // Biến dị: võ hồn cùng loại, phẩm từ Ưu tú trở lên.
-    v = k === 0 ? own : k === 1 ? rng.pick(POOL.filter((x) => x.nhom === own.nhom && x.pham >= 2 && !x.tt20))! : rollVoHon(seed, 'khac');
-  } else v = rollVoHon(seed, 'chinh');
-  const tt = ttOf(seed, v, xt.id === 'dich_he');
+    v = k === 0 ? own : k === 1 ? rv.pick(POOL.filter((x) => x.nhom === own.nhom && x.pham >= 2 && !x.tt20))! : rollVoHon(vs, 'khac');
+  } else v = rollVoHon(vs, 'chinh');
+  // Giữ võ hồn mà đổi sang đích hệ: tiên thiên lên mức cao nhất của phẩm như mọi đích hệ.
+  const tt = g.giu ? (xt.id === 'dich_he' ? Math.max(g.giu.tt, ttOf(vs, v, true)) : g.giu.tt) : ttOf(vs, v, xt.id === 'dich_he');
   const hs: HonSu = { vh: v.id, tt, rings: [] };
   if (toc) hs.toc = toc;
-  if (tt >= 8 && keyed(seed, 'song_sinh').chance(SONG_SINH)) {
-    let v2 = rollVoHon(seed, 'song_sinh');
-    for (let i = 0; v2.id === v.id && i < 8; i++) v2 = rollVoHon(seed, `song_sinh${i}`);
+  if (g.giu) {
+    if (g.giu.vh2) { hs.vh2 = g.giu.vh2; hs.rings2 = []; }
+  } else if (tt >= 8 && keyed(vs, 'song_sinh').chance(SONG_SINH)) {
+    let v2 = rollVoHon(vs, 'song_sinh');
+    for (let i = 0; v2.id === v.id && i < 8; i++) v2 = rollVoHon(vs, `song_sinh${i}`);
     if (v2.id !== v.id) { hs.vh2 = v2.id; hs.rings2 = []; }
   }
   return { xt: xt.id, hs, stones: xt.stones, look: LOOK[v.nhom], home: homeOf(seed, world, xt.id, toc) };

@@ -12,7 +12,7 @@ import { EL_NAME } from '../data/els.ts';
 import { ORIGIN_IDS, ORIGIN_LOOK, ORIGINS, rootName } from '../data/origins.ts';
 import { playerEl } from '../data/paths.ts';
 import { isHonSu, REALMS } from '../data/realms.ts';
-import { thucTinh, thucTinhHoaHinh, voHon, xuatThanName, type HonSu, type Ring } from './thuc_tinh.ts';
+import { thucTinh, thucTinhHoaHinh, voHon, xuatThanName, type GieoVoHon, type HonSu, type Ring } from './thuc_tinh.ts';
 
 export const SAVE_VERSION = 5;
 
@@ -316,6 +316,8 @@ export interface NewRun {
   gender: 'nam' | 'nu';
   /** Hồn sư: đầu thai làm hồn thú hóa hình, mã võ hồn bản thể (hoa_hinh.ts). */
   hoaHinh?: string;
+  /** Hồn sư: võ hồn gieo riêng với thân phận (nút Đổi võ hồn, Đổi thân phận ở hộp tạo nhân vật). */
+  voHon?: GieoVoHon;
 }
 
 /** Trời gieo: xuất thân, linh căn, bốn chỉ số. Tất định theo seed, không gieo lại. */
@@ -342,7 +344,7 @@ export function hsPos(level: number): { realm: number; stage: number; progress: 
 /** Kiếp hồn sư: 6 tuổi năm 1000 (cùng tuổi Đường Tam), làm lễ thức tỉnh ngay. */
 function createHonSuRun(o: NewRun, world: World): RunState {
   // Đầu thai làm hồn thú hóa hình: võ hồn là bản thể, không cha mẹ, sinh ở rìa Tinh Đấu.
-  const { el, stats, rng } = birthOf(o.seed), t = o.hoaHinh ? thucTinhHoaHinh(o.seed, world, o.hoaHinh) : thucTinh(o.seed, world), pos = hsPos(t.hs.tt), v = voHon(t.hs.vh)!;
+  const { el, stats, rng } = birthOf(o.seed), t = o.hoaHinh ? thucTinhHoaHinh(o.seed, world, o.hoaHinh) : thucTinh(o.seed, world, o.voHon), pos = hsPos(t.hs.tt), v = voHon(t.hs.vh)!;
   const v2 = t.hs.vh2 ? voHon(t.hs.vh2) : undefined;
   const tt = String(t.hs.tt).replace('.', ',');
   if (o.hoaHinh) {
