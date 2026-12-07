@@ -14,7 +14,7 @@ import type { Ring } from '../src/core/thuc_tinh.ts';
 import { SKILLS } from '../src/data/skills.ts';
 import { atPeak, healYears, speed, TU_NGOAI } from '../src/core/cultivation.ts';
 import { Game } from '../src/core/game.ts';
-import { absorbPlan, gapHonThu, gioiHan, namToRealm, vungOf } from '../src/core/hon_su.ts';
+import { absorbPlan, chiSoThem, gapHonThu, gioiHan, namToRealm, vungOf } from '../src/core/hon_su.ts';
 import { applyEffects, choiceBlock, failReason, validateEvents } from '../src/core/events.ts';
 import { fromSeed } from '../src/core/rng.ts';
 import { HS_EVENTS } from '../src/data/events_hon_su/index.ts';
@@ -145,8 +145,12 @@ test('hấp thu hồn hoàn qua bình cảnh; cấp thần cần bù hai vòng; 
   const ring = { loai: 'man_da_la_xa', ten: 'Mạn Đà La Xà', nam: 300, huong: 'khong_che' as const };
   g.run!.vong = { ...ring };
   assert.equal(absorbPlan(g.run!, ring).fail, 0);
+  const truoc = { ...g.run!.player.stats };
   assert.ok(g.absorb(true), g.message);
   assert.equal(g.run!.player.hs!.rings.length, 1);
+  // Bốn thuộc tính đều tăng theo niên hạn (300 năm: +1); niên hạn càng cao càng nhiều.
+  for (const k of ['can', 'ngo', 'than', 'khi'] as const) assert.equal(g.run!.player.stats[k], truoc[k] + 1, k);
+  assert.deepEqual([300, 1500, 12000, 100000].map(chiSoThem), [1, 2, 3, 5]);
   assert.equal(hsLevel(g.run!.player.realm, g.run!.player.stage), 11);
   // Vượt giới hạn thì có rủi ro.
   assert.ok(absorbPlan(g.run!, { ...ring, nam: gioiHan(g.run!.player, 2) * 1.5 }).fail > 0.3);

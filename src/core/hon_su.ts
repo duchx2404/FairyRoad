@@ -169,6 +169,10 @@ export function absorbPlan(run: RunState, ring: Ring, day: Day = 1): AbsorbPlan 
   return plan;
 }
 
+/** Mỗi thuộc tính (căn cốt, ngộ tính, tinh thần lực, khí vận) tăng ngần này khi hấp thu thành công một hồn hoàn (user 2026-12-07:
+ *  niên hạn càng cao tăng càng nhiều): dưới nghìn năm +1, nghìn năm +2, vạn năm +3, mười vạn năm +5. Đề xuất, đo lại bằng bot. */
+export const chiSoThem = (nam: number): number => (nam >= 100000 ? 5 : nam >= 10000 ? 3 : nam >= 1000 ? 2 : 1);
+
 /** Hấp thu hồn hoàn đang chờ vào một dãy, hoặc để tan. */
 export function absorb(ctx: Ctx, take: boolean, day: Day = 1): void {
   const { run } = ctx, ring = run.vong, p = run.player;
@@ -221,6 +225,10 @@ export function absorb(ctx: Ctx, take: boolean, day: Day = 1): void {
     ctx.outcome.text.push(`Oán niệm của ${ring.ten} gào thét trong thức hải rồi tan dưới tinh thần lực của ngươi.`);
   } else if (ring.hienTe) ctx.outcome.text.push(`${ring.ten} tự nguyện hiến tế: không có chút oán niệm nào, hồn hoàn hòa vào ngươi êm như nước.`);
   ctx.outcome.result = 'success';
+  // Hồn hoàn cải tạo cả người: bốn thuộc tính đều tăng, niên hạn càng cao tăng càng nhiều (user 2026-12-07).
+  const them = chiSoThem(ring.nam);
+  for (const k of ['can', 'ngo', 'than', 'khi'] as const) p.stats[k] += them;
+  ctx.outcome.changes.push(`Căn cốt, ngộ tính, tinh thần lực, khí vận +${them}`);
   if (day === 2) {
     const list = (p.hs!.rings2 ??= []);
     list.push(ring);
