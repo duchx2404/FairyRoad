@@ -50,6 +50,7 @@ import { MapView } from './ui/map.ts';
 import { auctionHtml, auctionSection, farNote, homeSection, leaving, openGroups, readBtn, sectSection, shelfSection } from './ui/nguon_sach.ts';
 import { learnable, soHocTab } from './ui/so_hoc.ts';
 import { itemSvg, waySvg } from './ui/vat.ts';
+import { trangBiHtml } from './ui/trang_bi.ts';
 
 // Hai thế giới (thiết kế: docs/THE_GIOI_HON_SU.md). Thế giới hồn sư mở bằng ?the_gioi=hon_su, lưu kiếp ở khoá riêng
 // để không đụng kiếp tu tiên. Luật hồn sư: đợt H1 (thức tỉnh, hồn lực, bình cảnh, săn hồn thú lấy hồn hoàn).
@@ -78,9 +79,14 @@ const game = new Game({ store: THU_TRAN ? memory() : HON_SU ? prefixed('honsu.')
 const MONEY = HON_SU ? 'Kim hồn tệ' : 'Linh thạch';
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const panel = $('panel');
-type Tab = 'noi' | 'phap' | 'tu' | 'tui' | 'nhatky';
-const TAB_NAME: Record<Tab, string> = { noi: 'Nơi chốn', phap: HON_SU ? 'Võ hồn' : 'Công pháp', tu: 'Tu luyện', tui: 'Hành trang', nhatky: 'Nhật ký' };
+/** noi: không mở hộp; tu, phap: hộp Nhân vật thẻ Căn cơ; trang: thẻ Trang bị · Túi đồ; tui: Hành trang; nhatky: Nhật ký. */
+type Tab = 'noi' | 'phap' | 'tu' | 'tui' | 'nhatky' | 'trang';
+const TAB_NAME: Record<Tab, string> = { noi: 'Nơi chốn', phap: HON_SU ? 'Võ hồn' : 'Công pháp', tu: 'Tu luyện', tui: 'Hành trang', nhatky: 'Nhật ký', trang: 'Trang bị' };
 let tab: Tab = 'noi';
+/** Khung Nơi chốn đang thu nhỏ. */
+let thu = false;
+/** Ô đang xem ở thẻ Trang bị · Túi đồ (ui/trang_bi.ts): 'v:<vật>', 'c:<vị trí>', 'h:<vòng>', 'o:<ô đồ>'. */
+let chonTb = '';
 let asking = false; // đang hỏi lại vì yêu thú quá sức
 let xacNhanChoiLai = false; // đã bấm Chơi lại từ đầu kiếp, chờ bấm lần hai
 
@@ -96,24 +102,36 @@ const create = new CreateBox($<HTMLDialogElement>('create'), world, (o) => {
   tab = 'noi';
   game.newRun(o);
   panel.scrollTop = 0;
-  map.centre(game.run!.place);
+  centreMap(game.run!.place);
 });
 const map = new MapView($<HTMLCanvasElement>('map'), world, (id) => {
   map.selected = id;
   tab = 'noi';
+  thu = false;
   render();
 });
 
-function head(run: RunState): string {
+/** Thanh trên cùng: mặt, tên, cấp, ngày, tiền, thanh hồn lực / tu vi; nút Nơi chốn (khi đã thu), Nhân vật, Hành trang, Nhật ký. */
+function thanhHtml(run: RunState): string {
   const p = run.player, ready = run.dead || HON_SU ? 0 : learnable(game, run).length, tv = HON_SU ? 'Hồn lực' : 'Tu vi';
-  return `<section><h1 class="nguoi"><i>${portraitHtml(p.path, p.gender, p.realm)}</i><span>${esc(p.name)} <span class="sub">${p.hs?.than ? `Thần cấp 100, ${esc(p.hs.than.ten)}` : realmName(p.realm, p.stage)}</span></span></h1>
-    <p>${ngayThang(run.year).replace('ngày', 'Ngày')}. Tuổi ${Math.floor(age(run))} / ${Number.isFinite(lifespan(p)) ? Math.floor(lifespan(p)) : 'bất tận'}. ${HON_SU ? `Hồn tệ ${tien(p.stones)}` : `${MONEY} ${coin(p.stones)}`}</p>
-    <div class="bar" role="img" aria-label="${tv} ${pct(p.progress)}"><i style="width:${p.progress * 100}%"></i></div>
-    <p class="sub">${tv} ${pct(p.progress)}${HON_SU ? ` tới cấp kế, ${p.hs?.rings.length ?? 0} hồn hoàn` : ''}. Thương thế ${Math.round(p.injury)}${HON_SU ? '' : `. Tâm ma ${Math.round(p.demon)}`}${p.scar >= 0.5 ? `. Vết tổn ${Math.round(p.scar)}` : ''}</p>
-    ${run.dead ? `<p class="mark">Kiếp này đã hết: ${esc(run.dead.cause)}.</p>` : ''}
-    ${game.message ? `<p class="msg" role="status">${esc(game.message)}</p>` : ''}
-    ${run.dead ? '' : lenhHtml()}
-    <nav>${(Object.keys(TAB_NAME) as Tab[]).map((t) => `<button data-act="tab" data-arg="${t}" aria-pressed="${t === tab}">${TAB_NAME[t]}${t === 'phap' && ready ? `<span class="dem" title="Có sách học được ngay">${ready}</span>` : ''}</button>`).join('')}</nav></section>`;
+  const nut = (t: Tab, ten: string, dem = 0) => `<button data-act="tab" data-arg="${t}" aria-pressed="${t === tab || (t === 'tu' && (tab === 'phap' || tab === 'trang'))}">${ten}${dem ? `<span class="dem">${dem}</span>` : ''}</button>`;
+  return `<div class="thanh-nv"><span class="nguoi"><i>${portraitHtml(p.path, p.gender, p.realm)}</i><span><b>${esc(p.name)}</b> <span class="sub">${p.hs?.than ? `Thần cấp 100, ${esc(p.hs.than.ten)}` : realmName(p.realm, p.stage)}</span>
+      <span class="thanh-dong">${ngayThang(run.year).replace('ngày', 'Ngày')}. Tuổi ${Math.floor(age(run))} / ${Number.isFinite(lifespan(p)) ? Math.floor(lifespan(p)) : 'bất tận'}. ${HON_SU ? `Hồn tệ ${tien(p.stones)}` : `${MONEY} ${coin(p.stones)}`}</span>
+      <span class="bar" role="img" aria-label="${tv} ${pct(p.progress)}"><i style="width:${p.progress * 100}%"></i></span>
+      <span class="sub">${tv} ${pct(p.progress)}${HON_SU ? ` tới cấp kế, ${p.hs?.rings.length ?? 0} hồn hoàn` : ''}. Thương thế ${Math.round(p.injury)}${HON_SU ? '' : `. Tâm ma ${Math.round(p.demon)}`}${p.scar >= 0.5 ? `. Vết tổn ${Math.round(p.scar)}` : ''}</span></span></span>
+      ${run.dead ? `<p class="mark">Kiếp này đã hết: ${esc(run.dead.cause)}.</p>` : ''}${game.message ? `<p class="msg" role="status">${esc(game.message)}</p>` : ''}</div>
+    <nav class="thanh-nut">${thu ? btn('thu', 'Nơi chốn', false, true) : ''}${nut('tu', 'Nhân vật', ready)}${nut('tui', 'Hành trang')}${nut('nhatky', 'Nhật ký')}</nav>`;
+}
+
+/** Hộp lớn: Nhân vật (thẻ Căn cơ, thẻ Trang bị · Túi đồ), Hành trang, Nhật ký. */
+function hopHtml(run: RunState): string {
+  const nv = tab === 'tu' || tab === 'phap' || tab === 'trang';
+  const ten = nv ? 'Nhân vật' : TAB_NAME[tab];
+  const the = nv ? `<nav class="hop-the">${(['tu', 'trang'] as const).map((t) => `<button data-act="tab" data-arg="${t}" aria-pressed="${t === tab || (t === 'tu' && tab === 'phap')}">${t === 'tu' ? 'Căn cơ' : 'Trang bị · Túi đồ'}</button>`).join('')}</nav>` : '';
+  const ruot = tab === 'trang' ? trangBiHtml(game, run, chonTb, (id) => `<ul>${vatRow(run, id, run.player.bag[id] ?? 0)}</ul>`)
+    : nv ? (HON_SU ? hsCultTab(run, world, xacNhanChoiLai) + voHonTab(run) + honCotHtml(run) : cultTab(run) + soHocTab(game, run))
+    : tab === 'tui' ? bagTab(run) : logTab(run);
+  return `<div class="hop-dau"><h2 id="hopt">${ten}</h2>${btn('tab', '×', false, false, 'noi')}</div>${the}<div class="hop-ruot${tab === 'trang' ? ' rong' : ''}">${ruot}</div>`;
 }
 
 // ---------- Nhập hành động bằng chữ (core/lenh.ts) ----------
@@ -227,9 +245,10 @@ function cultTab(run: RunState): string {
   <section>${btn('new', 'Bắt đầu kiếp mới')}</section>`;
 }
 
-function bagTab(run: RunState): string {
-  const p = run.player, bag = Object.entries(p.bag).filter(([, n]) => n > 0), market = MARKETS.includes(world.place(run.place).kind);
-  const row = ([id, n]: [string, number]): string => {
+/** Một dòng vật phẩm có nút (Đeo / Tháo, Dùng, Luyện hóa, Xem, Bán): ở Hành trang và khung xem của thẻ Trang bị · Túi đồ. */
+function vatRow(run: RunState, id: string, n: number): string {
+  const p = run.player, market = MARKETS.includes(world.place(run.place).kind);
+  {
     const i = game.items.get(id), b = BOOKS[id];
     if (!i) return '';
     const sell = game.sellBlock(id), off = run.dead ? 'Kiếp này đã hết.' : sell, state = b ? (inUse(p, id) ? 'đang vận hành' : p.books[id] !== undefined ? 'đã học' : 'chưa học') : '';
@@ -238,7 +257,12 @@ function bagTab(run: RunState): string {
     const wear = i.trang ? (mac ? btn('thao', 'Tháo', !!run.dead || !!run.battle, false, id) : btn('mac', 'Đeo', !!macOff, true, id, macOff)) : '';
     const tag = state || (mac ? 'đang đeo' : '');
     return `<li class="vat">${itemSvg(id, 42)}<span><b>${esc(i.name)}</b>${n > 1 ? ` ×${n}` : ''}${tag ? ` <span class="an">${tag}</span>` : ''}<br><span class="sub">${esc(i.about)}</span>${market && sell && sell !== 'Sách đang vận hành.' ? `<span class="ly">${esc(sell)}</span>` : ''}</span><span class="acts doc">${wear}${i.use || i.flag ? btn('use', 'Dùng', !!run.dead, true, id) : i.tienThao && !i.fight ? btn('use', 'Ăn', !!run.dead || !!run.battle, true, id) : i.tinhGiao !== undefined ? luyenBtns(run, id, n) : ''}${b ? btn('book', 'Xem', false, false, id) : ''}${market ? btn('sell', `Bán ${HON_SU ? tien(game.price(id)) : coin(game.price(id))}`, !!off, false, id, off) : ''}</span></li>`;
-  };
+  }
+}
+
+function bagTab(run: RunState): string {
+  const p = run.player, bag = Object.entries(p.bag).filter(([, n]) => n > 0), market = MARKETS.includes(world.place(run.place).kind);
+  const row = ([id, n]: [string, number]): string => vatRow(run, id, n);
   const group = (kind: string, name: string): string => {
     const kinds = kind.split(' '), list = bag.filter(([id]) => kinds.includes(game.items.get(id)?.kind ?? 'lieu'));
     return list.length ? `<section><h2>${name} (${list.reduce((a, [, n]) => a + n, 0)})</h2><ul>${list.map(row).join('')}</ul></section>` : '';
@@ -305,19 +329,25 @@ function render(): void {
   const { run } = game;
   if (!run) {
     battle.render();
+    $('thanh').innerHTML = '';
+    $('lenhbox').innerHTML = '';
+    panel.hidden = false;
     panel.innerHTML = `<section><h1>TienLo 2</h1><p class="sub">${world.places.size} địa điểm, ${world.factions.size} thế lực.</p>${btn('new', 'Bắt đầu kiếp mới', false, true)}${game.message ? `<p class="msg">${esc(game.message)}</p>` : ''}</section>`;
     return;
   }
-  const top = panel.scrollTop;
-  if (tab !== 'noi') map.route = [];
+  const top = panel.scrollTop, hopTop = $('hop').scrollTop;
   const cu = document.getElementById('lenh') as HTMLInputElement | null, dangGo = !!cu && document.activeElement === cu, cho = cu?.selectionStart ?? null;
   if (cu) lenhGo = cu.value;
   // Ô chọn võ hồn đang gõ dở (lễ thức tỉnh): vẽ lại vẫn giữ chữ và gợi ý.
   const oCu = document.activeElement instanceof HTMLInputElement && document.activeElement.classList.contains('goi-y-o') ? document.activeElement : null;
   const goDo = oCu ? { id: oCu.id, go: oCu.value } : null;
-  panel.innerHTML = head(run) + (HON_SU
-    ? { noi: placeTab, phap: (r: RunState) => voHonTab(r) + honCotHtml(r), tu: (r: RunState) => hsCultTab(r, world, xacNhanChoiLai), tui: bagTab, nhatky: logTab }
-    : { noi: placeTab, phap: (r: RunState) => soHocTab(game, r), tu: cultTab, tui: bagTab, nhatky: logTab })[tab](run);
+  // Bố cục (user 2026-12-07): bản đồ toàn màn hình; thanh trên cùng (nhân vật, nút Nhân vật, Hành trang, Nhật ký); khung Nơi chốn
+  // mở sẵn, thu nhỏ được; ô gõ lệnh nổi ở đáy; các thẻ khác mở trong hộp lớn.
+  $('thanh').innerHTML = thanhHtml(run);
+  $('lenhbox').innerHTML = run.dead ? '' : lenhHtml();
+  document.querySelector('main')!.classList.toggle('mo', !thu);
+  panel.hidden = thu;
+  panel.innerHTML = thu ? '' : `<div class="noi-dau"><h2>Nơi chốn</h2>${btn('thu', 'Thu nhỏ')}</div>${placeTab(run)}`;
   panel.scrollTop = top;
   const moi = document.getElementById('lenh') as HTMLInputElement | null;
   if (moi) {
@@ -331,6 +361,9 @@ function render(): void {
   battle.render();
   // Đang giao chiến thì màn trận che hết; chuyện kể sau khi trận đóng.
   const bidding = !!run.auction && !run.battle;
+  // Hộp Nhân vật / Hành trang / Nhật ký: đóng khi vào trận, đấu giá (màn ấy phải ở trên cùng).
+  show($('hop'), tab === 'noi' || run.battle || bidding ? '' : hopHtml(run));
+  if (tab !== 'noi') $('hop').scrollTop = hopTop;
   show($('event'), run.battle || bidding ? '' : eventBox(run));
   show($('auction'), bidding ? auctionHtml(game, run) : '');
   if (bidding) { const l = document.querySelector('.dg-loi'); if (l) l.scrollTop = l.scrollHeight; }
@@ -351,6 +384,12 @@ function dongGoiY(giu?: Element | null): void {
     if (o && document.activeElement !== o) o.value = o.dataset.ten ?? '';
   }
 }
+/** Canh bản đồ: nơi nằm giữa phần không bị khung Nơi chốn che (bên phải trên máy tính, bên dưới trên điện thoại; cỡ như style.css). */
+function centreMap(id: string): void {
+  const mo = !thu && !!game.run, dt = matchMedia("(max-width: 820px)").matches;
+  map.che = { phai: mo && !dt ? 448 : 0, duoi: mo && dt ? Math.round(innerHeight * 0.52) : 0 };
+  map.centre(id);
+}
 function show(box: HTMLDialogElement, html: string): void {
   if (html) {
     const keep = box.open && box.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset : undefined;
@@ -363,7 +402,7 @@ function show(box: HTMLDialogElement, html: string): void {
 /** Mở thẻ Công pháp và đưa một quyển vào tầm mắt. */
 function showBook(id: string): void {
   if (tab !== 'phap') { tab = 'phap'; render(); }
-  const li = panel.querySelector<HTMLElement>(`li[data-book="${id}"]`);
+  const li = $('hop').querySelector<HTMLElement>(`li[data-book="${id}"]`);
   li?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   li?.classList.add('roi');
 }
@@ -400,7 +439,11 @@ const acts: Record<string, (arg: string) => void> = {
   new: () => {
     create.open(!!game.run && !game.run.dead);
   },
-  tab: (t) => { tab = t as Tab; game.outcome = undefined; render(); },
+  tab: (t) => { if (t !== tab) $('hop').scrollTop = 0; tab = t as Tab; game.outcome = undefined; render(); },
+  // Thu nhỏ / mở lại khung Nơi chốn.
+  thu: () => { thu = !thu; render(); },
+  // Thẻ Trang bị · Túi đồ: chọn ô để xem.
+  chon: (k) => { chonTb = k; render(); },
   book: (id) => { if (game.outcome) { game.outcome = undefined; tab = 'phap'; render(); } showBook(id); },
   learn: (id) => { if (game.learn(id)) showBook(id); },
   equip: (id) => void game.equip(id),
@@ -503,9 +546,9 @@ const acts: Record<string, (arg: string) => void> = {
   mac: (id) => void game.mac(id),
   thao: (id) => void game.thao(id),
   spar: (id) => void game.spar(id),
-  pick: (id) => { map.selected = id; tab = 'noi'; panel.scrollTop = 0; map.centre(id); render(); },
-  me: () => { map.selected = undefined; map.centre(game.run!.place); render(); },
-  go: (id) => { if (game.travel(id)) { map.selected = undefined; map.centre(game.run!.place); render(); } },
+  pick: (id) => { map.selected = id; tab = 'noi'; thu = false; panel.scrollTop = 0; centreMap(id); render(); },
+  me: () => { map.selected = undefined; centreMap(game.run!.place); render(); },
+  go: (id) => { if (game.travel(id)) { map.selected = undefined; centreMap(game.run!.place); render(); } },
   zoomin: () => map.zoomBy(1.5),
   zoomout: () => map.zoomBy(1 / 1.5),
 };
@@ -547,6 +590,12 @@ document.addEventListener('click', (e) => {
 $('event').addEventListener('cancel', (e) => { e.preventDefault(); if (!game.run?.active) acts.ok(''); });
 $('event').addEventListener('close', () => { if (game.run?.active) render(); else if (game.outcome) acts.ok(''); });
 // Phiên đấu giá chỉ rời bằng nút Ra về.
+// Hộp Nhân vật / Hành trang / Nhật ký: Esc hoặc bấm ra ngoài hộp thì đóng.
+$('hop').addEventListener('cancel', (e) => { e.preventDefault(); tab = 'noi'; render(); });
+$('hop').addEventListener('click', (e) => {
+  const r = $('hop').getBoundingClientRect();
+  if (e.target === $('hop') && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) { tab = 'noi'; render(); }
+});
 $('auction').addEventListener('cancel', (e) => e.preventDefault());
 $('auction').addEventListener('close', () => { if (game.run?.auction) render(); });
 // Nhóm sách đang mở trong Tàng Kinh Các: nhớ qua các lần vẽ lại.
@@ -558,5 +607,5 @@ window.addEventListener('storage', (e) => { if (e.key === KEY) game.lock(); });
 game.subscribe(render);
 if (THU_TRAN) thuTran(THU_TRAN);
 render();
-if (game.run) map.centre(game.run.place);
+if (game.run) centreMap(game.run.place);
 if (TAO) create.open(!!game.run && !game.run.dead);

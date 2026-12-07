@@ -61,10 +61,19 @@ export class MapView {
     this.zoomTo(this.zoom);
   }
 
+  /** Phần bản đồ bị khung nổi che (px): bên phải (khung Nơi chốn trên máy tính), bên dưới (tấm Nơi chốn trên điện thoại).
+   *  centre() đặt nơi vào giữa phần còn trống. */
+  che = { phai: 0, duoi: 0 };
   centre(id: string, zoom = 2.6): void {
     const p = this.world.place(id);
     this.x = p.x; this.y = p.y;
     this.zoomTo(zoom);
+    if (this.che.phai || this.che.duoi) {
+      this.x = p.x + this.che.phai / 2 / this.zoom;
+      this.y = p.y + this.che.duoi / 2 / this.zoom;
+      this.clampView();
+      this.draw();
+    }
   }
   private zoomTo(z: number, sx = this.canvas.clientWidth / 2, sy = this.canvas.clientHeight / 2): void {
     const cx = sx - this.canvas.clientWidth / 2, cy = sy - this.canvas.clientHeight / 2;
