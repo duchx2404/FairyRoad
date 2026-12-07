@@ -30,11 +30,12 @@ export const VL_PHAN = [['da', 'Da thú'], ['nanh', 'Nanh vuốt'], ['xuong', 'X
 export const vlId = (phan: string, nam: number): string => `hs_${phan}.${Math.max(1, VL_BAC.filter((b) => nam >= b).length)}`;
 
 /** Tinh giao theo niên hạn: giá (kim; vạn năm 5 đồng như user đặt), căn cốt mỗi viên ở mức căn cốt 10, thời gian luyện hóa (năm). */
-export const TINH_GIAO: readonly { ten: string; gia: number; can: number; nam: number; thoi: string; ban: boolean }[] = [
-  { ten: 'trăm năm', gia: 0.01, can: 0.1, nam: 1 / 120, thoi: '3 ngày', ban: true },
-  { ten: 'nghìn năm', gia: 0.02, can: 0.3, nam: 1 / 48, thoi: 'chừng một tuần', ban: true },
-  { ten: 'vạn năm', gia: 0.05, can: 1, nam: 1 / 12, thoi: 'một tháng', ban: true },
-  { ten: 'mười vạn năm', gia: 0.2, can: 3, nam: 1 / 4, thoi: 'ba tháng', ban: false },
+// ngay: số ngày luyện hóa một viên (user 2026-12-07: vạn năm 400 viên chỉ mất 40 ngày; bậc khác giữ tỷ lệ cũ với vạn năm).
+export const TINH_GIAO: readonly { ten: string; gia: number; can: number; ngay: number; thoi: string; ban: boolean }[] = [
+  { ten: 'trăm năm', gia: 0.01, can: 0.1, ngay: 0.01, thoi: 'chừng 15 phút', ban: true },
+  { ten: 'nghìn năm', gia: 0.02, can: 0.3, ngay: 0.025, thoi: 'chừng nửa canh giờ', ban: true },
+  { ten: 'vạn năm', gia: 0.05, can: 1, ngay: 0.1, thoi: 'chừng hai canh giờ (10 viên một ngày)', ban: true },
+  { ten: 'mười vạn năm', gia: 0.2, can: 3, ngay: 0.3, thoi: 'chừng bảy giờ (10 viên ba ngày)', ban: false },
 ];
 
 /** Trang bị thường (quân chế): mạnh lúc yếu, nhạt dần theo cảnh giới (TRANG_FADE). */

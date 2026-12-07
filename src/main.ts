@@ -15,6 +15,7 @@ import { discover, travelPlan } from './core/travel.ts';
 import { HINH_HS } from './data/art_hon_su.ts';
 import type { Huong } from './data/hon_su/kieu.ts';
 import { TINH_GIAO } from './data/hon_su/hang.ts';
+import { NGAY_NAM } from './core/the_chat.ts';
 import { World, type WorldDef } from './core/world.ts';
 import { BOOKS } from './data/books.ts';
 import { EVENTS } from './data/events/index.ts';
@@ -232,7 +233,7 @@ function bagTab(run: RunState): string {
     const mac = !!i.trang && dangMac(p, id), macOff = i.trang && !mac ? game.macBlock(id) : undefined;
     const wear = i.trang ? (mac ? btn('thao', 'Tháo', !!run.dead || !!run.battle, false, id) : btn('mac', 'Đeo', !!macOff, true, id, macOff)) : '';
     const tag = state || (mac ? 'đang đeo' : '');
-    return `<li class="vat">${itemSvg(id, 42)}<span><b>${esc(i.name)}</b>${n > 1 ? ` ×${n}` : ''}${tag ? ` <span class="an">${tag}</span>` : ''}<br><span class="sub">${esc(i.about)}</span>${market && sell && sell !== 'Sách đang vận hành.' ? `<span class="ly">${esc(sell)}</span>` : ''}</span><span class="acts doc">${wear}${i.use || i.flag ? btn('use', 'Dùng', !!run.dead, true, id) : i.tienThao && !i.fight ? btn('use', 'Ăn', !!run.dead || !!run.battle, true, id) : i.tinhGiao !== undefined ? luyenBtns(run, id, n, TINH_GIAO[i.tinhGiao]?.nam ?? 0) : ''}${b ? btn('book', 'Xem', false, false, id) : ''}${market ? btn('sell', `Bán ${HON_SU ? tien(game.price(id)) : coin(game.price(id))}`, !!off, false, id, off) : ''}</span></li>`;
+    return `<li class="vat">${itemSvg(id, 42)}<span><b>${esc(i.name)}</b>${n > 1 ? ` ×${n}` : ''}${tag ? ` <span class="an">${tag}</span>` : ''}<br><span class="sub">${esc(i.about)}</span>${market && sell && sell !== 'Sách đang vận hành.' ? `<span class="ly">${esc(sell)}</span>` : ''}</span><span class="acts doc">${wear}${i.use || i.flag ? btn('use', 'Dùng', !!run.dead, true, id) : i.tienThao && !i.fight ? btn('use', 'Ăn', !!run.dead || !!run.battle, true, id) : i.tinhGiao !== undefined ? luyenBtns(run, id, n, TINH_GIAO[i.tinhGiao]?.ngay ?? 0) : ''}${b ? btn('book', 'Xem', false, false, id) : ''}${market ? btn('sell', `Bán ${HON_SU ? tien(game.price(id)) : coin(game.price(id))}`, !!off, false, id, off) : ''}</span></li>`;
   };
   const group = (kind: string, name: string): string => {
     const kinds = kind.split(' '), list = bag.filter(([id]) => kinds.includes(game.items.get(id)?.kind ?? 'lieu'));
@@ -245,11 +246,13 @@ function bagTab(run: RunState): string {
 }
 
 /** Nút luyện hóa tinh giao: một viên, mười viên, hết (nhãn ghi tổng thời gian, nhiều viên mất nhiều năm). */
-function luyenBtns(run: RunState, id: string, n: number, nam: number): string {
+/** Thời gian luyện hóa tính theo ngày (dưới một ngày thì theo giờ, từ một năm thì theo năm). */
+const ngayLuyen = (d: number): string => (d < 1 ? `${Math.max(1, Math.round(d * 24))} giờ` : d < NGAY_NAM ? `${Math.round(d)} ngày` : years(d / NGAY_NAM));
+function luyenBtns(run: RunState, id: string, n: number, ngay: number): string {
   const off = !!run.dead || !!run.battle || !!run.active;
   return btn('luyen', 'Luyện hóa', off, true, `${id}|1`)
-    + (n > 10 ? btn('luyen', `10 viên (${years(10 * nam)})`, off, false, `${id}|10`) : '')
-    + (n > 1 ? btn('luyen', `Hết ${n} viên (${years(n * nam)})`, off, false, `${id}|${n}`) : '');
+    + (n > 10 ? btn('luyen', `10 viên (${ngayLuyen(10 * ngay)})`, off, false, `${id}|10`) : '')
+    + (n > 1 ? btn('luyen', `Hết ${n} viên (${ngayLuyen(n * ngay)})`, off, false, `${id}|${n}`) : '');
 }
 
 /** Bảo khố gia tộc (core/the_chat.ts): đích hệ, chi thứ đại gia tộc nhờ người điều động từ bất kỳ đâu, gia tộc trả trong hạn mức tháng. */

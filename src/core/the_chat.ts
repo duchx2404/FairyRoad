@@ -15,6 +15,9 @@ import { ITEMS } from '../data/items.ts';
 
 // ---------- Tinh giao ----------
 
+/** Số ngày một năm (như html.ts years()). */
+export const NGAY_NAM = 365;
+
 /** Căn cốt một viên tinh giao thêm ở mức căn cốt hiện tại: mức của bậc × 10 / căn cốt (dưới 10 tính như 10). */
 export const canThem = (bac: number, can: number): number => (TINH_GIAO[bac]?.can ?? 0) * 10 / Math.max(10, can);
 
@@ -26,7 +29,8 @@ export function luyenTinhGiao(ctx: Ctx, item: ItemDef, so = 1): void {
   const co = p.bag[item.id] ?? 0, n = Math.min(Math.max(1, Math.floor(so)), co);
   if (!(co > 0)) throw new PlayerError('Không có vật này.');
   ctx.outcome = { title: item.name, choice: n > 1 ? `Luyện hóa ${n} viên` : 'Luyện hóa', text: [], changes: [], items: [] };
-  const real = passTime(ctx, n * t.nam), xong = run.dead ? Math.min(n, Math.floor(real / t.nam + 1e-9)) : n;
+  const nam = t.ngay / NGAY_NAM;
+  const real = passTime(ctx, n * nam), xong = run.dead ? Math.min(n, Math.floor(real / nam + 1e-9)) : n;
   giveItem(ctx, item.id, -n);
   if (!xong) return;
   const can0 = p.stats.can;

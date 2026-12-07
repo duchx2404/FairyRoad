@@ -62,12 +62,12 @@ test('tinh giao: rất rẻ ở tiệm thuốc (vạn năm 5 đồng), mười v
   const thanh = W.def.places.find((p) => p.kind === 'thanh')!.id;
   const g = gameAt(undefined, thanh), hang = hangAt(g.run!, W).flatMap((t) => t.hang).map((h) => h.item.id);
   assert.ok(hang.includes(TG) && !hang.includes(TG10), hang.join(','));
-  // Luyện hóa: vạn năm ở căn cốt 10 thì +1, mất một tháng.
+  // Luyện hóa: vạn năm ở căn cốt 10 thì +1, mất 0,1 ngày (user: 400 viên chỉ mất 40 ngày).
   g.run!.player.bag[TG] = 40;
   const y = g.run!.year;
   assert.ok(g.useItem(TG), g.message);
   assert.equal(g.run!.player.stats.can, 11);
-  assert.ok(Math.abs(g.run!.year - y - 1 / 12) < 1e-6);
+  assert.ok(Math.abs(g.run!.year - y - 0.1 / 365) < 1e-9);
   assert.deepEqual(g.outcome?.changes.slice(0, 1), ['Căn cốt +1 (nay 11)']);
   // Càng cao càng chậm, nhưng vẫn lên mãi.
   assert.ok(canThem(2, 20) < canThem(2, 10) && canThem(2, 40) > 0);
@@ -81,7 +81,11 @@ test('tinh giao: rất rẻ ở tiệm thuốc (vạn năm 5 đồng), mười v
   for (let i = 0; i < 30; i++) assert.ok(mot.useItem(TG), mot.message);
   assert.ok(lo.useItem(TG, 30), lo.message);
   assert.deepEqual([lo.run!.player.stats.can, lo.run!.player.hs!.canLe, lo.run!.player.bag[TG] ?? 0], [mot.run!.player.stats.can, mot.run!.player.hs!.canLe, 0]);
-  assert.ok(Math.abs(lo.run!.year - mot.run!.year) < 1e-6);
+  assert.ok(Math.abs(lo.run!.year - mot.run!.year) < 1e-9);
+  // 400 viên vạn năm: 40 ngày.
+  const bon = gameAt(), y4 = (bon.run!.player.bag[TG] = 400, bon.run!.year);
+  assert.ok(bon.useItem(TG, 400), bon.message);
+  assert.ok(Math.abs((bon.run!.year - y4) * 365 - 40) < 1e-6);
   assert.match(lo.outcome!.changes[0], /^Căn cốt \+\d+ \(nay \d+\)$/);
   // Lệnh gõ chữ có số lượng.
   const go = gameAt();
