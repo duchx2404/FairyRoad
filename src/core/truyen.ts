@@ -245,6 +245,12 @@ export function chuyenDaQua(run: RunState, id: string, toiDa = 8): string[] {
     .slice(-toiDa).map((m) => { const s = tinOf(run, m); return s ? `Năm ${Math.floor(tinAt(m))}: ${s}` : ''; }).filter(Boolean);
 }
 
+/** Mốc truyện có nhân vật này mà người chơi đã tận mắt xem: tên chuyện. */
+export function chuyenDaXem(run: RunState, id: string): string[] {
+  const t = run.truyen;
+  return t ? MOC.filter((m) => m.ai.includes(id) && t.xem.includes(m.id)).map((m) => `${m.ten} (năm ${Math.floor(m.nam)}).`) : [];
+}
+
 /** Lúc tải bản lưu: đặt lại cấp, tên, nơi ở của nhân vật truyện còn sống theo năm hiện tại, để sửa bảng truyện (như cấp Tiểu Vũ)
  *  hiện ngay, không phải chờ thời gian trôi (user 2026-12-07). Chỉ dat(): cùng năm thì không đổi gì khác (không chết, không tin). */
 export function datLaiTruyen(run: RunState): void {

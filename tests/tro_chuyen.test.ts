@@ -104,6 +104,8 @@ test('hồn A Ngân: tìm thấy sau thác thì nói chuyện được bằng th
   assert.match(s, /Đường Hạo/); // trong phần giữ kín
   // Biết đời mình: Đường Hạo trồng bản thể nàng trong hang sau thác (user 2026-12-07).
   assert.match(s, /ĐỜI MÌNH[^\n]*trồng vào hang đá khô sau màn thác nước/);
+  // Biết người chơi đã nghe gì: lời tự giới thiệu lúc tìm thấy; điều chưa kể mà họ nói ra thì phải bất ngờ.
+  assert.match(s, /NGƯỜI CHƠI ĐÃ BIẾT GÌ[\s\S]*Ta là A Ngân, Lam Ngân Hoàng[\s\S]*bất ngờ, cảnh giác/);
   assert.equal(lenhTroChuyen(g.run!, 'Trò chuyện với A Ngân: nàng là ai?')!.id, A_NGAN);
   assert.equal(g.troChuyen(A_NGAN, 'Nàng là ai?', { loi: 'Ta là A Ngân.', haoCam: 3 }), 0);
   assert.equal(g.run!.troChuyen![A_NGAN].length, 2);

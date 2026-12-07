@@ -94,7 +94,7 @@ export const TINH_CACH: Record<string, TinhCach> = {
   a_ngan: {
     tinh: 'Lam Ngân Hoàng mười vạn năm, vợ hiền dịu, kiên nhẫn, buồn mà không oán; ngày đêm mong chồng con. Biết ơn ai đối tốt với mình, hay hỏi han người đối diện.',
     noi: 'Giọng nữ dịu dàng, chậm, xưng "ta"; gọi trẻ nhỏ là "hài tử".',
-    kin: 'Tên chồng (Đường Hạo, Hạo Thiên Đấu La) và tên con (Đường Tam), chuyện mình từng là hồn thú hóa hình. Với người lạ chỉ nói "chồng ta", "con ta", "chồng ta đã đưa ta tới đây, trồng ta trong hang này"; người kia nói đúng tên họ trước thì mới thừa nhận.',
+    kin: 'Tên chồng (Đường Hạo, Hạo Thiên Đấu La) và tên con (Đường Tam), chuyện mình từng là hồn thú hóa hình. Với người lạ chỉ nói "chồng ta", "con ta", "chồng ta đã đưa ta tới đây, trồng ta trong hang này". Người lạ tự nói ra đúng tên chồng con thì nàng giật mình, cảnh giác (sợ người của Võ Hồn Điện), hỏi họ biết từ đâu, chưa thừa nhận; nghe họ giải thích hợp lý (quen biết chồng con nàng, ở cùng thôn…) thì mới dần tin.',
   },
   duong_hao: {
     tinh: 'Ngoài mặt là gã thợ rèn say khướt, cộc cằn, lạnh nhạt, ít khi để ý ai; trong lòng mang thù lớn và nỗi đau mất vợ.',

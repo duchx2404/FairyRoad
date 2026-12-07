@@ -7,7 +7,7 @@ import { addAffinity } from './npc.ts';
 import { keyed } from './rng.ts';
 import { PlayerError, type Ctx, type NpcState, type RunState } from './state.ts';
 import { voHon, xuatThanName } from './thuc_tinh.ts';
-import { chuyenDaQua, nvOf } from './truyen.ts';
+import { chuyenDaQua, chuyenDaXem, nvOf } from './truyen.ts';
 import type { World } from './world.ts';
 import { TIEU_SU, TINH_CACH } from '../data/hon_su/tinh_cach.ts';
 import { ORIGINS } from '../data/origins.ts';
@@ -82,6 +82,18 @@ function quanHe(n: NpcState): string[] {
   return q;
 }
 
+/** Những gì người chơi đã biết về người này, ngoài lời trong cuộc trò chuyện (user 2026-12-07: người chơi nói ra điều chưa ai kể
+ *  thì NPC phải bất ngờ hỏi sao biết). */
+function biet(run: RunState, n: NpcState, hon?: HonANgan): string[] {
+  if (hon) return ['Lúc người chơi tìm thấy khóm cỏ sau màn thác, A Ngân đã dùng thần niệm nói đúng câu: «Ta là A Ngân, Lam Ngân Hoàng. Ta đang chờ chồng con ta… Nếu có ngày gặp họ, nói giúp rằng ta vẫn còn đây.» Ngoài ra nàng chưa kể gì (chưa nói tên chồng, tên con, chuyện cũ).'];
+  const k = n.known, out: string[] = [];
+  if (k?.via === 'gap') out.push(`Đã gặp, làm quen với ${n.name} từ năm ${Math.floor(k.year)}: biết tên ${n.name}${n.giau ? ` (cái tên, bề ngoài người ngoài thấy: ${n.giau})` : ''}, thấy bề ngoài, cảnh giới hiện ra bên ngoài.`);
+  else if (k) out.push(`Chỉ nghe tin đồn về ${n.name}, chưa gặp tận mặt trước lần này.`);
+  const d = nvOf(n), xem = d && run.truyen ? chuyenDaXem(run, d.id) : [];
+  if (xem.length) out.push(`Người chơi tận mắt chứng kiến các chuyện có ${n.name}: ${xem.join(' ')}`);
+  return out;
+}
+
 /** Hồ sơ NPC và người chơi + luật đóng vai: system prompt cho Ollama. */
 export function heThongNv(run: RunState, world: World, n: NpcState, hon?: HonANgan): string {
   const p = run.player, hs = isHonSu(), d = nvOf(n), tc = TINH_CACH[d?.id ?? n.id];
@@ -116,6 +128,10 @@ export function heThongNv(run: RunState, world: World, n: NpcState, hon?: HonANg
     hon
       ? `- Người này đã tìm thấy nàng sau màn thác${hon === 'hang' ? '' : ' và đang giúp nàng hồi phục'}; nàng cảm kích, dịu dàng với họ.`
       : `- Hảo cảm của ${n.name} với người này: ${hc} trên thang -100..100 (${bacHaoCam(hc, n.gender, p.gender)}).${qh.length ? ` ${n.name} ${qh.join(', ')}.` : ''}`,
+    '',
+    `NGƯỜI CHƠI ĐÃ BIẾT GÌ VỀ ${n.name.toUpperCase()} (ngoài phần này và những gì ${n.name} đã nói trong cuộc trò chuyện, họ không biết gì thêm):`,
+    ...biet(run, n, hon).map((s) => `- ${s}`),
+    `- Người chơi nói ra điều mà theo phần trên họ không thể biết (tên người thân, thân phận thật, bí mật, chuyện riêng chưa từng kể) thì ${n.name} bất ngờ, cảnh giác, hỏi lại họ biết từ đâu, chưa xác nhận ngay. Điều chính mình đã nói rồi mà họ hỏi lại thì nhắc là mình đã nói.`,
     hon ? '- "cu_chi" thì tả khóm Lam Ngân Thảo (ánh vàng lam chập chờn, lá khẽ rung) thay cho nét mặt.' : '',
     '',
     'CÁCH NÓI CHUYỆN (quan trọng nhất):',
