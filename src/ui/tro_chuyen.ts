@@ -105,7 +105,7 @@ export class ChatBox {
     if (tl.loi === undefined) { this.bao = tl.why; this.ve(cau); this.o()?.focus(); return; }
     const doi = this.game.troChuyen(id, cau, tl);
     if (doi === undefined) { this.bao = this.game.message ?? 'Không ghi được lượt này.'; this.ve(cau); return; }
-    this.bao = doi ? `Hảo cảm ${doi > 0 ? '+' : ''}${doi}.` : '';
+    this.bao = [tl.bao, doi ? `Hảo cảm ${doi > 0 ? '+' : ''}${doi}.` : ''].filter(Boolean).join(' ');
     this.ve();
     this.o()?.focus();
   }

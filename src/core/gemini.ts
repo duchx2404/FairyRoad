@@ -41,8 +41,31 @@ function doiLuocDo(s: Schema): Record<string, unknown> {
 
 export interface TinNhan { role: 'user' | 'assistant'; content: string }
 
-/** Gọi Gemini: chữ trả về, hoặc lý do lỗi (đã viết sẵn cho người chơi đọc). */
-export async function goiGemini(c: CaiGemini, he: string, tin: TinNhan[], o: { schema?: Schema; nhiet?: number } = {}): Promise<{ text: string } | { why: string }> {
+/** Model dự phòng khi model chính quá tải (503): bản nhẹ hơn, thường còn chỗ. */
+const DU_PHONG = 'gemini-flash-lite-latest';
+const ngu = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Gọi Gemini: chữ trả về (kèm model đã dùng), hoặc lý do lỗi (đã viết sẵn cho người chơi đọc). tam = lỗi tạm thời
+ *  (quá tải, mạng), nơi gọi có thể dùng Ollama thay. Quá tải thì tự thử lại 2 lần rồi đổi sang model dự phòng
+ *  (user 2026-12-07 gặp "This model is currently experiencing high demand"). */
+export async function goiGemini(c: CaiGemini, he: string, tin: TinNhan[], o: { schema?: Schema; nhiet?: number } = {}): Promise<{ text: string; model: string } | { why: string; tam?: boolean }> {
+  // Model chính: tối đa 3 lần (cách 1,5 s rồi 3 s); vẫn quá tải thì thử model dự phòng một lần.
+  const luot = c.model === DU_PHONG ? [c.model, c.model, c.model] : [c.model, c.model, c.model, DU_PHONG];
+  let cuoi: { why: string; tam?: boolean; qua?: boolean } = { why: 'Gemini không trả lời.' };
+  for (let i = 0; i < luot.length; i++) {
+    if (i && luot[i] === luot[i - 1]) await ngu(1500 * i);
+    const kq = await goiMot({ ...c, model: luot[i] }, he, tin, o);
+    if ('text' in kq) return { text: kq.text, model: luot[i] };
+    // Model dự phòng cũng hỏng (kể cả không có model ấy): báo lỗi gốc là quá tải, không báo nhầm sang lỗi của model dự phòng.
+    if (luot[i] !== c.model) break;
+    cuoi = kq;
+    if (!kq.qua) break; // không phải quá tải (key sai, hết hạn mức, mạng…): thử lại cũng vậy
+  }
+  return { why: cuoi.why, ...(cuoi.tam && { tam: true }) };
+}
+
+/** Một lần gọi. qua = model quá tải (503 / UNAVAILABLE), thử lại hoặc đổi model thì có thể được. */
+async function goiMot(c: CaiGemini, he: string, tin: TinNhan[], o: { schema?: Schema; nhiet?: number }): Promise<{ text: string } | { why: string; tam?: boolean; qua?: boolean }> {
   const ac = new AbortController(), t = setTimeout(() => ac.abort(), CHO);
   try {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(c.model)}:generateContent`, {
@@ -65,14 +88,15 @@ export async function goiGemini(c: CaiGemini, he: string, tin: TinNhan[], o: { s
       if (r.status === 400 && /api key/i.test(m)) return { why: 'API key Gemini không hợp lệ. Kiểm tra lại ở ô cài đặt AI.' };
       if (r.status === 403) return { why: `Gemini từ chối (${m}). Kiểm tra API key đã bật Generative Language API chưa.` };
       if (r.status === 404) return { why: `Không có model Gemini "${c.model}". Đổi tên model ở ô cài đặt AI (mặc định ${GEMINI_MAC_DINH}).` };
-      if (r.status === 429) return { why: 'Gemini báo hết hạn mức (quá nhiều lượt). Chờ một lúc rồi nói lại.' };
+      if (r.status === 429) return { why: 'Gemini báo hết hạn mức (quá nhiều lượt). Chờ một lúc rồi nói lại.', tam: true };
+      if (r.status === 503 || r.status === 500 || d?.error?.status === 'UNAVAILABLE') return { why: 'Gemini đang quá tải (máy chủ Google đông người dùng), thử lại sau ít phút.', tam: true, qua: true };
       return { why: `Gemini lỗi: ${m}` };
     }
     const text = d?.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? '';
-    if (!text) return { why: `Gemini không trả lời${d?.candidates?.[0]?.finishReason ? ` (${d.candidates[0].finishReason})` : ''}. Thử nói lại.` };
+    if (!text) return { why: `Gemini không trả lời${d?.candidates?.[0]?.finishReason ? ` (${d.candidates[0].finishReason})` : ''}. Thử nói lại.`, tam: true };
     return { text };
   } catch {
-    return { why: 'Không gọi được Gemini (mạng hoặc quá lâu). Thử lại.' };
+    return { why: 'Không gọi được Gemini (mạng hoặc quá lâu). Thử lại.', tam: true };
   } finally {
     clearTimeout(t);
   }

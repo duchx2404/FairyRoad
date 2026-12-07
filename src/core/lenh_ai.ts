@@ -57,15 +57,18 @@ export async function hoiOllama(cau: string, goiY: { noi: string[]; nguoi: strin
   ].join('\n');
   let text: string | undefined;
   // Có API key Gemini (gemini.ts) thì nhờ Gemini, không thì Ollama trên máy.
-  if (gem) {
-    const kq = await goiGemini(gem, 'Ngươi chuyển câu người chơi thành câu lệnh game theo mẫu.', [{ role: 'user', content: prompt }], { nhiet: 0 });
-    text = 'text' in kq ? kq.text : undefined;
-  } else {
-    const r = await goi(`${OLLAMA}/api/generate`, CHO_TRA_LOI, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model, prompt, stream: false, think: false, keep_alive: '15m', options: { temperature: 0 } }),
-    });
-    text = ((await r?.json().catch(() => undefined)) as { response?: string } | undefined)?.response;
+  const kq = gem ? await goiGemini(gem, 'Ngươi chuyển câu người chơi thành câu lệnh game theo mẫu.', [{ role: 'user', content: prompt }], { nhiet: 0 }) : undefined;
+  if (kq && 'text' in kq) text = kq.text;
+  else {
+    // Không có Gemini, hoặc Gemini lỗi tạm thời (quá tải, mạng): dùng Ollama trên máy nếu có.
+    const m = model ?? (kq?.tam ? await chonModel() : undefined);
+    if (m) {
+      const r = await goi(`${OLLAMA}/api/generate`, CHO_TRA_LOI, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: m, prompt, stream: false, think: false, keep_alive: '15m', options: { temperature: 0 } }),
+      });
+      text = ((await r?.json().catch(() => undefined)) as { response?: string } | undefined)?.response;
+    }
   }
   if (!text) return undefined;
   const dong = text.replace(/<think>[\s\S]*?<\/think>/g, '').split('\n').map((s) => s.replace(/^[\s\-*•\d.)]+/, '').trim()).filter(Boolean);

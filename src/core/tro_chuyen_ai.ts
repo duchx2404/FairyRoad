@@ -9,7 +9,11 @@ import type { World } from './world.ts';
 /** Model 12B trên máy thường trả lời trong 5–40 giây; lần đầu còn phải nạp model. */
 const CHO = 120000;
 
-export interface TraLoiNv { loi: string; cu?: string; haoCam: number; /** Suy nghĩ thầm (chỉ để soi lỗi, không hiện). */ nghi?: string }
+export interface TraLoiNv {
+  loi: string; cu?: string; haoCam: number;
+  /** Suy nghĩ thầm (chỉ để soi lỗi, không hiện). */ nghi?: string;
+  /** Báo cho người chơi biết lượt này AI dự phòng trả lời (Gemini quá tải…). */ bao?: string;
+}
 
 /** "nghi" đứng đầu: model nghĩ xem người chơi nói gì, tin hay không rồi mới nói (user 2026-12-07 chê trả lời mù quáng). */
 const LUOC_DO = { type: 'object', properties: { nghi: { type: 'string' }, cu_chi: { type: 'string' }, loi: { type: 'string' }, hao_cam: { type: 'integer' } }, required: ['nghi', 'cu_chi', 'loi', 'hao_cam'] };
@@ -20,16 +24,19 @@ export async function hoiNv(run: RunState, world: World, id: string, cau: string
   if (!he) return { why: 'Không thấy người này.' };
   // Lời mới đánh dấu rõ: model nhỏ hay lẫn ý của câu trước vào câu vừa nói.
   const moi = `LỜI NGƯỜI CHƠI VỪA NÓI (chỉ xét lời này): «${cau}»`, tin = [...lichSuNv(run, id), { role: 'user' as const, content: moi }];
-  let text: string, ai: string;
+  let text = '', ai = 'Ollama', bao: string | undefined;
   const gem = cauHinhGemini();
-  if (gem) {
-    const kq = await goiGemini(gem, he, tin, { schema: LUOC_DO, nhiet: 0.8 });
-    if ('why' in kq) return { why: kq.why };
+  const kq = gem ? await goiGemini(gem, he, tin, { schema: LUOC_DO, nhiet: 0.8 }) : undefined;
+  if (kq && 'text' in kq) {
     text = kq.text;
     ai = 'Gemini';
+    if (kq.model !== gem!.model) bao = `${gem!.model} đang quá tải, lượt này dùng ${kq.model}.`;
   } else {
-    const model = await chonModel();
+    // Gemini lỗi tạm thời (quá tải, mạng) mà máy có Ollama thì dùng tạm Ollama; lỗi khác (key sai…) thì báo luôn.
+    const model = kq && !kq.tam ? undefined : await chonModel();
+    if (kq && !model) return { why: kq.why };
     if (!model) return { why: 'Chưa có AI để NPC nói: mở Ollama trên máy (chơi từ link web thì Ollama phải đặt OLLAMA_ORIGINS cho phép trang này), hoặc dán API key Gemini ở mục Cài AI.' };
+    if (kq) bao = `${kq.why.replace(/, thử lại sau ít phút\.$/, '')}; lượt này dùng tạm Ollama trên máy.`;
     const r = await goi(`${OLLAMA}/api/chat`, CHO, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -41,7 +48,6 @@ export async function hoiNv(run: RunState, world: World, id: string, cau: string
     });
     if (!r) return { why: `${ten} im lặng hồi lâu (Ollama không trả lời kịp). Thử nói lại.` };
     text = ((await r.json().catch(() => undefined)) as { message?: { content?: string } } | undefined)?.message?.content ?? '';
-    ai = 'Ollama';
   }
   try {
     const o = JSON.parse(text.match(/\{[\s\S]*\}/)?.[0] ?? text) as { nghi?: unknown; cu_chi?: unknown; loi?: unknown; hao_cam?: unknown };
@@ -49,7 +55,7 @@ export async function hoiNv(run: RunState, world: World, id: string, cau: string
     const loi = typeof o.loi === 'string' ? sach(o.loi) : '';
     if (!loi) throw new Error('rỗng');
     const cu = typeof o.cu_chi === 'string' ? locCuChi(run, id, sach(o.cu_chi)) : '';
-    return { loi, ...(cu && { cu }), haoCam: Number(o.hao_cam) || 0, ...(nghi && { nghi }) };
+    return { loi, ...(cu && { cu }), haoCam: Number(o.hao_cam) || 0, ...(nghi && { nghi }), ...(bao && { bao }) };
   } catch {
     return { why: `${ten} ấp úng không thành lời (câu trả lời của ${ai} hỏng). Thử nói lại.` };
   }
