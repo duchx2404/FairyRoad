@@ -34,8 +34,9 @@ export function tenGoiY(run: RunState, world: World): { noi: string[]; nguoi: st
 }
 const MAU_LENH = [
   'Đi đến <nơi>', 'Tìm <người>', 'Làm quen <người>', 'Luận bàn với <người>', 'Tặng quà <người>', 'Mời <người> vào chiến đội', 'Kết đạo lữ với <người>',
-  'Giải độc cho <người>', 'Tu luyện <số> năm', 'Tĩnh dưỡng <số> tháng', 'Săn hồn thú', 'Săn hồn thú vừa vòng', 'Dò xét quanh đây', 'Nhập học ở <nơi>',
-  'Gia nhập <nơi>', 'Hấp thu hồn hoàn', 'Để hồn hoàn tan', 'Mua <vật>', 'Dùng <vật>',
+  'Giải độc cho <người>', 'Tu luyện <số> năm', 'Tĩnh dưỡng <số> tháng', 'Săn hồn thú', 'Săn hồn thú vừa vòng', 'Săn hồn thú <loài>',
+  'Săn hồn thú <loài> cùng <người>, <người>', 'Nhờ thầy <người> giúp săn hồn thú <loài>', 'Nhờ trưởng lão dẫn đi săn <loài>', 'Dò xét quanh đây', 'Nhập học ở <nơi>',
+  'Gia nhập <nơi>', 'Hấp thu hồn hoàn', 'Để hồn hoàn tan', 'Mua <số> <vật>', 'Dùng <vật>',
 ];
 /** Viết lại câu người chơi thành các câu lệnh mẫu (mỗi dòng một việc). undefined: không có Ollama hoặc không làm được. */
 export async function hoiOllama(cau: string, goiY: { noi: string[]; nguoi: string[] }): Promise<string[] | undefined> {

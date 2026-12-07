@@ -34,6 +34,7 @@ import { deTuSan, deTuSanInfo, moiInfo, nhanMoi, type ThaySanBbd } from './de_tu
 import { aNgan, aNganViec, hienTeAi, hienTeCho, layVongCho, phucKich, phucKichInfo, truySat, vongChoBlock, type ANganViec, type PhucKichInfo } from './hoa_hinh.ts';
 import { anTienThao, bangHoaInfo, haiTienThao, HAI_TIME, nemHuyetTri, nemHuyetTriBlock, type BangHoaInfo } from './tien_thao.ts';
 import type { World } from './world.ts';
+import { ghiDiCung, nhoSan, sanLenh, type NguoiDan } from './san.ts';
 import { potency } from '../data/items.ts';
 import { REALMS } from '../data/realms.ts';
 
@@ -316,6 +317,18 @@ export class Game {
       passTime(c, huntYears(c.run.player.realm) * (fit ? 3 : 1));
       if (!c.run.dead) startHunt(c, cap);
     });
+  }
+  /** Lệnh gõ chữ: săn ở chỗ đang đứng, lần theo đúng loài (nếu có), có người đi cùng (san.ts). */
+  sanLenh(loai: string | undefined, cung: readonly string[] = []): boolean {
+    return this.act((c) => sanLenh(c, loai, cung));
+  }
+  /** Lệnh gõ chữ: ghi những người quen đã rủ đi săn cùng (đi theo người chơi tới khi vào trận). */
+  ghiDiCung(ids: readonly string[]): boolean {
+    return this.act((c) => ghiDiCung(c, ids));
+  }
+  /** Lệnh gõ chữ: nhờ thầy / trưởng lão / Giáo Hoàng dẫn đi săn đúng loài; niên hạn, hướng tự chọn nếu không nói. */
+  nhoSan(ai: NguoiDan, loai: string, nam?: number, huong?: Huong, thayId?: string): boolean {
+    return this.act((c) => nhoSan(c, ai, loai, nam, huong, thayId));
   }
   // ---------- Học viện (hồn sư) ----------
   nhapHocInfo(): NhapHoc | undefined {

@@ -219,6 +219,8 @@ export interface RunState {
   hv?: HocVienState;
   /** Hồn sư: chiến đội tự chọn, đồng đội mời từ bạn học (hoc_vien.ts). */
   doi?: DongDoi[];
+  /** Người quen đã rủ đi săn cùng (lệnh gõ chữ, san.ts): đang đi theo người chơi từ năm nam, tới khi vào trận săn. */
+  diCung?: { ids: string[]; nam: number };
   /** Hồn sư: tông môn / Võ Hồn Điện đang ở (tong_hs.ts). */
   tong?: TongState;
   /** Hồn sư: đã đăng ký ở đấu hồn trường (dau_hon.ts). */

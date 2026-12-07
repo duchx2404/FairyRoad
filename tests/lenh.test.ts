@@ -4,7 +4,10 @@ import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { Game } from '../src/core/game.ts';
 import type { Store } from '../src/core/save.ts';
-import type { RunState } from '../src/core/state.ts';
+import { hsPos, type RunState } from '../src/core/state.ts';
+import { hangAt } from '../src/core/cho.ts';
+import { vungOf } from '../src/core/hon_su.ts';
+import { CUNG_HAO_CAM, DAN_HAO_CAM } from '../src/core/san.ts';
 import { hieuLenh, lamViec } from '../src/core/lenh.ts';
 import { nvId } from '../src/core/truyen.ts';
 import { World, type WorldDef } from '../src/core/world.ts';
@@ -99,6 +102,102 @@ test('lệnh ghi làm bằng được (user 2026-12-07): chưa biết đường 
   const di = lamHet(xa, 'Đi đến Sử Lai Khắc học viện');
   assert.equal(xa.run!.place, dich, di.join(' | '));
   assert.ok(xa.run!.year > y, 'đi đường mất thời gian');
+});
+
+/** Gõ lệnh tới khi vào đúng trận cần (trận, chuyện dọc đường thì xong rồi gõ lại). */
+const lamToi = (g: Game, s: string, dung: (b: NonNullable<RunState['battle']>) => boolean): string[] => {
+  const out: string[] = [];
+  for (let k = 0; k < 10; k++) {
+    out.push(...lamViec(g, hieu(g, s).viec));
+    const run = g.run!;
+    if (run.battle && dung(run.battle)) return out;
+    if (run.battle) { run.battle.end = 'thang'; g.battle({ do: 'dong' }); }
+    else if (run.active) g.choose(0);
+    else return out;
+  }
+  return out;
+};
+
+test('hiểu câu săn: loài, người đi cùng (phẩy, "và"), niên hạn, hướng, cả chiến đội; nhờ thầy đích danh, trưởng lão; mua theo số lượng', () => {
+  const g = gameAt('thon20');
+  const a = hieu(g, 'Đi săn hồn thú Mạn Đà La Xà cùng Đường Tam, Tiểu Vũ và Đái Mộc Bạch');
+  assert.equal(a.viec.length, 1, JSON.stringify(a));
+  assert.deepEqual([a.viec[0].lenh, a.viec[0].thu?.id, a.viec[0].cung?.map((c) => c.id)], ['san', 'man_da_la_xa', ['duong_tam', 'tieu_vu', 'dai_moc_bach'].map(nvId)]);
+  const b = hieu(g, 'săn Mạn Đà La Xà 400 năm hướng khống chế cùng cả chiến đội rồi tu luyện 1 năm');
+  assert.deepEqual(b.viec.map((v) => [v.lenh, v.nam, v.huong, v.caDoi, v.so]), [['san', 400, 'khong_che', true, undefined], ['tu_luyen', undefined, undefined, undefined, 1]]);
+  const c = hieu(g, 'Nhờ thầy Đại Sư giúp săn hồn thú Mạn Đà La Xà');
+  assert.deepEqual([c.viec[0]?.lenh, c.viec[0]?.thu?.id, c.viec[0]?.thay?.id, c.viec[0]?.dan], ['nho_san', 'man_da_la_xa', nvId('dai_su'), 'thay']);
+  assert.equal(hieu(g, 'nhờ trưởng lão dẫn đi săn Mạn Đà La Xà').viec[0].dan, 'truong_lao');
+  assert.equal(hieu(g, 'Mạn Đà La Xà').viec[0].lenh, 'san', 'chỉ gõ tên loài là đi săn');
+  assert.deepEqual(hieu(g, 'mua 3 Kim Sang Dược').viec.map((v) => [v.lenh, v.doi?.id, v.so]), [['mua', 'hs_kim_sang', 3]]);
+});
+
+test('săn bằng được: tìm người đi cùng (chưa quen thì làm quen), tới bãi săn có loài ấy, vào trận có đồng đội, đúng loài', () => {
+  const g = gameAt('thon20', (run) => { run.year = 1000.3; Object.assign(run.player, hsPos(8)); });
+  const out = lamToi(g, 'Đi săn hồn thú Mạn Đà La Xà cùng Tiểu Vũ', (b) => b.cause.by === 'san' && b.units.some((u) => u.hon?.loai === 'man_da_la_xa'));
+  const run = g.run!, b = run.battle!;
+  assert.ok(b, out.join(' | '));
+  assert.ok(b.units.some((u) => u.side === 'ta' && u.npc === nvId('tieu_vu')), 'Tiểu Vũ đánh cùng');
+  assert.deepEqual(b.units.filter((u) => u.side === 'dich').map((u) => u.hon?.loai), ['man_da_la_xa']);
+  assert.ok(run.npcs[nvId('tieu_vu')].known);
+  assert.ok(vungOf(W.place(run.place), W), 'đứng ở bãi săn');
+  assert.equal(run.diCung, undefined, 'vào trận rồi thì không còn đi cùng');
+  // Đi săn cùng thì thân thêm; không có trần mỗi năm (user chốt): săn liền mấy lần trong năm, lần nào cũng cộng đủ (tới 100).
+  assert.ok(run.log.some((l) => l.text === `Tiểu Vũ: hảo cảm +${CUNG_HAO_CAM} (đi săn cùng).`), 'có hảo cảm đi săn cùng');
+  const tv = () => g.run!.npcs[nvId('tieu_vu')];
+  tv().affinity = 0;
+  const y = g.run!.year;
+  for (let k = 0; k < 5; k++) {
+    if (g.run!.battle) { g.run!.battle.end = 'thang'; g.battle({ do: 'dong' }); }
+    g.run!.player.injury = 0;
+    assert.ok(g.sanLenh(undefined, [nvId('tieu_vu')]), g.message);
+  }
+  assert.ok(Math.floor(g.run!.year) === Math.floor(y), 'vẫn trong cùng một năm');
+  assert.equal(tv().affinity, 5 * CUNG_HAO_CAM);
+  tv().affinity = 98;
+  if (g.run!.battle) { g.run!.battle.end = 'thang'; g.battle({ do: 'dong' }); }
+  assert.ok(g.sanLenh(undefined, [nvId('tieu_vu')]), g.message);
+  assert.equal(tv().affinity, 100);
+  assert.ok(g.run!.log.some((l) => l.text === 'Tiểu Vũ: hảo cảm +2 (đi săn cùng).'), 'ghi đúng phần thật sự tăng');
+});
+
+test('săn: bị chuyện dọc đường cắt ngang thì người đã rủ vẫn đi theo; gõ lại không quay về tìm, đi tiếp tới bãi săn', () => {
+  const g = gameAt('thon20', (run) => { run.year = 1000.3; Object.assign(run.player, hsPos(8)); });
+  const tv = g.run!.npcs[nvId('tieu_vu')].place;
+  // Rủ Tiểu Vũ xong (ghi đi cùng), rồi đang ở một nơi khác xa chỗ Tiểu Vũ.
+  lamViec(g, hieu(g, 'tìm Tiểu Vũ và làm quen').viec);
+  g.ghiDiCung([nvId('tieu_vu')]);
+  g.run!.place = 'thon20';
+  const out = lamToi(g, 'Đi săn hồn thú Mạn Đà La Xà cùng Tiểu Vũ', (b) => b.cause.by === 'san');
+  assert.ok(!out.some((l) => l.includes('tìm Tiểu Vũ')), `không quay về ${tv}: ${out.join(' | ')}`);
+  assert.ok(g.run!.battle?.units.some((u) => u.side === 'ta' && u.npc === nvId('tieu_vu')), out.join(' | '));
+});
+
+test('nhờ thầy đích danh: đang học Nặc Đinh, ở bình cảnh, đứng ở thôn; lệnh đưa về trường, Đại Sư dẫn săn đúng loài', () => {
+  const g = gameAt('thon20', (run) => {
+    run.hv = { place: 'tong19', bac: 1, vao: 1000, seen: 1000, nam: 1 };
+    Object.assign(run.player, hsPos(10));
+    run.player.hs!.rings = [];
+  });
+  const out = lamToi(g, 'Nhờ thầy Đại Sư giúp săn hồn thú Mạn Đà La Xà', (b) => b.cause.by === 'thay');
+  const b = g.run!.battle;
+  assert.ok(b && b.cause.by === 'thay', out.join(' | '));
+  assert.equal(g.run!.place, 'tong19');
+  assert.deepEqual(b.units.filter((u) => u.side === 'dich').map((u) => u.hon?.loai), ['man_da_la_xa']);
+  assert.ok(g.run!.log.some((l) => l.text.includes('Ngọc Tiểu Cương dẫn đi săn')), 'đúng thầy được nhờ');
+  assert.ok(g.run!.log.some((l) => l.text === `Ngọc Tiểu Cương: hảo cảm +${DAN_HAO_CAM} (dẫn ngươi đi săn).`), 'người dẫn săn thân thêm');
+  // Không có tông thì không nhờ trưởng lão được, có lý do.
+  const k = gameAt('thon20');
+  const kq = lamViec(k, hieu(k, 'nhờ trưởng lão dẫn đi săn Mạn Đà La Xà').viec);
+  assert.ok(kq.some((l) => l.includes('chưa gia nhập tông')), kq.join(' | '));
+});
+
+test('mua bằng được: chỗ này không có tiệm thì tới tiệm gần nhất còn hàng, mua đủ số lượng', () => {
+  const g = gameAt('thon20', (run) => { run.player.stones = 100; });
+  assert.equal(hangAt(g.run!, W).length, 0, 'thôn không có tiệm');
+  const out = lamToi(g, 'mua 2 Kim Sang Dược', () => false);
+  assert.equal(g.run!.player.bag.hs_kim_sang, 2, out.join(' | '));
+  assert.ok(hangAt(g.run!, W).length > 0, 'đang đứng ở nơi có tiệm');
 });
 
 test('làm việc: tĩnh dưỡng theo số năm gõ; đi tới nơi đang đứng thì báo', () => {

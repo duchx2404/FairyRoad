@@ -13,8 +13,8 @@ import { EL_NAME, elMult, ELS } from '../data/els.ts';
 import { bestOf, gradeId, gradeOf, ITEM, ITEMS, potency } from '../data/items.ts';
 import { CHINH, npcEl, npcPath, npcSkills, PATH_IDS } from '../data/paths.ts';
 import { isHonSu, LAST_STAGE, REALMS, topStage, unitOf, WORLD_CAP } from '../data/realms.ts';
-import { gapHonThu, hsHuntBlock, hsHuntHint, namToRealm, realmToNam, ringColor, vungOf, type HonThuGap } from './hon_su.ts';
-import type { HonThuCoTen, NhomThu } from '../data/hon_su/kieu.ts';
+import { gapHonThu, gapLoai, hsHuntBlock, hsHuntHint, namToRealm, realmToNam, ringColor, vungOf, type HonThuGap } from './hon_su.ts';
+import type { HonThuCoTen, HonThuDef, NhomThu } from '../data/hon_su/kieu.ts';
 import { voHon, type Ring } from './thuc_tinh.ts';
 import { dinhVi, hsSkills, npcHonSu, npcHonSuOf, ringBody, rowOf } from './hon_ky.ts';
 import { boneMods, boneName, coCanh, FLEE_CANH, markNamed, NAMED_CHANCE, namedGap, namedHere, npcCot, rollBone, tinhThan, ttlCanh, ttlThu, VI_TRI, type Cot } from './hon_cot.ts';
@@ -315,9 +315,19 @@ export function startNamed(ctx: Ctx, id: string): void {
   startBattle(ctx, { cause: { by: 'san' }, foes: honThuUnits(ctx, [namedGap(ctx.rng, t)], 1) });
 }
 /** cap: hồn sư tìm con không quá niên hạn này (để vừa vòng hồn hoàn kế tiếp); khi đó chỉ gặp một con. */
-export function startHunt(ctx: Ctx, cap?: number): void {
+/** o.loai: lần theo đúng loài này (lệnh "săn hồn thú B"); o.allies: người đi săn cùng (lệnh "… cùng B, C"). */
+export function startHunt(ctx: Ctx, cap?: number, o: { loai?: HonThuDef; allies?: Unit[] } = {}): void {
   if (isHonSu()) {
     const place = ctx.world.place(ctx.run.place), v = vungOf(place, ctx.world)!;
+    const cung = (us: Unit[]) => us.map((u, i) => ({ ...u, key: `a${i + 1}`, side: 'ta' as const }));
+    if (o.loai) {
+      const g = gapLoai(ctx.rng, v, place.danger, o.loai, cap);
+      if (!g) throw new PlayerError(`Ở đây không có ${o.loai.ten}${cap ? ' vừa sức ngươi' : ''}.`);
+      if (g.loai.id === dongLoai(ctx.run)) throw new PlayerError(`${g.loai.ten} là đồng loại của ngươi, ngươi không ra tay.`);
+      addLog(ctx, `Lần theo dấu ${g.loai.ten}, gặp một con ${g.nam.toLocaleString('vi-VN')} năm.`);
+      startBattle(ctx, { cause: { by: 'san' }, foes: honThuUnits(ctx, [g], 0.75 + place.danger * 0.06), allies: cung(o.allies ?? []), lethal: v !== 'liep_hon' });
+      return;
+    }
     // Hồn thú lớn của truyện: thỉnh thoảng gặp ở đúng vùng, mỗi kiếp mỗi con một lần; gặp thì hỏi đánh hay rút (xem Game.meetNamed).
     const named = cap ? [] : namedHere(ctx.run, v);
     if (named.length && ctx.rng.chance(NAMED_CHANCE)) {
@@ -344,11 +354,11 @@ export function startHunt(ctx: Ctx, cap?: number): void {
     const foes = honThuUnits(ctx, gap, 0.75 + place.danger * 0.06);
     if (ban) {
       addLog(ctx, `Đi săn gặp ${ban.name} đang bị hồn thú vây, ngươi lao vào cùng đánh.`, 'mark');
-      startBattle(ctx, { cause: { by: 'san', ket: ban.id }, foes, allies: [{ ...npcUnit(ctx.run, ban, ctx.world), key: 'a1', side: 'ta' }], lethal: v !== 'liep_hon' });
+      startBattle(ctx, { cause: { by: 'san', ket: ban.id }, foes, allies: cung([...(o.allies ?? []), npcUnit(ctx.run, ban, ctx.world)]), lethal: v !== 'liep_hon' });
       return;
     }
     // Liệp Hồn Sâm Lâm là bãi săn có quân canh: thua thì được cứu ra, chỉ mang thương.
-    startBattle(ctx, { cause: { by: 'san' }, foes, lethal: v !== 'liep_hon' });
+    startBattle(ctx, { cause: { by: 'san' }, foes, allies: cung(o.allies ?? []), lethal: v !== 'liep_hon' });
     return;
   }
   const lair = ctx.world.place(ctx.run.place).kind === 'hang';

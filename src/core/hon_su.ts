@@ -77,6 +77,33 @@ export function gapHonThu(rng: Rng, v: VungSan, danger: number, cap?: number): H
   return { loai, nam, huong: rng.pick(loai.huong) ?? 'cuong_cong' };
 }
 
+/** Khoảng niên hạn một loài có ở vùng này (giao của vùng, loài, trần sức); không sống ở đây thì undefined. */
+export function namLoai(v: VungSan, danger: number, loai: HonThuDef, cap?: number): [number, number] | undefined {
+  if (!loaiOf(v).some((t) => t.id === loai.id)) return undefined;
+  const [lo0, hi0] = namRange(v, danger), lo = Math.max(lo0, loai.nam[0]), hi = Math.min(hi0, loai.nam[1], cap ?? Infinity);
+  return lo <= hi ? [lo, hi] : undefined;
+}
+/** Lần theo dấu một loài đã chọn (lệnh "săn hồn thú B"): niên hạn nghiêng về thấp như săn thường. */
+export function gapLoai(rng: Rng, v: VungSan, danger: number, loai: HonThuDef, cap?: number): HonThuGap | undefined {
+  const r = namLoai(v, danger, loai, cap);
+  if (!r) return undefined;
+  const nam = Math.round(Math.exp(Math.log(r[0]) + (Math.log(r[1]) - Math.log(r[0])) * rng.next() ** 1.6));
+  return { loai, nam, huong: rng.pick(loai.huong) ?? 'cuong_cong' };
+}
+/** Bãi săn gần nhất theo đường đi (hỏi đường, tránh đường quá hiểm): có loài này (và hợp trần sức), hoặc có hồn thú bất kỳ. */
+export function noiSan(run: RunState, world: World, loai?: HonThuDef, cap?: number): string | undefined {
+  const ok = (id: string): boolean => {
+    const p = world.place(id), v = vungOf(p, world);
+    return !!v && (loai ? !!namLoai(v, p.danger, loai, cap) : true);
+  };
+  if (ok(run.place)) return run.place;
+  // Chỉ tính đường cho mấy nơi gần nhất theo đường chim bay (tìm đường từng nơi trên cả bản đồ thì chậm).
+  const here = world.place(run.place), chim = (p: PlaceDef) => Math.hypot(p.x - here.x, p.y - here.y);
+  return world.def.places.filter((p) => ok(p.id)).sort((a, b) => chim(a) - chim(b)).slice(0, 15)
+    .map((p) => ({ id: p.id, r: world.route(run.place, p.id, run.player.realm, () => true) }))
+    .filter((x) => x.r).sort((a, b) => a.r!.len - b.r!.len)[0]?.id;
+}
+
 /** Sức một con hồn thú đổi ra cảnh giới hồn sư: 10 năm ≈ Hồn Sĩ, 100 ≈ Hồn Sư, nghìn ≈ Hồn Tôn, vạn ≈ Hồn Vương, 10 vạn ≈ Phong Hào. */
 export function namToRealm(nam: number): { realm: number; stage: number } {
   const x = Math.log10(Math.max(10, nam)), pts = [1, 2, 4, 6.5, 10];

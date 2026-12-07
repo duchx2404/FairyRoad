@@ -6,7 +6,14 @@ import type { Game } from './game.ts';
 import type { NpcState, RunState } from './state.ts';
 import type { World } from './world.ts';
 import { travelPlan } from './travel.ts';
+import { atPeak } from './cultivation.ts';
+import { hangAt, tiemAt } from './cho.ts';
+import { chienDoi } from './hoc_vien.ts';
+import { fitCap, noiSan } from './hon_su.ts';
+import { dangDiCung, loaiThu, noiNhoSan, TEN_DAN, type NguoiDan } from './san.ts';
 import { ITEMS } from '../data/items.ts';
+import { HON_THU } from '../data/hon_su/hon_thu.ts';
+import { TEN_HUONG, type Huong } from '../data/hon_su/kieu.ts';
 import { isHonSu } from '../data/realms.ts';
 
 /** Bỏ dấu, chữ thường, chỉ giữ chữ số và khoảng trắng: so khớp không phụ thuộc gõ dấu. */
@@ -14,10 +21,12 @@ export const bo = (s: string): string => s.normalize('NFD').replace(/[̀-ͯ]/g, 
   .replace(/[^a-z0-9.,\s]/g, ' ').replace(/\s+/g, ' ').trim();
 
 export type LenhId = 'di' | 'tim' | 'lam_quen' | 'luan_ban' | 'tang_qua' | 'moi_doi' | 'ket_dao_lu' | 'giai_doc' | 'tu_luyen' | 'tinh_duong'
-  | 'san' | 'do_xet' | 'nhap_hoc' | 'gia_nhap' | 'hap_thu' | 'bo_vong' | 'mua' | 'dung';
+  | 'san' | 'nho_san' | 'do_xet' | 'nhap_hoc' | 'gia_nhap' | 'hap_thu' | 'bo_vong' | 'mua' | 'dung';
 type Can = 'noi' | 'nguoi' | 'vat' | 'tuy';
 /** Động từ (đã bỏ dấu), việc, loại đối tượng cần. Cụm dài xét trước. */
 const DONG_TU: [string[], LenhId, Can][] = [
+  // "Nhờ thầy A giúp săn hồn thú B": chữ "nhờ" đứng đầu; câu không có chữ săn thì bỏ "nhờ" mà hiểu lại.
+  [['nho'], 'nho_san', 'tuy'],
   [['lam quen', 'ket ban', 'chao hoi', 'bat chuyen', 'tro chuyen', 'noi chuyen', 'chao'], 'lam_quen', 'nguoi'],
   [['luan ban', 'so tai', 'ty thi', 'so chieu'], 'luan_ban', 'nguoi'],
   [['tang qua', 'bieu qua', 'tang'], 'tang_qua', 'nguoi'],
@@ -39,12 +48,18 @@ const DONG_TU: [string[], LenhId, Can][] = [
 ];
 const TEN_LENH: Record<LenhId, string> = {
   di: 'Đi tới', tim: 'Tìm', lam_quen: 'Làm quen', luan_ban: 'Luận bàn với', tang_qua: 'Tặng quà', moi_doi: 'Mời vào chiến đội', ket_dao_lu: 'Kết đạo lữ với',
-  giai_doc: 'Giải độc cho', tu_luyen: 'Tu luyện', tinh_duong: 'Tĩnh dưỡng', san: 'Săn hồn thú', do_xet: 'Dò xét quanh đây', nhap_hoc: 'Nhập học',
+  giai_doc: 'Giải độc cho', tu_luyen: 'Tu luyện', tinh_duong: 'Tĩnh dưỡng', san: 'Săn hồn thú', nho_san: 'Nhờ dẫn đi săn', do_xet: 'Dò xét quanh đây', nhap_hoc: 'Nhập học',
   gia_nhap: 'Gia nhập', hap_thu: 'Hấp thu hồn hoàn', bo_vong: 'Để hồn hoàn tan', mua: 'Mua', dung: 'Dùng',
 };
 
-export interface DoiTuong { loai: 'noi' | 'nguoi' | 'vat'; id: string; ten: string }
-export interface Viec { lenh: LenhId; doi?: DoiTuong; so?: number; vua?: boolean; cong?: boolean; cau: string }
+export interface DoiTuong { loai: 'noi' | 'nguoi' | 'vat' | 'thu'; id: string; ten: string }
+export interface Viec {
+  lenh: LenhId; doi?: DoiTuong; so?: number; vua?: boolean; cong?: boolean; cau: string;
+  /** Săn: loài hồn thú; người đi cùng (cả = cả chiến đội); niên hạn, hướng nếu câu có nói. */
+  thu?: DoiTuong; cung?: DoiTuong[]; caDoi?: boolean; nam?: number; huong?: Huong;
+  /** Nhờ dẫn săn: người được nhờ (đích danh), hoặc loại người dẫn. */
+  thay?: DoiTuong; dan?: NguoiDan;
+}
 export interface Hieu { viec: Viec[]; khong: string[] }
 
 /** Một mục trong danh bạ tên: khóa đã bỏ dấu, ưu tiên (quen biết, gần). */
@@ -67,12 +82,32 @@ function danhBa(run: RunState, world: World): Muc[] {
   for (const f of world.def.factions ?? []) if (!world.diet.has(f.id)) out.push({ loai: 'noi', id: f.seat, ten: f.name, khoa: goiTat(f.name), uu: 2500 });
   for (const n of Object.values(run.npcs)) {
     if (!n.alive || n.an || (!n.known && !n.truyen)) continue;
-    out.push({ loai: 'nguoi', id: n.id, ten: n.name, khoa: [bo(n.name)], uu: (n.known ? 3000 : 0) + (n.place === run.place ? 500 : 0) - xa(n.place) / 10 });
+    // Nhân vật truyện gọi được bằng biệt hiệu lấy từ mã ("nv.dai_su" → "dai su" = Đại Sư, tên thật Ngọc Tiểu Cương).
+    const hieu = n.id.startsWith('nv.') ? n.id.slice(3).replace(/_/g, ' ') : '';
+    out.push({ loai: 'nguoi', id: n.id, ten: n.name, khoa: [bo(n.name), ...(hieu.length >= 4 && hieu !== bo(n.name) ? [hieu] : [])], uu: (n.known ? 3000 : 0) + (n.place === run.place ? 500 : 0) - xa(n.place) / 10 });
   }
   const hs = isHonSu();
   for (const i of ITEMS) if (!!i.hs === hs) out.push({ loai: 'vat', id: i.id, ten: i.name, khoa: [bo(i.name)], uu: run.player.bag[i.id] > 0 ? 1000 : 0 });
+  if (hs) for (const t of HON_THU) if (t.chac) out.push({ loai: 'thu', id: t.id, ten: t.ten, khoa: [bo(t.ten)], uu: 0 });
   return out;
 }
+/** Mọi người nhắc trong câu (không chồng nhau, tên dài trước): "cùng Đường Tam, Tiểu Vũ và Đái Mộc Bạch". */
+function timNhieu(cau: string, ba: Muc[]): DoiTuong[] {
+  const hit: { m: Muc; at: number; len: number }[] = [];
+  for (const m of ba) {
+    if (m.loai !== 'nguoi') continue;
+    for (const k of m.khoa) { const at = ` ${cau} `.indexOf(` ${k} `); if (k.length >= 2 && at >= 0) hit.push({ m, at, len: k.length }); }
+  }
+  hit.sort((a, b) => b.len - a.len || b.m.uu - a.m.uu);
+  const out: { d: DoiTuong; at: number; len: number }[] = [];
+  for (const h of hit) if (!out.some((o) => h.at < o.at + o.len && o.at < h.at + h.len) && !out.some((o) => o.d.id === h.m.id)) out.push({ d: { loai: 'nguoi', id: h.m.id, ten: h.m.ten }, at: h.at, len: h.len });
+  return out.sort((a, b) => a.at - b.at).map((o) => o.d);
+}
+const CA_DOI = ['ca doi', 'chien doi', 'dong doi', 'ca chien doi'];
+/** Niên hạn trong câu săn: "400 năm", "1000 năm". */
+const namSan = (cau: string): number | undefined => { const m = cau.match(/(\d+)\s*nam\b/); return m ? Number(m[1]) : undefined; };
+/** Hướng hồn hoàn: "hướng khống chế". */
+const huongSan = (cau: string): Huong | undefined => (Object.keys(TEN_HUONG) as Huong[]).find((h) => co(cau, `huong ${bo(TEN_HUONG[h])}`));
 const co = (cau: string, cum: string): boolean => ` ${cau} `.includes(` ${cum} `);
 /** Đối tượng khớp dài nhất trong câu (ngang nhau thì ưu tiên quen biết, gần). */
 function timDoi(cau: string, ba: Muc[], loai?: DoiTuong['loai']): DoiTuong | undefined {
@@ -111,8 +146,43 @@ export function hieuLenh(text: string, run: RunState, world: World): Hieu {
   const doan = bo(text).split(/\s*(?:,|;|\.(?!\d)| va | roi | sau do | xong | tiep theo | voi lai )\s*/).map((s) => s.trim()).filter(Boolean);
   let truoc: DoiTuong | undefined;
   for (const cau of doan) {
-    const dt = dongTu(cau);
+    let dt = dongTu(cau);
+    // "Nhờ" mà không có chữ săn: bỏ chữ "nhờ", hiểu theo động từ còn lại.
+    if (dt?.[1] === 'nho_san' && !co(cau, 'san')) dt = dongTu(` ${cau} `.replace(' nho ', ' ').trim());
+    // "… cùng B, C và D": câu bị cắt ở dấu phẩy, chữ "và"; phần chỉ có tên người là người đi săn cùng của việc săn trước đó.
+    const cuoi = viec[viec.length - 1];
+    if (!dt && cuoi?.cung && (cuoi.lenh === 'san' || cuoi.lenh === 'nho_san')) {
+      const ng = timNhieu(cau, ba), ca = CA_DOI.some((k) => co(cau, k));
+      if (ng.length || ca) {
+        cuoi.cung.push(...ng.filter((n) => !cuoi.cung!.some((c) => c.id === n.id)));
+        if (ca) cuoi.caDoi = true;
+        continue;
+      }
+    }
     let lenh = dt?.[1];
+    // Săn, nhờ dẫn săn: loài hồn thú, người đi cùng, niên hạn, hướng, người được nhờ.
+    if (lenh === 'san' || lenh === 'nho_san' || (!lenh && timDoi(cau, ba)?.loai === 'thu')) {
+      lenh ??= 'san';
+      const thu = timDoi(cau, ba, 'thu'), v: Viec = { lenh, cau, ...(thu && { thu }) };
+      if (co(cau, 'cung')) {
+        const sau = ` ${cau} `.split(' cung ').slice(1).join(' cung ').trim();
+        v.cung = timNhieu(sau, ba);
+        if (CA_DOI.some((k) => co(sau, k))) v.caDoi = true;
+      }
+      const nam = thu ? namSan(cau) : undefined, huong = huongSan(cau);
+      if (nam) v.nam = nam;
+      if (huong) v.huong = huong;
+      if (lenh === 'san' && (co(cau, 'vua vong') || co(cau, 'vua voi') || co(cau, 'vua suc'))) v.vua = true;
+      if (lenh === 'nho_san') {
+        // Người được nhờ đứng trước chữ săn: "nhờ thầy Đại Sư giúp săn…".
+        const thay = timDoi(` ${cau} `.split(' san ')[0].trim(), ba, 'nguoi');
+        if (thay) v.thay = thay;
+        v.dan = co(cau, 'giao hoang') ? 'giao_hoang' : co(cau, 'truong lao') ? 'truong_lao' : 'thay';
+        if (!thu) { khong.push(cau); continue; }
+      }
+      viec.push(v);
+      continue;
+    }
     const can = dt?.[2];
     // Tìm đối tượng: theo loại động từ cần; không có động từ thì nơi hay người đều được.
     let doi = can && can !== 'tuy' ? timDoi(cau, ba, can) : timDoi(cau, ba);
@@ -136,7 +206,9 @@ export function hieuLenh(text: string, run: RunState, world: World): Hieu {
     const v: Viec = { lenh, cau, ...(doi && { doi }) };
     const so = soNam(cau);
     if (so !== undefined && (lenh === 'tu_luyen' || lenh === 'tinh_duong')) v.so = so;
-    if (lenh === 'san' && (co(cau, 'vua vong') || co(cau, 'vua voi') || co(cau, 'vua suc'))) v.vua = true;
+    // "Mua 3 Kim Sang Dược": số lượng.
+    const sl = lenh === 'mua' ? cau.match(/\b(\d+)\b/) : null;
+    if (sl) v.so = Math.max(1, Math.min(99, Number(sl[1])));
     if (lenh === 'nhap_hoc' && co(cau, 'cong doc')) v.cong = true;
     viec.push(v);
     if (doi) truoc = doi;
@@ -144,7 +216,16 @@ export function hieuLenh(text: string, run: RunState, world: World): Hieu {
   return { viec, khong };
 }
 /** Một dòng tả việc đã hiểu. */
-export const taViec = (v: Viec): string => `${TEN_LENH[v.lenh]}${v.doi ? ` ${v.doi.ten}` : ''}${v.so ? ` ${v.so < 1 ? `${Math.round(v.so * 12)} tháng` : `${v.so} năm`}` : ''}${v.vua ? ' (con vừa vòng kế)' : ''}`;
+export const taViec = (v: Viec): string => {
+  if (v.lenh === 'san' || v.lenh === 'nho_san') {
+    const cung = [...(v.caDoi ? ['cả chiến đội'] : []), ...(v.cung ?? []).map((c) => c.ten)];
+    return `${v.lenh === 'nho_san' ? `Nhờ ${v.thay?.ten ?? TEN_DAN[v.dan ?? 'thay']} dẫn đi săn` : 'Săn hồn thú'}${v.thu ? ` ${v.thu.ten}` : ''}${v.nam ? ` ${v.nam.toLocaleString('vi-VN')} năm` : ''}`
+      + `${v.huong ? ` hướng ${TEN_HUONG[v.huong]}` : ''}${cung.length ? ` cùng ${cung.join(', ')}` : ''}${v.vua ? ' (con vừa vòng kế)' : ''}`;
+  }
+  if (v.lenh === 'mua') return `Mua ${v.so && v.so > 1 ? `${v.so} ` : ''}${v.doi?.ten ?? ''}`;
+  return taViecChung(v);
+};
+const taViecChung = (v: Viec): string => `${TEN_LENH[v.lenh]}${v.doi ? ` ${v.doi.ten}` : ''}${v.so ? ` ${v.so < 1 ? `${Math.round(v.so * 12)} tháng` : `${v.so} năm`}` : ''}${v.vua ? ' (con vừa vòng kế)' : ''}`;
 
 // ---------- Làm ----------
 
@@ -192,6 +273,64 @@ export function lamViec(game: Game, list: Viec[]): string[] {
     if (game.run!.npcs[id]?.place !== game.run!.place) { out.push(`Tới nơi thì ${n.name} đã rời đi.`); return false; }
     return true;
   };
+  /** Tới nơi nếu chưa ở đó; false nếu không tới được hoặc bị cắt ngang dọc đường. */
+  const toiNoi = (to: string, ta: string): boolean => game.run!.place === to || (diToi(to, ta) && !catNgang());
+  /** Gom người đi săn cùng: bạn trong chiến đội luôn đi theo; người quen ở nơi khác thì tới tìm; chưa quen thì làm quen. */
+  const gom = (v: Viec): string[] | undefined => {
+    const doi = chienDoi(game.run!).filter((x) => !x.ta), ids = v.caDoi ? doi.map((x) => x.nv ?? x.id) : [];
+    for (const c of v.cung ?? []) {
+      if (ids.includes(c.id)) continue;
+      // Bạn trong chiến đội, hoặc người đã rủ đi cùng từ lần gõ trước (bị chuyện dọc đường cắt ngang): đang đi theo, khỏi tìm lại.
+      if (doi.some((x) => x.nv === c.id || x.id === c.id) || dangDiCung(game.run!).includes(c.id)) { ids.push(c.id); continue; }
+      if (!toiNguoi(c.id)) return undefined;
+      if (!game.run!.npcs[c.id]?.known && !goi(game.visit(c.id), `Làm quen ${c.ten}`)) return undefined;
+      out.push(`${c.ten} đi cùng ngươi.`);
+      game.ghiDiCung([...dangDiCung(game.run!), c.id]);
+      ids.push(c.id);
+    }
+    return ids;
+  };
+  /** Săn (bằng được): gom người đi cùng, tới bãi săn gần nhất có loài ấy (ưu tiên con vừa vòng kế khi ở bình cảnh) rồi săn. */
+  const sanViec = (v: Viec, ta: string): boolean => {
+    const w = game.world, loai = v.thu ? loaiThu(v.thu.id) : undefined;
+    const ids = v.cung?.length || v.caDoi ? gom(v) : [];
+    if (!ids) return false;
+    const run = game.run!, fit = loai && atPeak(run) ? fitCap(run) : undefined;
+    const noi = (fit ? noiSan(run, w, loai, fit) : undefined) ?? noiSan(run, w, loai);
+    if (!noi) { out.push(`${ta}: không được. Không tìm thấy bãi săn nào ${loai ? `có ${loai.ten} ` : ''}mà đường đi vừa sức ngươi.`); return false; }
+    if (!toiNoi(noi, `Đi tới ${w.place(noi).name}, ${loai ? `nơi có ${loai.ten}` : 'nơi có hồn thú'}`)) return false;
+    if (!loai && !ids.length) return goi(game.hunt(!!v.vua), ta);
+    return goi(game.sanLenh(loai?.id, ids), ta);
+  };
+  /** Nhờ dẫn săn: Giáo Hoàng (là đệ tử), trưởng lão tông mình, hay thầy học viện đang học; tới chỗ người ấy rồi nhờ. */
+  const nhoViec = (v: Viec, ta: string): boolean => {
+    const run = game.run!, w = game.world, n = v.thay ? run.npcs[v.thay.id] : undefined;
+    const ai: NguoiDan = n?.id === 'nv.bi_bi_dong' ? 'giao_hoang' : n && run.tong && n.faction === run.tong.fac ? 'truong_lao' : n ? 'thay' : v.dan ?? 'thay';
+    const thayId = (ai === 'thay' || ai === 'truong_lao') && n ? n.id : undefined, noi = noiNhoSan(run, w, ai, thayId);
+    if (noi.block || !noi.place) { out.push(`${ta}: không được. ${noi.block ?? ''}`.trim()); return false; }
+    if (!toiNoi(noi.place, `Đi tới ${w.place(noi.place).name} gặp ${n?.name ?? TEN_DAN[ai]}`)) return false;
+    return goi(game.nhoSan(ai, v.thu!.id, v.nam, v.huong, thayId), ta);
+  };
+  /** Mua (bằng được): chỗ này không bán hay hết hàng thì tới tiệm gần nhất còn hàng; mua đủ số lượng nếu còn hàng, còn tiền. */
+  const muaViec = (v: Viec, ta: string): boolean => {
+    const id = v.doi!.id, ten = v.doi!.ten, so = v.so ?? 1, w = game.world;
+    if (!isHonSu()) return goi(game.mua(id), ta);
+    const hang = (place: string) => hangAt(game.run!, w, place).flatMap((t) => t.hang).find((h) => h.item.id === id && h.con > 0);
+    if (!hang(game.run!.place)) {
+      const run = game.run!, here = w.place(run.place), chim = (pid: string) => Math.hypot(w.place(pid).x - here.x, w.place(pid).y - here.y);
+      const noi = w.def.places.filter((p) => tiemAt(w, p.id).length && hang(p.id)).sort((a, b) => chim(a.id) - chim(b.id)).slice(0, 12)
+        .map((p) => ({ id: p.id, plan: travelPlan(run, w, p.id, true) })).filter((x) => !x.plan.block).sort((a, b) => a.plan.years - b.plan.years)[0];
+      if (!noi) { out.push(`${ta}: không được. Không tìm thấy tiệm nào còn bán ${ten}.`); return false; }
+      const h = hang(noi.id)!;
+      if (run.player.stones < h.gia) { out.push(`${ta}: không được. ${ten} ở ${w.place(noi.id).name} giá ${h.gia.toLocaleString('vi-VN')} kim hồn tệ, ngươi không đủ tiền.`); return false; }
+      if (!toiNoi(noi.id, `Đi tới ${w.place(noi.id).name}, nơi có bán ${ten}`)) return false;
+    }
+    let da = 0;
+    for (; da < so && game.mua(id); da++);
+    if (!da) return goi(false, ta);
+    out.push(da < so ? `Mua được ${da}/${so} ${ten}. ${game.message ?? ''}`.trim() : `${ta}.`);
+    return true;
+  };
   for (let i = 0; i < list.length; i++) {
     const v = list[i], id = v.doi?.id ?? '', ta = taViec(v);
     let ok = true;
@@ -213,7 +352,8 @@ export function lamViec(game: Game, list: Viec[]): string[] {
       case 'giai_doc': ok = toiNguoi(id) && goi(game.giaiDoc(id), ta); break;
       case 'tu_luyen': ok = goi(game.cultivate(v.so ?? 1), taViec({ ...v, so: v.so ?? 1 })); break;
       case 'tinh_duong': ok = goi(game.rest(v.so ?? 1), taViec({ ...v, so: v.so ?? 1 })); break;
-      case 'san': ok = goi(game.hunt(!!v.vua), ta); break;
+      case 'san': ok = sanViec(v, ta); break;
+      case 'nho_san': ok = nhoViec(v, ta); break;
       case 'do_xet': ok = goi(game.explore(), ta); break;
       case 'nhap_hoc':
         if (v.doi && game.run!.place !== id) ok = diToi(id, `Đi tới ${v.doi.ten}`) && !catNgang();
@@ -225,10 +365,15 @@ export function lamViec(game: Game, list: Viec[]): string[] {
         break;
       case 'hap_thu': ok = goi(game.absorb(true), ta); break;
       case 'bo_vong': ok = goi(game.absorb(false), ta); break;
-      case 'mua': ok = goi(game.mua(id), ta); break;
+      case 'mua': ok = muaViec(v, ta); break;
       case 'dung': ok = goi(game.useItem(id), ta); break;
     }
-    if (!ok) { if (i < list.length - 1) out.push('Dừng, các việc sau chưa làm.'); break; }
+    if (!ok) {
+      // Bị trận, chuyện dọc đường cắt ngang giữa việc: xong việc ấy thì gõ lại, đi tiếp từ chỗ đang đứng.
+      if (game.run?.battle || game.run?.active) out.push('Xong việc này thì gõ lại lệnh để làm tiếp.');
+      else if (i < list.length - 1) out.push('Dừng, các việc sau chưa làm.');
+      break;
+    }
     const d = dung();
     if (d !== undefined) {
       if (d) out.push(d);
@@ -240,4 +385,4 @@ export function lamViec(game: Game, list: Viec[]): string[] {
 }
 
 /** Câu mẫu gợi ý khi không hiểu. */
-export const MAU = ['Đi đến Nặc Đinh Thành', 'Tìm Tiểu Vũ và làm quen', 'Tu luyện 2 năm', 'Tĩnh dưỡng 3 tháng', 'Săn hồn thú', 'Dò xét quanh đây', 'Luận bàn với Đường Tam', 'Tặng quà Tiểu Vũ', 'Nhập học ở Nặc Đinh Học Viện', 'Hấp thu hồn hoàn'];
+export const MAU = ['Đi đến Nặc Đinh Thành', 'Tìm Tiểu Vũ và làm quen', 'Tu luyện 2 năm', 'Tĩnh dưỡng 3 tháng', 'Săn hồn thú', 'Đi săn Mạn Đà La Xà cùng Đường Tam, Tiểu Vũ', 'Nhờ thầy Đại Sư giúp săn Mạn Đà La Xà', 'Mua 2 Kim Sang Dược', 'Dò xét quanh đây', 'Luận bàn với Đường Tam', 'Tặng quà Tiểu Vũ', 'Nhập học ở Nặc Đinh Học Viện', 'Hấp thu hồn hoàn'];
