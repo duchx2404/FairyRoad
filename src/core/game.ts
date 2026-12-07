@@ -17,7 +17,7 @@ import { equip, equipBlock, inUse, learn, learnBlock, unequip } from './study.ts
 import { addLog, createRun, PlayerError, type Ctx, type NewRun, type NpcState, type Outcome, type RunState } from './state.ts';
 import { absorb, absorbPlan, fitBlock, fitCap, ringColor, type AbsorbPlan, type Day } from './hon_su.ts';
 import { discover, travel } from './travel.ts';
-import { choRoiDoi, daiTaiDanh, daiTaiInfo, moiBlock, moiVaoDoi, nhapHoc, nhapHocInfo, thaySan, thaySanInfo, thoiHoc, type DaiTai, type NhapHoc, type ThaySan } from './hoc_vien.ts';
+import { choRoiDoi, daiTaiDanh, daiTaiInfo, diHoc, diHocInfo, moiBlock, moiVaoDoi, nhapHoc, nhapHocInfo, thaySan, thaySanInfo, thoiHoc, type DaiTai, type DiHoc, type NhapHoc, type ThaySan } from './hoc_vien.ts';
 import type { Huong } from '../data/hon_su/kieu.ts';
 import { banCot, banCotBlock, dangMac, hacCot, hangAt, mac, macBlock, mua, muaCot, thao, type CotBan } from './cho.ts';
 import { roundTien } from './tien.ts';
@@ -322,6 +322,13 @@ export class Game {
   }
   nhapHoc(cong = false): boolean {
     return this.act((c) => nhapHoc(c, cong));
+  }
+  /** Thư tiến cử đi học sơ cấp ở thôn quê nhà, sau lễ thức tỉnh. */
+  diHocInfo(): DiHoc | undefined {
+    return this.run && diHocInfo(this.run, this.world);
+  }
+  diHoc(cach: 'cong' | 'phi' | 'khong'): boolean {
+    return this.act((c) => diHoc(c, cach));
   }
   thoiHoc(): boolean {
     return this.act(thoiHoc);

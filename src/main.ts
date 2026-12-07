@@ -391,6 +391,7 @@ const acts: Record<string, (arg: string) => void> = {
   nohunt: () => render(),
   huntfit: () => void game.hunt(true),
   hvvao: (cong) => void game.nhapHoc(cong === 'cong'),
+  dihoc: (cach) => void game.diHoc(cach === 'phi' ? 'phi' : cach === 'khong' ? 'khong' : 'cong'),
   hvthoi: () => void game.thoiHoc(),
   thaysan: () => {
     const [loai, huong] = ($('thay_loai') as HTMLSelectElement).value.split('|');

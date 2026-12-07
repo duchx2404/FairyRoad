@@ -5,13 +5,16 @@
 // Số liệu (tuổi, cấp, học phí, tốc tu, hạn vắng, sức học viên, chu kỳ Đại tái) là đề xuất, đo lại bằng bot.
 import { honThuUnits, humanFoes, npcUnit, startBattle } from './battle.ts';
 import { meet } from './npc.ts';
-import { doiTruyen, loTraoGiai, lopTruyen, moiTruyenBlock, taGiu } from './truyen.ts';
+import { doiTruyen, loTraoGiai, lopTruyen, moiTruyenBlock, nvId, taGiu } from './truyen.ts';
+import { diNhanh } from './cho.ts';
+import { flyRealm } from './hon_cot.ts';
+import { discover } from './travel.ts';
 import type { BattleEnd, Unit } from './battle-types.ts';
 import { passTime } from './cultivation.ts';
 import { fitCap, realmToNam, ringLimit } from './hon_su.ts';
 import { keyed } from './rng.ts';
 import { addLog, age, hsPos, PlayerError, type Ctx, type NpcState, type RunState } from './state.ts';
-import type { FactionDef, World } from './world.ts';
+import { travelYears, type FactionDef, type Route, type World } from './world.ts';
 import { HON_THU } from '../data/hon_su/hon_thu.ts';
 import type { HonThuDef, Huong } from '../data/hon_su/kieu.ts';
 import { hsLevel } from '../data/realms.ts';
@@ -128,6 +131,67 @@ export function nhapHoc(ctx: Ctx, cong: boolean): void {
     'Ở trường thì tu luyện nhanh hơn và nhờ thầy đưa đi săn hồn hoàn được. Đi xa bao lâu cũng vẫn giữ tên trong sổ học viên.'], changes: [], items: [] };
   addLog(ctx, `Vào học ${ten} (${TEN_BAC[bac]}${cong ? ', công độc sinh' : ''}).`, 'mark');
 }
+
+// ---------- Thư tiến cử đi học sơ cấp ----------
+// User 2026-12-07: thức tỉnh ở thôn nhỏ thì phải có chuyện đi học sơ cấp (vd Thánh Hồn Thôn: làm công độc sinh ở Nặc Đinh,
+// như Đường Tam). Chấp sự làm lễ thức tỉnh để lại thư tiến cử vào học viện sơ cấp gần nhất; đi đường có người dẫn,
+// không gặp chuyện giữa đường. Từ chối thì thôi; quá tuổi sơ cấp, đã vào học, rời thôn thì không còn.
+
+export interface DiHoc {
+  d: HocVienDef;
+  route: Route;
+  years: number;
+  /** Chấp sự làm lễ thức tỉnh (Thánh Hồn Thôn năm 1000: Tố Vân Đào). */
+  chapSu?: string;
+  phi: number;
+  block?: string;
+  congBlock?: string;
+}
+/** Thư tiến cử ở thôn quê nhà, sau lễ thức tỉnh; undefined nếu không có. */
+export function diHocInfo(run: RunState, world: World): DiHoc | undefined {
+  const p = run.player;
+  if (!p.hs || run.hv || run.place !== run.home || world.place(run.home).kind !== 'thon') return undefined;
+  if (run.flags.di_hoc_khong || run.flags.hoc_vien || run.flags.tot_nghiep_1 || age(run) >= TUOI_VAO[1][1]) return undefined;
+  // Không có chút hồn lực nào thì chấp sự không tiến cử (học viện chỉ nhận hồn sư).
+  if (p.realm === 0 && p.progress <= 0) return undefined;
+  const best = world.def.places.map((x) => hocVienAt(world, x.id)).filter((d): d is HocVienDef => !!d && d.tu === 1)
+    .map((d) => ({ d, route: world.route(run.place, d.place, 99, () => true) })).filter((x): x is { d: HocVienDef; route: Route } => !!x.route)
+    .sort((a, b) => a.route.len - b.route.len)[0];
+  if (!best) return undefined;
+  // Điều kiện nhập học tính như khi đã đứng ở học viện.
+  const vao = nhapHocInfo({ ...run, place: best.d.place }, world);
+  if (!vao) return undefined;
+  const tvd = run.npcs[nvId('to_van_dao')];
+  const chapSu = tvd?.alive && run.year < 1000.25 && world.place(run.home).name === 'Thánh Hồn Thôn' ? tvd.name : undefined;
+  return {
+    d: best.d, route: best.route, years: travelYears(best.route.len, flyRealm(p)) / diNhanh(p), phi: vao.phi,
+    ...(chapSu && { chapSu }), ...(vao.block && { block: vao.block }), ...(vao.congBlock && { congBlock: vao.congBlock }),
+  };
+}
+/** Cầm thư tiến cử đi học (công độc sinh hoặc đóng học phí), hoặc ở nhà tự tu. */
+export function diHoc(ctx: Ctx, cach: 'cong' | 'phi' | 'khong'): void {
+  const { run, world } = ctx, info = diHocInfo(run, world);
+  if (!info) throw new PlayerError('Không có thư tiến cử nào.');
+  const ten = info.d.fac.name;
+  if (cach === 'khong') {
+    run.flags.di_hoc_khong = true;
+    ctx.outcome = { title: 'Thư tiến cử', choice: 'Ở nhà tự tu', result: 'success', text: [`Ngươi cất lá thư tiến cử vào ${ten} xuống đáy rương. Ở nhà, ngươi tự mình tu luyện.`], changes: [], items: [] };
+    addLog(ctx, `Không đi học ở ${ten}, ở nhà tự tu.`);
+    return;
+  }
+  const why = cach === 'cong' ? info.congBlock : info.block;
+  if (why) throw new PlayerError(why);
+  const from = world.place(run.place).name;
+  passTime(ctx, info.years);
+  if (run.dead) return;
+  for (const id of info.route.path) discover(run, world, id);
+  run.place = info.d.place;
+  nhapHoc(ctx, cach === 'cong');
+  ctx.outcome?.text.unshift(`Ngươi cầm thư tiến cử rời ${from}, đi ${thoiGian(info.years)} đường mới tới ${world.place(info.d.place).name}.`);
+}
+/** Thời gian đi đường đọc được: ngày, tháng, năm. */
+export const thoiGian = (y: number): string =>
+  y < 1 / 12 ? `${Math.max(1, Math.round(y * 365))} ngày` : y < 1 ? `${Math.round(y * 12)} tháng` : `${(Math.round(y * 10) / 10).toLocaleString('vi-VN')} năm`;
 
 export function thoiHoc(ctx: Ctx): void {
   const { run, world } = ctx, hv = run.hv;

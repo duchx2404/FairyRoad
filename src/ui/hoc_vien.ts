@@ -1,6 +1,6 @@
 // Giao diện học viện (thế giới hồn sư, đợt H5c): nhập học, thầy dẫn săn, bảng xếp hạng, chiến đội, Đại tái.
 import type { Game } from '../core/game.ts';
-import { chienDoi, DAI_TAI_TUOI, DOI, HOC_BONG, HOC_PHI, hocVienAt, THAY_SAN_TIME, TEN_BAC, TUOI_RA, VONG, xepHang } from '../core/hoc_vien.ts';
+import { chienDoi, DAI_TAI_TUOI, DOI, HOC_BONG, HOC_PHI, hocVienAt, THAY_SAN_TIME, TEN_BAC, thoiGian, TUOI_RA, VONG, xepHang } from '../core/hoc_vien.ts';
 import { ringLimit } from '../core/hon_su.ts';
 import { age, type RunState } from '../core/state.ts';
 import { TEN_HUONG, type HonThuDef } from '../data/hon_su/kieu.ts';
@@ -15,7 +15,7 @@ export function hocVienSection(game: Game, run: RunState): string {
   if (hv && hv.place !== run.place) {
     return `<section><h2>Học viện</h2><p>Ngươi đang học ${TEN_BAC[hv.bac]} ở <b>${esc(world.place(hv.place).name)}</b>.</p><p class="sub">Rời trường từ ${season(hv.seen)}. Vắng bao lâu cũng giữ tên; về trường thì tu nhanh hơn và nhờ thầy được.</p></section>`;
   }
-  if (!d) return '';
+  if (!d) return hv ? '' : diHocSection(game);
   if (!hv) {
     const info = game.nhapHocInfo();
     if (!info) return '';
@@ -33,6 +33,23 @@ export function hocVienSection(game: Game, run: RunState): string {
   s += thaySection(game, run);
   s += xepHangSection(game, run);
   return s;
+}
+
+/** Thư tiến cử ở thôn quê nhà sau lễ thức tỉnh: đi học sơ cấp gần nhất (công độc sinh hoặc đóng học phí), hoặc ở nhà. */
+function diHocSection(game: Game): string {
+  const t = game.diHocInfo();
+  if (!t) return '';
+  const world = game.world, noi = world.place(t.d.place), ai = t.chapSu ? `Chấp sự Võ Hồn Điện ${esc(t.chapSu)}` : 'Chấp sự Võ Hồn Điện';
+  const nuoc = world.regionName(noi.region);
+  let s = `<section><h2>Thư tiến cử đi học</h2><p>${ai} làm lễ thức tỉnh xong, để lại cho ngươi một lá thư tiến cử vào <b>${esc(t.d.fac.name)}</b>${nuoc ? ` (${esc(nuoc)})` : ''}, cách ${fmt(t.route.len)} dặm, đi chừng ${esc(thoiGian(t.years))}.</p>`;
+  s += `<p class="sub">Trẻ nhà nghèo có hồn lực được làm công độc sinh: không mất học phí, đổi lại làm việc vặt trong trường, tu chậm hơn người đóng học phí một chút. Ở trường tu nhanh hơn ở nhà, có thầy dẫn đi săn hồn hoàn.</p>`;
+  s += btn('dihoc', 'Đi làm công độc sinh', !!t.congBlock, !t.congBlock, 'cong', t.congBlock);
+  s += btn('dihoc', `Đóng học phí vào học (${HOC_PHI[1]} kim hồn tệ một năm)`, !!t.block, false, 'phi', t.block);
+  s += btn('dihoc', 'Ở nhà tự tu', false, false, 'khong');
+  // Lý do chung (tuổi, cấp...) nằm ở congBlock; còn lại chỉ là thiếu học phí.
+  if (t.congBlock) s += `<p class="sub">${esc(t.congBlock)}</p>`;
+  else if (t.block) s += `<p class="sub">Đóng học phí: ${esc(t.block)}</p>`;
+  return `${s}</section>`;
 }
 
 function thaySection(game: Game, run: RunState): string {

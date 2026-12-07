@@ -76,6 +76,45 @@ test('nhập học sơ cấp: đóng học phí, có cờ cho sự kiện, tu �
   assert.equal(c.run!.player.stones, 0);
 });
 
+test('thư tiến cử: thức tỉnh ở Thánh Hồn Thôn thì Tố Vân Đào tiến cử làm công độc sinh ở Nặc Đinh; đi đường thật rồi nhập học', () => {
+  const THT = named('Thánh Hồn Thôn').id;
+  const g = gameAt(THT, { stones: 2, setup: (run) => { run.home = THT; } });
+  const t = g.diHocInfo()!;
+  assert.ok(t, 'phải có thư tiến cử');
+  assert.equal(t.d.place, ND);
+  assert.equal(t.chapSu, 'Tố Vân Đào');
+  assert.equal(t.congBlock, undefined);
+  assert.match(t.block ?? '', /Học phí/, 'nhà nông 2 kim không đủ học phí, vẫn làm công độc sinh được');
+  const y0 = g.run!.year;
+  assert.ok(g.diHoc('cong'), g.message);
+  const run = g.run!;
+  assert.deepEqual([run.place, run.hv?.place, run.hv?.cong, run.map[ND]], [ND, ND, true, 'den']);
+  assert.ok(run.year - y0 >= t.years, 'mất thời gian đi đường');
+  assert.match(g.outcome!.text[0], /rời Thánh Hồn Thôn/);
+  assert.equal(g.diHocInfo(), undefined, 'đã vào học thì hết thư');
+});
+
+test('thư tiến cử: chỉ ở thôn quê nhà, có hồn lực, dưới 12 tuổi; thôn xa thì tới học viện sơ cấp gần nhất; từ chối thì thôi', () => {
+  const CD = named('Cẩm Điền Thôn').id, THT = named('Thánh Hồn Thôn').id;
+  const xa = gameAt(CD, { setup: (run) => { run.home = CD; } });
+  assert.equal(xa.diHocInfo()?.d.fac.name, 'Cổ Tân Học Viện');
+  assert.equal(xa.diHocInfo()?.chapSu, undefined);
+  assert.ok(xa.diHoc('phi'), xa.message);
+  assert.deepEqual([xa.run!.hv?.cong, xa.run!.player.stones], [undefined, 90]);
+  const khong = gameAt(THT, { setup: (run) => { run.home = THT; } });
+  assert.ok(khong.diHoc('khong'), khong.message);
+  assert.deepEqual([khong.run!.place, khong.diHocInfo()], [THT, undefined]);
+  // Không phải quê nhà, quê không phải thôn, quá tuổi, không có chút hồn lực nào: không có thư.
+  assert.equal(gameAt(THT, { setup: (run) => { run.home = CD; } }).diHocInfo(), undefined);
+  assert.equal(gameAt(ND, { setup: (run) => { run.home = ND; } }).diHocInfo(), undefined);
+  assert.equal(gameAt(THT, { tuoi: 12, setup: (run) => { run.home = THT; } }).diHocInfo(), undefined);
+  assert.equal(gameAt(THT, { setup: (run) => { run.home = THT; Object.assign(run.player, hsPos(0)); } }).diHocInfo(), undefined);
+  // Hồn lực chưa tới cấp 1: vẫn có thư nhưng chưa đi được, có lý do.
+  const non = gameAt(THT, { setup: (run) => { run.home = THT; Object.assign(run.player, hsPos(0.5)); } });
+  assert.match(non.diHocInfo()?.congBlock ?? '', /cấp tối thiểu 1/);
+  assert.ok(!non.diHoc('cong'));
+});
+
 test('vắng trường bao lâu cũng không bị xoá tên (user chốt), nhưng xa trường thì không được tu nhanh; đủ tuổi thì ra trường', () => {
   const g = gameAt(ND, { stones: 1000 });
   g.nhapHoc();
