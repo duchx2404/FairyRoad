@@ -2,7 +2,7 @@
 import type { Game } from '../core/game.ts';
 import type { NpcState, RunState } from '../core/state.ts';
 import { voHon } from '../core/thuc_tinh.ts';
-import { nvOf, TUOI_DOI, XEM_TIME } from '../core/truyen.ts';
+import { HAI_THAN_TIME, nvOf, TUOI_DOI, XEM_TIME } from '../core/truyen.ts';
 import { btn, esc, num, years } from './html.ts';
 import { realmName } from '../data/realms.ts';
 import { HAI_TIME, HEO, TT } from '../core/tien_thao.ts';
@@ -132,7 +132,7 @@ function haiThanSection(game: Game): string {
   }
   const info = game.haiThanInfo();
   if (!info) return '';
-  return `<section><h2>Truyền thừa Hải Thần</h2><p>Đại cung phụng Ba Tắc Tây đang chờ người kế thừa Hải Thần. Chỉ một người được nhận.</p>${btn('haithan', `Xin nhận truyền thừa (${years(XEM_TIME)})`, !!info.block, !info.block, '', info.block)}${info.block ? `<p class="sub">${esc(info.block)}</p>` : ''}</section>`;
+  return `<section><h2>Truyền thừa Hải Thần</h2><p>Đại cung phụng Ba Tắc Tây đang chờ người kế thừa Hải Thần. Chỉ một người được nhận.</p>${btn('haithan', `Xin nhận truyền thừa (${years(HAI_THAN_TIME)})`, !!info.block, !info.block, '', info.block)}${info.block ? `<p class="sub">${esc(info.block)}</p>` : ''}</section>`;
 }
 
 /** Bề ngoài và võ hồn của nhân vật truyện (võ hồn chỉ khi đã biết mặt và không giấu thân phận). */

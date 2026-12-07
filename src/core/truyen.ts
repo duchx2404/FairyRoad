@@ -282,8 +282,10 @@ export function mocTai(run: RunState, place: string): MocDef[] {
   return MOC.filter((m) => m.xem && m.noi.includes(place) && run.year >= m.nam && run.year < denAt(m) && !run.truyen?.xem.includes(m.id) && xayRa(run, m, run.year));
 }
 
-/** Thời gian đứng xem một chuyện lớn. */
-export const XEM_TIME = 1 / 12;
+/** Thời gian đứng xem một chuyện lớn: một ngày (user 2026-12-07; năm 360 ngày như the_chat.ts NGAY_NAM). */
+export const XEM_TIME = 1 / 360;
+/** Thời gian xin nhận truyền thừa Hải Thần (trước dùng chung XEM_TIME, giữ một tháng). */
+export const HAI_THAN_TIME = 1 / 12;
 
 /** Kiểm tra trước khi để thời gian trôi; trả mốc. */
 export function mocXem(run: RunState, id: string): MocDef {
