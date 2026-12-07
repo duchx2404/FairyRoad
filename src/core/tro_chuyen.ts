@@ -7,9 +7,9 @@ import { addAffinity } from './npc.ts';
 import { keyed } from './rng.ts';
 import { PlayerError, type Ctx, type NpcState, type RunState } from './state.ts';
 import { voHon, xuatThanName } from './thuc_tinh.ts';
-import { nvOf } from './truyen.ts';
+import { chuyenDaQua, nvOf } from './truyen.ts';
 import type { World } from './world.ts';
-import { TINH_CACH } from '../data/hon_su/tinh_cach.ts';
+import { TIEU_SU, TINH_CACH } from '../data/hon_su/tinh_cach.ts';
 import { ORIGINS } from '../data/origins.ts';
 import { isHonSu, realmName } from '../data/realms.ts';
 
@@ -91,6 +91,9 @@ export function heThongNv(run: RunState, world: World, n: NpcState, hon?: HonANg
   const xt = p.origin.startsWith('hs:') ? xuatThanName(p.origin.slice(3), p.hs?.toc) : ORIGINS[p.origin]?.name;
   const vhTa = p.hs && !p.hs.chuaThuc ? voHon(p.hs.vh)?.ten : undefined;
   const hc = Math.round(n.affinity), qh = quanHe(n);
+  // Đời mình theo nguyên tác (tới năm hiện tại) và chuyện trong game đã xảy ra có mình dự.
+  const ma = d?.id ?? n.id, su = (TIEU_SU[ma] ?? []).filter((x) => typeof x === 'string' || run.year >= x[0]).map((x) => (typeof x === 'string' ? x : x[1]));
+  const da = chuyenDaQua(run, ma);
   return [
     `Ngươi đóng vai ${n.name} trong một game nhập vai ${hs ? 'thế giới Đấu La Đại Lục (hồn sư, võ hồn, hồn hoàn)' : 'tu tiên'}. Chỉ nói và làm như ${n.name}; không bao giờ nhận mình là AI, không bình luận ngoài vai.`,
     '',
@@ -102,8 +105,11 @@ export function heThongNv(run: RunState, world: World, n: NpcState, hon?: HonANg
     d || tc ? `- Là nhân vật trong truyện Đấu La Đại Lục.` : '',
     `- Tính cách: ${tinh}`,
     tc?.noi ? `- Cách nói: ${tc.noi}` : '',
+    `- Năm hiện tại: ${Math.floor(run.year)} (lịch game; Đường Tam sinh năm 994).`,
+    su.length ? `- ĐỜI MÌNH (${n.name} biết rõ, trả lời đúng theo đây khi được hỏi, không bịa khác): ${su.join(' ')}` : '',
+    da.length ? `- CHUYỆN ĐÃ QUA CÓ ${n.name.toUpperCase()} DỰ: ${da.join(' ')}` : '',
     n.giau ? `- Người ngoài đang thấy ${n.name} là: ${n.giau}. Phải giữ đúng vỏ bọc này.` : '',
-    tc?.kin ? `- ĐIỀU GIỮ KÍN (biết nhưng tuyệt đối không nói ra, không ám chỉ, kể cả khi bị hỏi thẳng; chỉ chối hoặc lảng đi): ${tc.kin}` : '',
+    tc?.kin ? `- ĐIỀU GIỮ KÍN (biết nhưng không nói ra với người ngoài, kể cả khi bị hỏi thẳng; chỉ chối, lảng đi, hoặc nói tránh như hướng dẫn): ${tc.kin}. Những phần khác của đời mình thì kể được.` : '',
     '',
     'NGƯỜI ĐANG NÓI CHUYỆN VỚI NGƯƠI (người chơi):',
     `- ${p.name}, ${p.gender === 'nu' ? 'nữ' : 'nam'}, ${tuoi(run, p.born)} tuổi; ${hs ? (p.hs?.chuaThuc ? 'chưa thức tỉnh võ hồn' : `hồn lực ${realmName(p.realm, p.stage)}${vhTa ? `, võ hồn ${vhTa}` : ''}`) : `cảnh giới ${realmName(p.realm, p.stage)}`}${xt ? `; xuất thân: ${xt.toLowerCase()}` : ''}.`,
@@ -117,6 +123,7 @@ export function heThongNv(run: RunState, world: World, n: NpcState, hon?: HonANg
     '- Xưng hô kiểu truyện kiếm hiệp, tiên hiệp, hợp tuổi và vai vế: ta – ngươi, huynh – đệ, tỷ – muội, ca, tiền bối – vãn bối, lão phu, bản tọa, sư phụ – đồ nhi… Tuyệt đối không dùng "mình", "tớ", "cậu", "bạn", "tôi", "anh", "em".',
     '- Trả lời ngắn như nói chuyện thật: 1 đến 4 câu. Chỉ viết tiếng Việt chữ Quốc ngữ, tên riêng âm Hán Việt; không chữ Hán, không bính âm.',
     '- Chỉ nói điều nhân vật này có thể biết ở thời điểm hiện tại; không đoán trước chuyện tương lai trong truyện.',
+    '- Câu trả lời cũ trong cuộc trò chuyện mà trái với ĐỜI MÌNH thì lần này nói lại cho đúng (có thể bảo lúc trước nói chưa rõ).',
     '- Không hứa tặng đồ, tiền, sách, hồn cốt, không nhận dạy hay dẫn đi săn ngay trong lời nói, không tự đi theo người chơi: những việc ấy chỉ xảy ra qua hành động trong game. Có thể nói là sẽ cân nhắc.',
     '',
     'TRẢ VỀ JSON: {"cu_chi": lời kể ngắn ngôi thứ ba về nét mặt hay cử chỉ của nhân vật (có thể rỗng), "loi": câu nói của nhân vật, "hao_cam": số nguyên từ -10 đến 3 là hảo cảm thay đổi sau câu của người chơi (lễ độ, chân thành, quan tâm, hợp ý: +1 đến +3; bình thường: 0; vô lễ, xúc phạm, đe dọa, nhắc điều nhân vật ghét: âm)}.',

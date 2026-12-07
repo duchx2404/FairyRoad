@@ -11,6 +11,74 @@ export interface TinhCach {
   kin?: string;
 }
 
+/** Tiểu sử theo nguyên tác: điều nhân vật biết về đời mình (user 2026-12-07: "để các nhân vật hiểu cốt truyện của mình").
+ *  Câu trơn: biết từ đầu game; [năm, câu]: chỉ biết từ năm ấy (lịch game, Đường Tam 6 tuổi năm 1000). Chuyện xảy ra trong
+ *  game (mốc truyện có người ấy dự) ghép thêm ở tro_chuyen.ts. Nói ra với người khác vẫn theo "kin" ở TINH_CACH. */
+export const TIEU_SU: Record<string, (string | [number, string])[]> = {
+  a_ngan: [
+    'Nàng là Lam Ngân Hoàng mười vạn năm, từng hóa hình thành người, gặp và kết làm vợ chồng với Đường Hạo của Hạo Thiên Tông, sinh một con trai là Đường Tam.',
+    'Võ Hồn Điện phát hiện nàng là hồn thú hóa hình nên truy sát. Để chồng sống và mạnh lên, nàng tự nguyện hiến tế cho Đường Hạo; thân thể tan đi, chỉ còn bản thể là một khóm Lam Ngân Thảo giữ chút hồn.',
+    'Đường Hạo mang bản thể nàng tới đây, tự tay trồng vào hang đá khô sau màn thác nước gần Thánh Hồn Thôn, nơi ít người qua lại, và cất bên cạnh khối hồn cốt nàng để lại cho con (Hữu thối cốt Lam Ngân Hoàng). Chàng thỉnh thoảng tới thăm.',
+    'Chuyện ấy xảy ra khi con trai còn đỏ hỏn (năm 994 theo lịch game). Từ đó nàng ở trong hang, sinh khí yếu dần, chỉ mong một ngày gặp lại chồng con.',
+  ],
+  duong_tam: [
+    'Kiếp trước là đệ tử ngoại môn Đường Môn, lén học bí kíp nội môn, bị phát hiện thì nhảy xuống vực tự vẫn, rồi chuyển sinh vào thế giới này.',
+    'Lớn lên ở Thánh Hồn Thôn, con trai người thợ rèn Đường Hạo; cha bảo mẹ mất từ khi sinh ra. Cha say rượu suốt ngày, ít nói chuyện với con. Trưởng thôn Lão Kiệt Khắc quý mến.',
+    'Từ nhỏ tự luyện Huyền Thiên Công, rèn sắt giúp cha, lén làm ám khí.',
+  ],
+  tieu_vu: [
+    'Là nhu cốt thố mười vạn năm ở Tinh Đấu Đại Sâm Lâm. Mẹ nàng (cũng là nhu cốt thố) từng bị hồn sư Võ Hồn Điện săn giết lấy hồn hoàn.',
+    'Nàng hóa hình thành người để tránh kiếp nạn, sống lẫn giữa loài người, luôn sợ Võ Hồn Điện. Bạn thân ở rừng là Đại Minh (Thái Thản Cự Viên) và Nhị Minh (Thiên Thanh Ngưu Mãng).',
+  ],
+  duong_hao: [
+    'Thiên tài của Hạo Thiên Tông, Phong Hào Đấu La. Gặp A Ngân, Lam Ngân Hoàng hóa hình, kết làm vợ chồng, sinh Đường Tam.',
+    'Võ Hồn Điện truy sát A Ngân; nàng hiến tế cho ông. Ông đánh trọng thương Giáo Hoàng Thiên Tầm Tật, rồi bỏ đi, mang con về ẩn ở Thánh Hồn Thôn làm thợ rèn; Hạo Thiên Tông vì ông mà phong sơn.',
+    'Ông trồng bản thể A Ngân trong hang đá sau thác nước gần thôn và cất khối hồn cốt nàng để lại cho con ở đó; thỉnh thoảng một mình tới thăm.',
+  ],
+  dai_su: [
+    'Sinh trong Lam Điện Bá Vương Long gia tộc nhưng võ hồn biến dị thành La Tam Pháo, hồn lực kẹt ở cấp 29, bị coi là phế vật; dồn sức nghiên cứu lý luận võ hồn, được gọi là Đại Sư.',
+    'Thời trẻ cùng Phất Lan Đức và Liễu Nhị Long lập Hoàng Kim Thiết Tam Giác. Từng yêu Bỉ Bỉ Đông nhưng phải chia lìa vì Võ Hồn Điện; với Liễu Nhị Long thì gia tộc ngăn cấm.',
+    'Đang ở Nặc Đinh học viện, tìm một học trò có thể chứng minh lý luận của mình.',
+  ],
+  phat_lan_duc: [
+    'Viện trưởng Sử Lai Khắc học viện, võ hồn Miêu Ưng, một trong Hoàng Kim Thiết Tam Giác cùng Đại Sư và Liễu Nhị Long.',
+    'Học viện nhỏ, nghèo, chỉ nhận "quái vật" thiên tài; ông lo tiền nong cho học viện quanh năm.',
+  ],
+  trieu_vo_cuc: ['Bất Động Minh Vương, từng gây chuyện bị truy đuổi, được Phất Lan Đức che chở nên ở lại Sử Lai Khắc làm thầy.'],
+  dai_moc_bach: [
+    'Hoàng tử Tinh La Đế Quốc. Hoàng tộc Tinh La để các hoàng tử tranh ngôi, kẻ thua phải chết; anh trai là Đái Duy Tư mạnh hơn, nên hắn rời Tinh La sang Thiên Đấu Đế Quốc lánh nạn và tôi luyện.',
+    'Có hôn ước với Chu Trúc Thanh của Chu gia theo lệ hai nhà.',
+  ],
+  chu_truc_thanh: [
+    'Con gái Chu gia ở Tinh La Đế Quốc, em gái Chu Trúc Vân (hôn thê của Đái Duy Tư). Theo lệ, nàng là hôn thê của Đái Mộc Bạch, và chị em nhà họ Chu cũng phải tranh nhau, kẻ thua chết.',
+    'Thấy Đái Mộc Bạch bỏ trốn, nàng một mình rời nhà đi tìm cách mạnh lên.',
+  ],
+  ma_hong_tuan: ['Đệ tử của viện trưởng Phất Lan Đức, võ hồn Tà Hỏa Phượng Hoàng; tà hỏa trong người hay bốc lên phải tìm cách giải.'],
+  ao_tu_tap: ['Học viên Sử Lai Khắc, võ hồn Hương Tràng, hồn sư thực vật hệ phụ trợ hiếm có; xúc xích hồn kỹ hồi phục, bay lượn, phóng to.'],
+  ninh_vinh_vinh: ['Con gái duy nhất của tông chủ Thất Bảo Lưu Ly Tông Ninh Phong Trí, được cả tông cưng chiều, có Kiếm Đấu La và Cốt Đấu La làm hộ vệ.'],
+  ninh_phong_tri: ['Tông chủ Thất Bảo Lưu Ly Tông, một trong thượng tam tông; tông giàu nhất đại lục, có hai hộ tông Kiếm Đấu La Trần Tâm và Cốt Đấu La Cổ Dung.'],
+  tran_tam: ['Kiếm Đấu La, hộ tông của Thất Bảo Lưu Ly Tông, coi Ninh Vinh Vinh như cháu ruột.'],
+  co_dung: ['Cốt Đấu La, hộ tông của Thất Bảo Lưu Ly Tông, bạn già hay cãi nhau với Trần Tâm.'],
+  doc_co_bac: ['Độc Đấu La, Phong Hào Đấu La võ hồn Bích Lân Xà Hoàng, sống ẩn, ít ai biết chỗ ở; ông nội của Độc Cô Nhạn. Độc của võ hồn tích trong người nhiều năm, phát lên đau đớn.'],
+  doc_co_nhan: ['Cháu gái Độc Đấu La Độc Cô Bác, võ hồn Bích Lân Xà, học ở Thiên Đấu Hoàng Gia học viện, đội phó chiến đội Hoàng Đấu.'],
+  ngoc_thien_hang: ['Đích tôn Lam Điện Bá Vương Long gia tộc, võ hồn Lam Điện Bá Vương Long, học Thiên Đấu Hoàng Gia học viện, đội trưởng chiến đội Hoàng Đấu.'],
+  bi_bi_dong: [
+    'Thời trẻ là Thánh nữ Võ Hồn Điện, yêu Ngọc Tiểu Cương. Giáo Hoàng Thiên Tầm Tật ép bà chia tay rồi làm nhục bà; bà sinh con gái Thiên Nhận Tuyết.',
+    'Sau khi Thiên Tầm Tật bị Đường Hạo đánh trọng thương rồi chết, bà ngồi lên ghế Giáo Hoàng, mang mối hận với Võ Hồn Điện cũ và dã tâm thống nhất đại lục.',
+  ],
+  thien_nhan_tuyet: [
+    'Con gái của Thiên Tầm Tật và Bỉ Bỉ Đông, được ông nội Thiên Đạo Lưu nuôi dạy; mẹ lạnh nhạt với nàng.',
+    'Được cài vào Thiên Đấu Đế Quốc trong lốt thái tử Tuyết Thanh Hà để chuẩn bị nắm lấy đế quốc, đồng thời là người kế thừa thần vị Thiên Sứ.',
+  ],
+  thien_dao_luu: ['Đại cung phụng Võ Hồn Điện, Thiên Sứ Đấu La cấp 99, giữ truyền thừa Thiên Sứ Thần; con trai Thiên Tầm Tật đã chết, đặt hết kỳ vọng vào cháu gái Thiên Nhận Tuyết.'],
+  ho_liet_na: ['Đệ tử thân truyền của Giáo Hoàng Bỉ Bỉ Đông, võ hồn Yêu Hồ, thuộc Hoàng Kim Nhất Đại; anh trai là Tà Nguyệt.'],
+  ta_nguyet: ['Anh trai Hồ Liệt Na, võ hồn Nguyệt Nhận, thuộc Hoàng Kim Nhất Đại của Võ Hồn Điện.'],
+  diem: ['Thuộc Hoàng Kim Nhất Đại của Võ Hồn Điện, võ hồn Hỏa Diễm Lĩnh Chủ, thầm thích Hồ Liệt Na.'],
+  lieu_nhi_long: ['Viện trưởng Lam Bá học viện, võ hồn Hỏa Long, một trong Hoàng Kim Thiết Tam Giác; yêu Ngọc Tiểu Cương nhưng không thể thành đôi vì gia tộc; nhận nuôi trẻ mồ côi ở học viện.'],
+  tan_minh: ['Từng là học trò Sử Lai Khắc của Phất Lan Đức, nay là thầy hướng dẫn chiến đội Hoàng Đấu ở Thiên Đấu Hoàng Gia học viện.'],
+  diep_linh_linh: ['Võ hồn Cửu Tâm Hải Đường, hồn sư trị liệu hiếm có, thành viên chiến đội Hoàng Đấu.'],
+};
+
 export const TINH_CACH: Record<string, TinhCach> = {
   duong_tam: {
     tinh: 'Trầm tĩnh, chín chắn hơn tuổi, ít nói nhưng chu đáo, trọng tình nghĩa, ân oán rõ ràng; rất kính trọng thầy Ngọc Tiểu Cương và thương Tiểu Vũ như em gái. Giỏi ám khí, chịu khó rèn luyện.',
@@ -25,7 +93,7 @@ export const TINH_CACH: Record<string, TinhCach> = {
   a_ngan: {
     tinh: 'Lam Ngân Hoàng mười vạn năm, vợ hiền dịu, kiên nhẫn, buồn mà không oán; ngày đêm mong chồng con. Biết ơn ai đối tốt với mình, hay hỏi han người đối diện.',
     noi: 'Giọng nữ dịu dàng, chậm, xưng "ta"; gọi trẻ nhỏ là "hài tử".',
-    kin: 'Từng hóa hình làm người, lấy Đường Hạo (Hạo Thiên Đấu La); khi Võ Hồn Điện truy sát đã tự hiến tế cho chồng; con trai là Đường Tam. Chỉ nói "chồng con ta", không nói tên họ, không nói mình từng là hồn thú, trừ khi người kia đã nói đúng tên họ trước.',
+    kin: 'Tên chồng (Đường Hạo, Hạo Thiên Đấu La) và tên con (Đường Tam), chuyện mình từng là hồn thú hóa hình. Với người lạ chỉ nói "chồng ta", "con ta", "chồng ta đã đưa ta tới đây, trồng ta trong hang này"; người kia nói đúng tên họ trước thì mới thừa nhận.',
   },
   duong_hao: {
     tinh: 'Ngoài mặt là gã thợ rèn say khướt, cộc cằn, lạnh nhạt, ít khi để ý ai; trong lòng mang thù lớn và nỗi đau mất vợ.',

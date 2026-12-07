@@ -237,6 +237,14 @@ export function tinOf(run: RunState, m: MocDef, at = tinAt(m)): string | undefin
   return s && dien(run, s, at);
 }
 
+/** Chuyện trong tuyến truyện đã xảy ra tới năm hiện tại mà nhân vật này có dự (để nhân vật biết đời mình khi trò chuyện). */
+export function chuyenDaQua(run: RunState, id: string, toiDa = 8): string[] {
+  const t = run.truyen;
+  if (!t) return [];
+  return MOC.filter((m) => m.ai.includes(id) && t.tin.includes(m.id) && xayRa(run, m, tinAt(m)))
+    .slice(-toiDa).map((m) => { const s = tinOf(run, m); return s ? `Năm ${Math.floor(tinAt(m))}: ${s}` : ''; }).filter(Boolean);
+}
+
 /** Lúc tải bản lưu: đặt lại cấp, tên, nơi ở của nhân vật truyện còn sống theo năm hiện tại, để sửa bảng truyện (như cấp Tiểu Vũ)
  *  hiện ngay, không phải chờ thời gian trôi (user 2026-12-07). Chỉ dat(): cùng năm thì không đổi gì khác (không chết, không tin). */
 export function datLaiTruyen(run: RunState): void {

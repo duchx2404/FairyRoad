@@ -73,6 +73,11 @@ test('hồ sơ đóng vai: tính cách nguyên tác, điều giữ kín, luật 
   assert.match(s, /nhu cốt thố mười vạn năm/);
   assert.match(s, /ĐIỀU GIỮ KÍN/);
   assert.match(s, /không dùng "mình", "tớ", "cậu"/);
+  assert.match(s, /ĐỜI MÌNH[^\n]*Tinh Đấu Đại Sâm Lâm/);
+  // Chuyện trong game đã qua có mình dự: sang năm 1001, Tiểu Vũ biết chuyện ở Nặc Đinh với Đường Tam.
+  run.year = 1001.5;
+  run.truyen!.tin.push('nac_dinh');
+  assert.match(heThongNv(run, W, run.npcs[TV]), /CHUYỆN ĐÃ QUA/);
   // Đường Hạo đang giấu thân phận: hồ sơ nói vỏ bọc người ngoài thấy.
   const dh = run.npcs[nvId('duong_hao')];
   if (dh?.giau) assert.match(heThongNv(run, W, dh), /Phải giữ đúng vỏ bọc/);
@@ -97,6 +102,8 @@ test('hồn A Ngân: tìm thấy sau thác thì nói chuyện được bằng th
   const s = heThong(g.run!, W, A_NGAN)!;
   assert.match(s, /thần niệm/);
   assert.match(s, /Đường Hạo/); // trong phần giữ kín
+  // Biết đời mình: Đường Hạo trồng bản thể nàng trong hang sau thác (user 2026-12-07).
+  assert.match(s, /ĐỜI MÌNH[^\n]*trồng vào hang đá khô sau màn thác nước/);
   assert.equal(lenhTroChuyen(g.run!, 'Trò chuyện với A Ngân: nàng là ai?')!.id, A_NGAN);
   assert.equal(g.troChuyen(A_NGAN, 'Nàng là ai?', { loi: 'Ta là A Ngân.', haoCam: 3 }), 0);
   assert.equal(g.run!.troChuyen![A_NGAN].length, 2);
