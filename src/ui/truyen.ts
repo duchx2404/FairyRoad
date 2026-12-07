@@ -5,7 +5,7 @@ import { voHon } from '../core/thuc_tinh.ts';
 import { HAI_THAN_TIME, nvOf, TUOI_DOI, XEM_TIME } from '../core/truyen.ts';
 import { btn, esc, num, years } from './html.ts';
 import { realmName } from '../data/realms.ts';
-import { HAI_TIME, HEO, TT } from '../core/tien_thao.ts';
+import { HEO, TT } from '../core/tien_thao.ts';
 import { A_NGAN_HOI, type ANganViec } from '../core/hoa_hinh.ts';
 import { KHAO, KHAO_TV, QUANG, thanHoa } from '../core/hai_than.ts';
 import { CAM_HOA_THO, CAM_HOA_THUONG, CAM_HOA_TIME, LA_SAT_HAN, NGHE_TIME } from '../core/la_sat.ts';
@@ -35,7 +35,7 @@ function laSatSection(game: Game, run: RunState): string {
     <p><b>Cảm hóa.</b> Ở bên bà ${years(CAM_HOA_TIME)}, hút dần La Sát chi khí sang người mình. Không đánh, nhưng thương thế ${CAM_HOA_THUONG}, mất ${CAM_HOA_THO} năm thọ. Cần hảo cảm của bà 100.</p>${btn('lasat', 'Cảm hóa Bỉ Bỉ Đông', !!cam.block, !cam.block, 'cam_hoa', cam.block)}${cam.block && !cam.block.startsWith('Đang') ? `<p class="sub">${esc(cam.block)}</p>` : ''}
     <p><b>Vào thức hải.</b> Đốt Hóa Sát Thảo trấn sát khí, một mình đánh La Sát thần niệm. Chỉ một lần; thua không chết nhưng thần niệm nuốt hẳn tâm trí bà.</p>${btn('lasat', 'Vào thức hải', !!vao.block, false, 'vao', vao.block)}${vao.block && !vao.block.startsWith('Đang') ? `<p class="sub">${esc(vao.block)}</p>` : ''}</section>`;
   const hs = game.hoaSatInfo();
-  if (hs) s += `<section><h2>Hóa Sát Thảo</h2><p>Cỏ lá xám đen mọc sát vòng hoa độc quanh mắt suối, lá hút sát khí. Mỗi năm hái được một lần, mất ${years(HAI_TIME)}${hs.doc ? `, độc hoa vòng ngoài gây thương thế +${hs.doc}` : ''}.</p>${btn('hoasat', 'Hái Hóa Sát Thảo', !!hs.block, false, '', hs.block)}${hs.block && !hs.block.startsWith('Đang') ? `<p class="sub">${esc(hs.block)}</p>` : ''}</section>`;
+  if (hs) s += `<section><h2>Hóa Sát Thảo</h2><p>Cỏ lá xám đen mọc sát vòng hoa độc quanh mắt suối, lá hút sát khí. Mỗi năm hái được một lần${hs.doc ? `, độc hoa vòng ngoài gây thương thế +${hs.doc}` : ''}.</p>${btn('hoasat', 'Hái Hóa Sát Thảo', !!hs.block, false, '', hs.block)}${hs.block && !hs.block.startsWith('Đang') ? `<p class="sub">${esc(hs.block)}</p>` : ''}</section>`;
   if (ho) s += `<section><h2>Song Thần Chi Chiến</h2><p>Đường Tam mang truyền thừa Hải Thần tới Gia Lăng Quan. Bỉ Bỉ Đông, người ngươi đã kéo khỏi La Sát Thần, đứng một mình trên bầu trời.</p><p class="sub">Đối thủ: ${esc(ho.dich.map((n) => n.name).join(', '))}. Bỉ Bỉ Đông, Thiên Nhận Tuyết (nếu có mặt), chiến đội và đạo lữ đánh cùng. Thua là chết.</p>${btn('hogia', 'Đứng về phía Giáo Hoàng', !!ho.block, !ho.block, '', ho.block)}</section>`;
   return s;
 }
@@ -84,7 +84,7 @@ function bangHoaSection(game: Game, run: RunState): string {
   if (!info) return '';
   let s = `<section><h2>Mắt suối Băng Hỏa</h2><p>Nửa mắt suối lạnh buốt, nửa sôi sục; quanh bờ là những cây tiên thảo mọc giữa vòng hoa độc.</p>`;
   if (info.block) return `${s}<p class="sub">${esc(info.block)}</p></section>`;
-  s += `<p class="sub">Mỗi lần vào hái mất ${years(HAI_TIME)}${info.doc ? `, hoa độc vòng ngoài gây thương thế +${info.doc}` : ''}. ${run.flags.tru_vat ? 'Có Trữ Vật Hồn Đạo Khí: tiên thảo không héo.' : `Không có Trữ Vật Hồn Đạo Khí thì tiên thảo héo sau ${years(HEO)}.`} Bát Giác Huyền Băng Thảo và Liệt Hỏa Hạnh Kiều Sơ phải ăn cùng nhau, ngay tại đây.</p>`;
+  s += `<p class="sub">Hái là xong ngay${info.doc ? `; mỗi lần vào hái, hoa độc vòng ngoài gây thương thế +${info.doc}` : ''}. ${run.flags.tru_vat ? 'Có Trữ Vật Hồn Đạo Khí: tiên thảo không héo.' : `Không có Trữ Vật Hồn Đạo Khí thì tiên thảo héo sau ${years(HEO)}.`} Bát Giác Huyền Băng Thảo và Liệt Hỏa Hạnh Kiều Sơ phải ăn cùng nhau, ngay tại đây.</p>`;
   s += `<ul>${info.cay.map((id) => {
     const t = TT.get(id)!;
     return `<li><span><b>${esc(t.ten)}</b><br><span class="sub">${esc(t.deXuat)}</span></span><span class="acts doc">${btn('haitt', 'Hái', false, false, id)}</span></li>`;

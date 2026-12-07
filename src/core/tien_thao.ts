@@ -51,20 +51,59 @@ export function tienThaoTick(ctx: Ctx): void {
     const dt = run.npcs['nv.duong_tam'];
     t.ttLay = dt?.alive && !dt.theo ? Object.keys(CO_DUYEN).filter((id) => !run.flags[`tt_hai:${id}`]) : [];
   }
-  // Tiên thảo hái rồi không có Trữ Vật Hồn Đạo Khí thì héo sau nửa năm (Tuyết Sắc Thiên Nga Vẫn là độc vật, không héo).
+  // Tiên thảo hái rồi không có Trữ Vật Hồn Đạo Khí thì héo sau nửa năm rời mắt suối (Tuyết Sắc Thiên Nga Vẫn là độc vật, không héo).
+  // Còn ở mắt suối thì cây vẫn tươi (user 2026-12-07: hái đủ cây mất hơn một năm, cây hái trước héo ngay lúc còn đang hái).
   for (const x of TIEN_THAO) {
-    const item = ttItem(x.id), hai = run.flags[`tt_hai:${x.id}`];
-    if (x.id === TUYET_SAC || !(run.player.bag[item] > 0) || typeof hai !== 'number' || run.flags.tru_vat || run.year - hai < HEO) continue;
+    const item = ttItem(x.id);
+    if (x.id === TUYET_SAC || !(run.player.bag[item] > 0)) continue;
+    if (run.place === BANG_HOA) { run.flags[`tt_tuoi:${x.id}`] = run.year; continue; }
+    const tuoi = run.flags[`tt_tuoi:${x.id}`] ?? run.flags[`tt_hai:${x.id}`];
+    if (typeof tuoi !== 'number' || run.flags.tru_vat || run.year - tuoi < HEO) continue;
     run.player.bag[item] = 0;
     addLog(ctx, `${x.ten} để lâu ngoài Băng Hỏa Lưỡng Nghi Nhãn, héo mất.`, 'bad');
   }
+  // Bản lưu đã ăn Mặc Ngọc Thần Trúc lúc chỉ võ hồn chính được xét: võ hồn song sinh hệ trúc tiến hóa bù.
+  const hs = run.player.hs;
+  if (hs && daAn(run.player, MAC_NGOC) && !voHon(hs.vh)?.truc && hs.vh2 && voHon(hs.vh2)?.truc) addLog(ctx, tienHoaSong(hs), 'good');
+}
+/** Võ hồn song sinh hệ trúc hóa Mặc Ngọc Thần Trúc (võ hồn cấp thần); hồn hoàn dãy song sinh giữ nguyên. Trả lời kể. */
+function tienHoaSong(hs: NonNullable<Player['hs']>): string {
+  const cu = voHon(hs.vh2!)?.ten ?? 'Võ hồn song sinh';
+  hs.vh2 = MAC_NGOC;
+  return `Võ hồn song sinh ${cu} hóa thành Mặc Ngọc Thần Trúc, võ hồn cấp thần; hồn hoàn dãy song sinh vẫn giữ.`;
 }
 /** Tiên thảo rời mắt suối mà không có Trữ Vật Hồn Đạo Khí thì héo sau ngần này năm. */
 export const HEO = 0.5;
 
+/** Lúc tải bản lưu (một lần mỗi kiếp): trả lại tiên thảo đã héo nhầm theo luật cũ (héo tính từ lúc hái, kể cả khi còn ở mắt suối
+ *  hái tiếp). Cây héo trước khi ngươi rời mắt suối nửa năm (mốc rời = lần hái cuối của đợt ấy trong nhật ký) thì nhặt lại, tươi
+ *  từ bây giờ. */
+export function traHeoNham(run: RunState): void {
+  if (run.flags.tt_tra_heo || !run.player.hs) return;
+  run.flags.tt_tra_heo = true;
+  const TEN = new Map(TIEN_THAO.map((t) => [t.ten, t.id]));
+  // Các lần hái ở mắt suối theo thời gian; một đợt là chuỗi lần hái cách nhau không quá 2 tháng (luật cũ: mỗi lần hái 1 tháng).
+  const DUOI = ' ở Băng Hỏa Lưỡng Nghi Nhãn.';
+  const hai = run.log.filter((l) => l.text.startsWith('Hái ') && l.text.endsWith(DUOI)).map((l) => ({ y: l.year, ten: l.text.slice(4, -DUOI.length) }));
+  /** Lần hái cuối của đợt chứa lần hái thứ i: coi là lúc rời mắt suối. */
+  const roiDot = (i: number): number => { let j = i; while (j + 1 < hai.length && hai[j + 1].y - hai[j].y <= 2 / 12 + 1e-9) j++; return hai[j].y; };
+  for (const l of [...run.log]) {
+    const m = l.text.match(/^(.+) để lâu ngoài Băng Hỏa Lưỡng Nghi Nhãn, héo mất\.$/), id = m && TEN.get(m[1]);
+    if (!id || run.player.bag[ttItem(id)] > 0 || daAn(run.player, id)) continue;
+    // Lần hái cây này gần nhất trước lúc héo; héo trước lúc rời mắt suối + nửa năm là héo nhầm.
+    let i = -1;
+    hai.forEach((h, k) => { if (h.ten === m![1] && h.y <= l.year + 1e-9) i = k; });
+    if (i < 0 || !(l.year < roiDot(i) + HEO - 1e-9)) continue;
+    run.player.bag[ttItem(id)] = 1;
+    run.flags[`tt_tuoi:${id}`] = run.year;
+    run.log.push({ year: run.year, text: `${m![1]} héo nhầm lúc ngươi còn ở mắt suối: nhặt lại được, còn tươi.`, tone: 'good' });
+  }
+}
+
 // ---------- Vào mắt suối, hái ----------
 
-export const HAI_TIME = 1 / 12;
+/** Hái tiên thảo, Hóa Sát Thảo: xong ngay, không mất thời gian (user 2026-12-07; trước 1 tháng mỗi lần). */
+export const HAI_TIME = 0;
 /** Hoa độc vòng ngoài: thương thế mỗi lần vào hái; U Hương Khỉ La Tiên Phẩm còn trên cây thì nặng, bị hái đi thì nhẹ hẳn; ăn rồi thì miễn. */
 export const DOC_NANG = 20, DOC_NHE = 6;
 
@@ -200,6 +239,8 @@ export function anTienThao(ctx: Ctx, id: string): void {
       break;
     case MAC_NGOC:
       if (vh?.truc) { lv = 5; hs.vh = 'mac_ngoc_than_truc'; hs.tt = Math.max(hs.tt, 20); out.text.push(`${vh.ten} hóa thành Mặc Ngọc Thần Trúc, võ hồn cấp thần; hồn hoàn, cấp vẫn giữ.`); }
+      // Võ hồn song sinh hệ trúc cũng tiến hóa (user 2026-12-07: Lục Dực Thiên Sứ song sinh Cô Trúc).
+      else if (hs.vh2 && voHon(hs.vh2)?.truc) { lv = 5; out.text.push(tienHoaSong(hs)); }
       else if (vh?.nhom === 'thuc') { lv = 5; out.text.push('Võ hồn cứng và dẻo hơn: phòng ngự +40%, hồn kỹ khống chế mạnh thêm 40%.'); }
       else lv = 4;
       break;

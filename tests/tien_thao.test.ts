@@ -10,6 +10,7 @@ import { hsPos, type RunState } from '../src/core/state.ts';
 import { capAt, NV, nvId } from '../src/core/truyen.ts';
 import { World, type WorldDef } from '../src/core/world.ts';
 import { TIEN_THAO } from '../src/data/hon_su/tien_thao.ts';
+import { traHeoNham } from '../src/core/tien_thao.ts';
 import { ITEMS } from '../src/data/items.ts';
 import { hsLevel, useRules } from '../src/data/realms.ts';
 
@@ -69,6 +70,39 @@ test('ăn Kỳ Nhung Thông Thiên Cúc: +6 cấp, giảm 20% sát thương nh�
   if (k) assert.ok(sau.power![k] > truoc.power![k], 'hồn kỹ cường công mạnh hơn');
 });
 
+test('Mặc Ngọc Thần Trúc: võ hồn song sinh hệ trúc cũng tiến hóa; bản lưu đã ăn mà chưa tiến hóa thì tự bù', () => {
+  const g = gameAt(BH, { cap: 33, setup: (run) => { run.player.hs!.vh = 'luc_duc_thien_su'; run.player.hs!.vh2 = 'co_truc'; run.player.hs!.rings2 = []; } });
+  assert.ok(g.haiTienThao('mac_ngoc_than_truc'), g.message);
+  assert.ok(g.useItem('tt_mac_ngoc_than_truc'), g.message);
+  assert.deepEqual([g.run!.player.hs!.vh, g.run!.player.hs!.vh2], ['luc_duc_thien_su', 'mac_ngoc_than_truc']);
+  assert.ok(g.outcome!.text.some((t) => /Cô Trúc hóa thành Mặc Ngọc Thần Trúc/.test(t)), g.outcome!.text.join(' | '));
+  // Bản lưu cũ: đã ăn, song sinh vẫn Cô Trúc; thời gian trôi thì tiến hóa bù.
+  const cu = gameAt(BH, { cap: 33, setup: (run) => { run.player.hs!.vh = 'luc_duc_thien_su'; run.player.hs!.vh2 = 'co_truc'; run.player.hs!.tienThao = ['mac_ngoc_than_truc']; } });
+  cu.rest(1 / 12);
+  assert.equal(cu.run!.player.hs!.vh2, 'mac_ngoc_than_truc');
+  assert.ok(cu.run!.log.some((l) => /Cô Trúc hóa thành Mặc Ngọc Thần Trúc/.test(l.text)));
+});
+
+test('hái xong ngay; còn ở mắt suối thì không héo; bản lưu có cây héo nhầm lúc còn đang hái thì nhặt lại', () => {
+  const g = gameAt(BH);
+  const y0 = g.run!.year;
+  for (const t of TIEN_THAO) assert.ok(g.haiTienThao(t.id), g.message);
+  assert.equal(g.run!.year, y0, 'hái không mất thời gian');
+  g.rest(1);
+  assert.ok(TIEN_THAO.every((t) => (g.run!.player.bag[`tt_${t.id}`] ?? 0) === 1), 'còn ở mắt suối một năm vẫn tươi');
+  // Bản lưu cũ: hái mỗi lần một tháng, Bát Giác héo khi đang hái cây thứ bảy; Tương Tư héo một tháng sau lần hái cuối.
+  const cu = gameAt(BH);
+  const run = cu.run!, y = run.year, ten = (id: string) => TIEN_THAO.find((t) => t.id === id)!.ten;
+  TIEN_THAO.slice(0, 12).forEach((t, i) => { run.flags[`tt_hai:${t.id}`] = y + i / 12; run.log.push({ year: y + i / 12, text: `Hái ${t.ten} ở Băng Hỏa Lưỡng Nghi Nhãn.`, tone: 'good' }); });
+  run.log.push({ year: y + 6 / 12, text: `${ten('bat_giac_huyen_bang_thao')} để lâu ngoài Băng Hỏa Lưỡng Nghi Nhãn, héo mất.`, tone: 'bad' });
+  run.log.push({ year: y + 12 / 12, text: `${ten('tuong_tu_doan_truong_hong')} để lâu ngoài Băng Hỏa Lưỡng Nghi Nhãn, héo mất.`, tone: 'bad' });
+  run.log.push({ year: y + 30 / 12, text: `${ten('ke_quan_phuong_hoang_quy')} để lâu ngoài Băng Hỏa Lưỡng Nghi Nhãn, héo mất.`, tone: 'bad' });
+  traHeoNham(run);
+  assert.deepEqual(['bat_giac_huyen_bang_thao', 'tuong_tu_doan_truong_hong', 'ke_quan_phuong_hoang_quy'].map((id) => run.player.bag[`tt_${id}`] ?? 0), [1, 1, 0], 'héo quá nửa năm sau khi rời mắt suối thì là héo thật');
+  traHeoNham(run);
+  assert.equal(run.log.filter((l) => /héo nhầm/.test(l.text)).length, 2, 'chỉ trả một lần');
+});
+
 test('cấp cộng gặp bình cảnh thì dừng, phần dư cộng tiếp khi qua bình cảnh', () => {
   const g = gameAt(BH, { cap: 37 });
   assert.ok(g.haiTienThao('vong_xuyen_thu_thuy_lo'));
@@ -105,7 +139,11 @@ test('cặp băng hỏa: ăn lẻ thì trọng thương mất cây; ăn đủ c�
 test('héo: không có Trữ Vật Hồn Đạo Khí thì nửa năm là héo; có thì giữ được', () => {
   const g = gameAt(BH);
   assert.ok(g.haiTienThao('bat_bien_tien_lan'));
-  g.rest(0.6);
+  // Nửa năm tính từ lúc rời mắt suối.
+  g.run!.place = W.next(BH)[0].id;
+  g.rest(0.4);
+  assert.equal(g.run!.player.bag.tt_bat_bien_tien_lan, 1);
+  g.rest(0.2);
   assert.equal(g.run!.player.bag.tt_bat_bien_tien_lan, 0);
   const g2 = gameAt(BH, { setup: (run) => { run.flags.tru_vat = true; } });
   assert.ok(g2.haiTienThao('bat_bien_tien_lan'));

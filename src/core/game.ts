@@ -32,7 +32,7 @@ import { khaoInfo, songThan, songThanInfo, thuKhao, type KhaoInfo, type SongThan
 import { haiHoaSat, hoaSatInfo, hoGia, hoGiaInfo, laSat, laSatInfo, type HoGiaInfo, type LaSatViec, type LaSatViecInfo } from './la_sat.ts';
 import { deTuSan, deTuSanInfo, moiInfo, nhanMoi, type ThaySanBbd } from './de_tu.ts';
 import { aNgan, aNganViec, hienTeAi, hienTeCho, layVongCho, phucKich, phucKichInfo, truySat, vongChoBlock, type ANganViec, type PhucKichInfo } from './hoa_hinh.ts';
-import { anTienThao, bangHoaInfo, haiTienThao, HAI_TIME, nemHuyetTri, nemHuyetTriBlock, type BangHoaInfo } from './tien_thao.ts';
+import { anTienThao, bangHoaInfo, haiTienThao, HAI_TIME, nemHuyetTri, nemHuyetTriBlock, traHeoNham, type BangHoaInfo } from './tien_thao.ts';
 import type { World } from './world.ts';
 import { ghiDiCung, nhoSan, sanLenh, type NguoiDan } from './san.ts';
 import { baoKho, layBaoKho, luyenTinhGiao, type BaoKho } from './the_chat.ts';
@@ -121,7 +121,7 @@ export class Game {
       this.message = `Kiếp cũ thuộc thế giới khác, bản gốc được giữ ở ${LOST}.`;
     }
     apBanDo(this.world, this.run);
-    if (this.run) datLaiTruyen(this.run);
+    if (this.run) { datLaiTruyen(this.run); traHeoNham(this.run); }
   }
 
   private fits(run: RunState): boolean {
