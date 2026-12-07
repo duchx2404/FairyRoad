@@ -16,7 +16,7 @@ import { doSectJob, examInfo, leaveSect, library, sectJobs, takeBook, takeExam, 
 import { equip, equipBlock, inUse, learn, learnBlock, unequip } from './study.ts';
 import { addLog, createRun, PlayerError, type Ctx, type NewRun, type NpcState, type Outcome, type RunState } from './state.ts';
 import { absorb, absorbPlan, fitBlock, fitCap, ringColor, type AbsorbPlan, type Day } from './hon_su.ts';
-import { discover, travel } from './travel.ts';
+import { discover, diTiep, travel } from './travel.ts';
 import { choRoiDoi, daiTaiDanh, daiTaiInfo, diHoc, diHocInfo, moiBlock, moiVaoDoi, nhapHoc, nhapHocInfo, thaySan, thaySanInfo, thoiHoc, type DaiTai, type DiHoc, type NhapHoc, type ThaySan } from './hoc_vien.ts';
 import type { Huong } from '../data/hon_su/kieu.ts';
 import { banCot, banCotBlock, dangMac, hacCot, hangAt, mac, macBlock, mua, muaCot, thao, type CotBan } from './cho.ts';
@@ -35,6 +35,7 @@ import { aNgan, aNganViec, hienTeAi, hienTeCho, layVongCho, phucKich, phucKichIn
 import { anTienThao, bangHoaInfo, haiTienThao, HAI_TIME, nemHuyetTri, nemHuyetTriBlock, type BangHoaInfo } from './tien_thao.ts';
 import type { World } from './world.ts';
 import { ghiDiCung, nhoSan, sanLenh, type NguoiDan } from './san.ts';
+import { baoKho, layBaoKho, luyenTinhGiao, type BaoKho } from './the_chat.ts';
 import { potency } from '../data/items.ts';
 import { REALMS } from '../data/realms.ts';
 
@@ -44,7 +45,7 @@ export interface ItemDef {
   about: string;
   price: number; // giá bán cho tiệm, tuyệt đối
   /** Hồn sư (src/data/hon_su/hang.ts): thuoc, vat_lieu, am_khi, vu_khi, giap, hdk (hồn đạo khí). */
-  kind?: 'duoc' | 'lieu' | 'sach' | 'thuoc' | 'vat_lieu' | 'am_khi' | 'vu_khi' | 'giap' | 'hdk';
+  kind?: 'duoc' | 'lieu' | 'sach' | 'thuoc' | 'vat_lieu' | 'am_khi' | 'vu_khi' | 'giap' | 'hdk' | 'tinh_giao';
   base?: string; // mã gốc, chung cho bốn phẩm
   grade?: number; // phẩm 1..4
   book?: string; // mã sách trong data/books.ts
@@ -54,6 +55,8 @@ export interface ItemDef {
    *  hồn sư thêm: hồi hồn lực (phần tối đa), giải độc, ném một đòn (phần công), gây độc. */
   /** nguyen: không nhạt theo cảnh giới; docV: độc mỗi lượt theo phần công (mặc định 0,3). */
   fight?: { heal?: number; shield?: number; clear?: boolean; mp?: number; giai?: boolean; dmg?: number; doc?: boolean; aoe?: boolean; nguyen?: boolean; docV?: number };
+  /** Hồn sư: tinh giao, bậc niên hạn (TINH_GIAO trong data/hon_su/hang.ts); dùng = luyện hóa (core/the_chat.ts). */
+  tinhGiao?: number;
   /** Hồn sư: tiên thảo Băng Hỏa Lưỡng Nghi Nhãn (mã trong tien_thao.ts); dùng = ăn (core/tien_thao.ts). */
   tienThao?: string;
   /** Vật của thế giới hồn sư. */
@@ -285,7 +288,16 @@ export class Game {
     return this.act((c) => absorb(c, take, day), false, false, true);
   }
   choose(index: number): boolean {
-    return this.act((c) => choose(c, index));
+    return this.act((c) => {
+      choose(c, index);
+      this.diTiep(c);
+    });
+  }
+  /** Chuyến đi bị chặn giữa đường mà chuyện đã xong (chọn xong, đánh xong): đi nốt tới đích (user 2026-12-07). */
+  private diTiep(c: Ctx): void {
+    if (!diTiep(c)) return;
+    openDue(c);
+    truySat(c);
   }
   visit(id: string): boolean {
     return this.act((c) => {
@@ -303,7 +315,10 @@ export class Game {
     });
   }
   battle(act: BattleAct): boolean {
-    return this.act((c) => battleAct(c, act), true);
+    return this.act((c) => {
+      battleAct(c, act);
+      this.diTiep(c);
+    }, true);
   }
   huntBlock(): string | undefined {
     return this.run ? huntBlock(this.run, this.world) : 'Chưa có kiếp nào.';
@@ -323,6 +338,14 @@ export class Game {
   /** Lệnh gõ chữ: săn ở chỗ đang đứng, lần theo đúng loài (nếu có), có người đi cùng (san.ts). */
   sanLenh(loai: string | undefined, cung: readonly string[] = []): boolean {
     return this.act((c) => sanLenh(c, loai, cung));
+  }
+  /** Bảo khố gia tộc của người chơi (đích hệ, chi thứ đại gia tộc): hàng, số kim gia tộc còn chi được tháng này. */
+  baoKho(): BaoKho | undefined {
+    return this.run && baoKho(this.run);
+  }
+  /** Nhờ người trong tộc điều động ngần này món (gia tộc trả, trong hạn mức tháng). */
+  layBaoKho(id: string, so = 1): boolean {
+    return this.act((c) => void layBaoKho(c, id, so));
   }
   /** Lệnh gõ chữ: ghi những người quen đã rủ đi săn cùng (đi theo người chơi tới khi vào trận). */
   ghiDiCung(ids: readonly string[]): boolean {
@@ -635,6 +658,8 @@ export class Game {
       if (!item || !(p.bag[id] > 0)) throw new PlayerError('Không có vật này.');
       // Tiên thảo: ăn (tien_thao.ts).
       if (item.tienThao) return anTienThao(c, item.tienThao);
+      // Tinh giao: luyện hóa, căn cốt tăng (the_chat.ts).
+      if (item.tinhGiao !== undefined) return luyenTinhGiao(c, item);
       if (!item.use && !item.flag) throw new PlayerError('Vật này không dùng trực tiếp được.');
       if (item.flag && c.run.flags[item.flag]) throw new PlayerError('Dược lực lần trước vẫn còn.');
       const k = potency(id, p.realm);

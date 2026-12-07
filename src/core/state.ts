@@ -219,6 +219,10 @@ export interface RunState {
   hv?: HocVienState;
   /** Hồn sư: chiến đội tự chọn, đồng đội mời từ bạn học (hoc_vien.ts). */
   doi?: DongDoi[];
+  /** Bảo khố gia tộc (core/the_chat.ts): [tháng (năm × 12), số kim gia tộc đã chi cho người chơi trong tháng ấy]. */
+  baoKho?: [number, number];
+  /** Chuyến đi bị chặn giữa đường (sự kiện, phục kích): xử lý xong thì tự đi nốt tới đích (travel.ts diTiep). */
+  diTiep?: { to: string; hoi?: boolean };
   /** Người quen đã rủ đi săn cùng (lệnh gõ chữ, san.ts): đang đi theo người chơi từ năm nam, tới khi vào trận săn. */
   diCung?: { ids: string[]; nam: number };
   /** Hồn sư: tông môn / Võ Hồn Điện đang ở (tong_hs.ts). */

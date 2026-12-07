@@ -11,7 +11,7 @@ import { flyRealm } from './hon_cot.ts';
 import { discover } from './travel.ts';
 import type { BattleEnd, Unit } from './battle-types.ts';
 import { passTime } from './cultivation.ts';
-import { fitCap, realmToNam, ringLimit } from './hon_su.ts';
+import { fitCap, gioiHan, realmToNam } from './hon_su.ts';
 import { keyed } from './rng.ts';
 import { addLog, age, hsPos, PlayerError, type Ctx, type NpcState, type RunState } from './state.ts';
 import { travelYears, type FactionDef, type Route, type World } from './world.ts';
@@ -293,7 +293,7 @@ export function hoSan(ctx: Ctx, thay: { ten: string; realm: number }, cap: numbe
 }
 /** Lời báo rủi ro hấp thu cho niên hạn đã chọn. */
 export const thayRisk = (run: RunState, nam: number): string => {
-  const k = (run.player.hs?.rings.length ?? 0) + 1, lim = ringLimit(k);
+  const k = (run.player.hs?.rings.length ?? 0) + 1, lim = gioiHan(run.player, k, nam);
   return nam > lim ? `Quá mức an toàn của vòng ${k} (${lim.toLocaleString('vi-VN')} năm): hấp thu có thể hỏng.` : '';
 };
 

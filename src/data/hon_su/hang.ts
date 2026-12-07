@@ -29,6 +29,14 @@ export const VL_PHAN = [['da', 'Da thú'], ['nanh', 'Nanh vuốt'], ['xuong', 'X
 /** Mã vật liệu theo bộ phận và niên hạn con hồn thú. */
 export const vlId = (phan: string, nam: number): string => `hs_${phan}.${Math.max(1, VL_BAC.filter((b) => nam >= b).length)}`;
 
+/** Tinh giao theo niên hạn: giá (kim; vạn năm 5 đồng như user đặt), căn cốt mỗi viên ở mức căn cốt 10, thời gian luyện hóa (năm). */
+export const TINH_GIAO: readonly { ten: string; gia: number; can: number; nam: number; thoi: string; ban: boolean }[] = [
+  { ten: 'trăm năm', gia: 0.01, can: 0.1, nam: 1 / 120, thoi: '3 ngày', ban: true },
+  { ten: 'nghìn năm', gia: 0.02, can: 0.3, nam: 1 / 48, thoi: 'chừng một tuần', ban: true },
+  { ten: 'vạn năm', gia: 0.05, can: 1, nam: 1 / 12, thoi: 'một tháng', ban: true },
+  { ten: 'mười vạn năm', gia: 0.2, can: 3, nam: 1 / 4, thoi: 'ba tháng', ban: false },
+];
+
 /** Trang bị thường (quân chế): mạnh lúc yếu, nhạt dần theo cảnh giới (TRANG_FADE). */
 type Trang = Omit<ItemDef, 'price' | 'kind'> & { gia: number; kind: 'vu_khi' | 'giap' | 'hdk' | 'am_khi' };
 const TRANG: readonly Trang[] = [
@@ -60,6 +68,12 @@ export const HS_ITEMS: readonly ItemDef[] = [
     id: `hs_${phan}.${i + 1}`, kind: 'vat_lieu', hs: true, name: `${ten} ${VL_TEN[i]}`, about: 'Lấy từ xác hồn thú. Đem bán ở trấn, thành, kinh đô, Hồn Sư Thị.', price: VL_GIA[i],
   }))),
   ...TRANG.map((t): ItemDef => ({ ...t, hs: true, price: r2(t.gia * BAN) })),
+  // Tinh giao (user 2026-12-07): giá rất rẻ vì người ta chỉ biết dùng tăng tinh lực chuyện phòng the; luyện hóa thì tăng căn cốt
+  // (thể chất), quyết định niên hạn hồn hoàn chịu được (core/the_chat.ts). Tiệm thuốc bán tới vạn năm; mười vạn năm chỉ trong bảo khố.
+  ...TINH_GIAO.map((t, i): ItemDef => ({
+    id: `hs_tinh_giao.${i + 1}`, kind: 'tinh_giao', hs: true, tinhGiao: i, name: `Tinh giao ${t.ten}`, gia: t.gia, price: r2(t.gia * BAN), ...(t.ban && { tiem: 'thuoc' as const }),
+    about: `Tinh giao hồn thú ${t.ten}. Người ta mua về để tăng tinh lực chuyện phòng the; ít ai biết luyện hóa được thì thân thể rắn lên (căn cốt tăng, chịu được hồn hoàn niên hạn cao hơn). Luyện hóa mất ${t.thoi}; căn cốt càng cao thì mỗi viên tăng càng ít.`,
+  })),
   // Tiên thảo hái ở Băng Hỏa Lưỡng Nghi Nhãn (src/data/hon_su/tien_thao.ts, luật ở src/core/tien_thao.ts). Lời tả là cột đề xuất đã duyệt.
   ...TIEN_THAO.map((t): ItemDef => ({
     id: `tt_${t.id}`, kind: 'duoc', hs: true, tienThao: t.id, name: t.ten, price: 300, about: `Tiên thảo. ${t.deXuat}.`,

@@ -14,7 +14,7 @@ import type { Ring } from '../src/core/thuc_tinh.ts';
 import { SKILLS } from '../src/data/skills.ts';
 import { atPeak, healYears, speed, TU_NGOAI } from '../src/core/cultivation.ts';
 import { Game } from '../src/core/game.ts';
-import { absorbPlan, gapHonThu, namToRealm, ringLimit, vungOf } from '../src/core/hon_su.ts';
+import { absorbPlan, gapHonThu, gioiHan, namToRealm, vungOf } from '../src/core/hon_su.ts';
 import { applyEffects, choiceBlock, failReason, validateEvents } from '../src/core/events.ts';
 import { fromSeed } from '../src/core/rng.ts';
 import { HS_EVENTS } from '../src/data/events_hon_su/index.ts';
@@ -149,7 +149,7 @@ test('hấp thu hồn hoàn qua bình cảnh; cấp thần cần bù hai vòng; 
   assert.equal(g.run!.player.hs!.rings.length, 1);
   assert.equal(hsLevel(g.run!.player.realm, g.run!.player.stage), 11);
   // Vượt giới hạn thì có rủi ro.
-  assert.ok(absorbPlan(g.run!, { ...ring, nam: ringLimit(2) * 1.5 }).fail > 0.3);
+  assert.ok(absorbPlan(g.run!, { ...ring, nam: gioiHan(g.run!.player, 2) * 1.5 }).fail > 0.3);
   // Chưa tới bình cảnh: không giữ được.
   g.run!.vong = { ...ring };
   assert.equal(g.absorb(true), false);
@@ -188,15 +188,18 @@ test('tinh thần lực: đầu cốt tăng; oán niệm hồn hoàn từ vạn 
   assert.equal(mindK({ ttl: 10 }, { ttl: 30 }, 'choang'), 1);
   assert.equal(mindK({}, { ttl: 30 }, 'me'), 1);
 
-  // Hồn hoàn 2 vạn năm cho vòng 6: thân thể chịu được, nhưng tinh thần lực quá yếu thì oán niệm phản phệ, có khi mất mạng.
+  // Hồn hoàn 2 vạn năm cho vòng 6: tinh thần lực quá yếu thì oán niệm phản phệ, có khi mất mạng; từ vạn năm hồn yếu
+  // thì niên hạn chịu được cũng thấp đi (user 2026-12-07: xét cả tinh thần lực). Căn cốt 10 cho thân ở mức thường.
   const at = (seed: string, than: number) => gameAt(seed, undefined, (run) => {
     Object.assign(run.player, hsPos(60));
     run.player.stats.than = than;
+    run.player.stats.can = 10;
     run.player.hs!.rings = Array.from({ length: 5 }, () => ring(1000));
     run.rng = fromSeed(seed).state;
   });
   const g0 = at('oan', 1), plan = absorbPlan(g0.run!, ring(20000));
-  assert.equal(plan.fail, 0);
+  assert.ok(plan.fail > 0, 'hồn yếu: chịu được ít hơn 2 vạn năm');
+  assert.equal(absorbPlan(at('oan', 10).run!, ring(20000)).fail, 0, 'thân, hồn ở mức thường: chịu đủ 2 vạn năm');
   assert.equal(plan.oan, 20);
   assert.equal(plan.ttl, 1 + 9);
   assert.ok(Math.abs(plan.mind - 0.6) < 1e-9, String(plan.mind));
@@ -206,7 +209,7 @@ test('tinh thần lực: đầu cốt tăng; oán niệm hồn hoàn từ vạn 
     g.run!.vong = ring(20000);
     g.absorb(true);
     const r = g.run!;
-    if (r.dead) { seen.chet++; assert.match(r.dead.cause, /oán niệm/); }
+    if (r.dead) { seen.chet++; assert.match(r.dead.cause, /oán niệm|bạo thể/); }
     else if (r.player.hs!.rings.length === 6) seen.thanh++;
     else { seen.phan_phe++; assert.equal(r.player.stats.than, 1); assert.ok(r.player.injury >= 40); }
   }
@@ -405,6 +408,31 @@ test('Đế Thiên có 2 hồn đan, mạnh hơn Thâm Hải Ma Kình Vương; T
   const lo = tronChance(g.run!, t);
   g.run!.player.stats.than = 40;
   assert.ok(tronChance(g.run!, t) < lo);
+});
+
+test('đi xa (user chốt): chừng 30% chuyến có chuyện, tối đa một lần; xử lý xong tự đi tiếp tới đích', () => {
+  const VHD = W.def.places.find((p) => p.name === 'Võ Hồn Điện')!.id, THT = W.def.places.find((p) => p.name === 'Thánh Hồn Thôn')!.id;
+  let chan = 0;
+  for (let i = 0; i < 60; i++) {
+    const g = new Game({ store: new Mem(), world: W, events: HS_EVENTS });
+    g.newRun({ seed: `dixa${i}`, name: 'Thử', gender: 'nam' }, (run) => {
+      run.place = VHD;
+      Object.assign(run.player, hsPos(30));
+      run.player.stones = 100;
+      for (const p of W.def.places) run.map[p.id] = 'den';
+    });
+    assert.ok(g.travel(THT), g.message);
+    let lan = 0;
+    for (let k = 0; k < 10 && (g.run!.battle || g.run!.active) && !g.run!.dead; k++) {
+      if (k === 0) lan++;
+      const run = g.run!;
+      if (run.battle) { if (!run.battle.end) run.battle.end = 'thang'; assert.ok(g.battle({ do: 'dong' }), g.message); }
+      else { let ok = false; for (let c = 0; c < 4 && !ok; c++) ok = g.choose(c); assert.ok(ok, g.message); }
+    }
+    chan += lan;
+    if (!g.run!.dead && !g.run!.battle && !g.run!.active) assert.equal(g.run!.place, THT, `chuyến ${i}: phải tới đích`);
+  }
+  assert.ok(chan >= 10 && chan <= 28, `bị chặn ${chan}/60 chuyến`);
 });
 
 test('sự kiện hồn sư nói tiền bằng hồn tệ, không phải linh thạch', () => {
@@ -770,7 +798,7 @@ test('tìm con vừa vòng kế: chỉ gặp hồn thú dưới mức an toàn, 
     const g = gameAt(seed, lh, (run) => { run.rng = fromSeed(`vua${i}`).state; });
     g.cultivate(100);
     assert.ok(g.hunt(true), g.message);
-    assert.ok(g.run!.battle!.units.every((u) => u.side !== 'dich' || u.hon!.nam <= ringLimit(1)));
+    assert.ok(g.run!.battle!.units.every((u) => u.side !== 'dich' || u.hon!.nam <= gioiHan(g.run!.player, 1)));
     finish(g);
     if (g.run!.vong) rings++;
     if (g.run!.dead) dead++;

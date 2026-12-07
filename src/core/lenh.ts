@@ -21,7 +21,7 @@ export const bo = (s: string): string => s.normalize('NFD').replace(/[̀-ͯ]/g, 
   .replace(/[^a-z0-9.,\s]/g, ' ').replace(/\s+/g, ' ').trim();
 
 export type LenhId = 'di' | 'tim' | 'lam_quen' | 'luan_ban' | 'tang_qua' | 'moi_doi' | 'ket_dao_lu' | 'giai_doc' | 'tu_luyen' | 'tinh_duong'
-  | 'san' | 'nho_san' | 'do_xet' | 'nhap_hoc' | 'gia_nhap' | 'hap_thu' | 'bo_vong' | 'mua' | 'dung';
+  | 'san' | 'nho_san' | 'do_xet' | 'nhap_hoc' | 'gia_nhap' | 'hap_thu' | 'bo_vong' | 'mua' | 'bao_kho' | 'dung';
 type Can = 'noi' | 'nguoi' | 'vat' | 'tuy';
 /** Động từ (đã bỏ dấu), việc, loại đối tượng cần. Cụm dài xét trước. */
 const DONG_TU: [string[], LenhId, Can][] = [
@@ -42,13 +42,13 @@ const DONG_TU: [string[], LenhId, Can][] = [
   [['hap thu'], 'hap_thu', 'tuy'],
   [['de tan', 'bo hon hoan', 'bo vong'], 'bo_vong', 'tuy'],
   [['mua'], 'mua', 'vat'],
-  [['su dung', 'dung', 'an', 'uong'], 'dung', 'vat'],
+  [['luyen hoa', 'su dung', 'dung', 'an', 'uong'], 'dung', 'vat'],
   [['hoi tham', 'den gap', 'di gap', 'tim gap', 'tim', 'gap', 'tham'], 'tim', 'nguoi'],
   [['di den', 'di toi', 'tro ve', 'quay ve', 'den', 'toi', 've', 'sang', 'qua', 'di'], 'di', 'noi'],
 ];
 const TEN_LENH: Record<LenhId, string> = {
   di: 'Đi tới', tim: 'Tìm', lam_quen: 'Làm quen', luan_ban: 'Luận bàn với', tang_qua: 'Tặng quà', moi_doi: 'Mời vào chiến đội', ket_dao_lu: 'Kết đạo lữ với',
-  giai_doc: 'Giải độc cho', tu_luyen: 'Tu luyện', tinh_duong: 'Tĩnh dưỡng', san: 'Săn hồn thú', nho_san: 'Nhờ dẫn đi săn', do_xet: 'Dò xét quanh đây', nhap_hoc: 'Nhập học',
+  giai_doc: 'Giải độc cho', tu_luyen: 'Tu luyện', tinh_duong: 'Tĩnh dưỡng', san: 'Săn hồn thú', nho_san: 'Nhờ dẫn đi săn', bao_kho: 'Nhờ gia tộc điều động', do_xet: 'Dò xét quanh đây', nhap_hoc: 'Nhập học',
   gia_nhap: 'Gia nhập', hap_thu: 'Hấp thu hồn hoàn', bo_vong: 'Để hồn hoàn tan', mua: 'Mua', dung: 'Dùng',
 };
 
@@ -149,6 +149,13 @@ export function hieuLenh(text: string, run: RunState, world: World): Hieu {
     let dt = dongTu(cau);
     // "Nhờ" mà không có chữ săn: bỏ chữ "nhờ", hiểu theo động từ còn lại.
     if (dt?.[1] === 'nho_san' && !co(cau, 'san')) dt = dongTu(` ${cau} `.replace(' nho ', ' ').trim());
+    // "Nhờ gia tộc mua 10 Tinh giao vạn năm", "Lấy 3 Kim Sang Dược trong bảo khố": điều động từ bảo khố gia tộc (the_chat.ts).
+    const vatKho = co(cau, 'gia toc') || co(cau, 'bao kho') || co(cau, 'dieu dong') ? timDoi(cau, ba, 'vat') : undefined;
+    if (vatKho) {
+      const sl = cau.match(/\b(\d+)\b/);
+      viec.push({ lenh: 'bao_kho', cau, doi: vatKho, ...(sl && { so: Math.max(1, Math.min(999, Number(sl[1]))) }) });
+      continue;
+    }
     // "… cùng B, C và D": câu bị cắt ở dấu phẩy, chữ "và"; phần chỉ có tên người là người đi săn cùng của việc săn trước đó.
     const cuoi = viec[viec.length - 1];
     if (!dt && cuoi?.cung && (cuoi.lenh === 'san' || cuoi.lenh === 'nho_san')) {
@@ -222,6 +229,7 @@ export const taViec = (v: Viec): string => {
     return `${v.lenh === 'nho_san' ? `Nhờ ${v.thay?.ten ?? TEN_DAN[v.dan ?? 'thay']} dẫn đi săn` : 'Săn hồn thú'}${v.thu ? ` ${v.thu.ten}` : ''}${v.nam ? ` ${v.nam.toLocaleString('vi-VN')} năm` : ''}`
       + `${v.huong ? ` hướng ${TEN_HUONG[v.huong]}` : ''}${cung.length ? ` cùng ${cung.join(', ')}` : ''}${v.vua ? ' (con vừa vòng kế)' : ''}`;
   }
+  if (v.lenh === 'bao_kho') return `Nhờ gia tộc điều động ${v.so && v.so > 1 ? `${v.so} ` : ''}${v.doi?.ten ?? ''}`;
   if (v.lenh === 'mua') return `Mua ${v.so && v.so > 1 ? `${v.so} ` : ''}${v.doi?.ten ?? ''}`;
   return taViecChung(v);
 };
@@ -232,12 +240,14 @@ const taViecChung = (v: Viec): string => `${TEN_LENH[v.lenh]}${v.doi ? ` ${v.doi
 /** Làm lần lượt các việc; dừng khi một việc không làm được, hoặc có trận, có chuyện xảy ra cần người chơi chọn. Trả các dòng báo. */
 export function lamViec(game: Game, list: Viec[]): string[] {
   const out: string[] = [];
+  // Hộp kết quả còn lại từ việc trước khi gõ (vd trận vừa đóng) không phải lý do dừng; chỉ hộp do lần gõ này sinh ra.
+  const cu = game.outcome;
   const dung = (): string | undefined => {
     const run = game.run;
     if (!run || run.dead) return 'Kiếp này đã hết.';
     if (run.battle) return 'Vào trận.';
     if (run.active) return 'Có chuyện xảy ra trên đường.';
-    if (game.outcome) return '';
+    if (game.outcome && game.outcome !== cu) return '';
     return undefined;
   };
   /** Bị cắt ngang (trận, chuyện trên đường, hộp kết quả): ghi lý do, trả true. */
@@ -366,6 +376,7 @@ export function lamViec(game: Game, list: Viec[]): string[] {
       case 'hap_thu': ok = goi(game.absorb(true), ta); break;
       case 'bo_vong': ok = goi(game.absorb(false), ta); break;
       case 'mua': ok = muaViec(v, ta); break;
+      case 'bao_kho': ok = goi(game.layBaoKho(id, v.so ?? 1), ta); break;
       case 'dung': ok = goi(game.useItem(id), ta); break;
     }
     if (!ok) {

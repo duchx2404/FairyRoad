@@ -7,7 +7,7 @@ import { atPeak, passTime } from './cultivation.ts';
 import { deTuSan, deTuSanInfo } from './de_tu.ts';
 import { huntYears } from './game.ts';
 import { chienDoi, doiUnits, hocVienAt, hoSan, thayCap, thaySanInfo } from './hoc_vien.ts';
-import { fitCap, namLoai, ringLimit, vungOf } from './hon_su.ts';
+import { fitCap, gioiHan, namLoai, vungOf } from './hon_su.ts';
 import { addLog, PlayerError, type Ctx, type RunState } from './state.ts';
 import { addAffinity } from './npc.ts';
 import { voHon } from './thuc_tinh.ts';
@@ -105,7 +105,7 @@ export function noiNhoSan(run: RunState, world: World, ai: NguoiDan, thayId?: st
 /** Niên hạn, hướng tự chọn: cao nhất mà vẫn an toàn cho vòng kế (trong sức người dẫn); hướng hợp võ hồn trước. */
 export function macDinhSan(run: RunState, loai: HonThuDef, cap: number, nam?: number, huong?: Huong): { nam: number; huong: Huong } {
   const k = (run.player.hs?.rings.length ?? 0) + 1, hi = Math.min(loai.nam[1], cap);
-  const n = nam ?? Math.max(loai.nam[0], Math.min(hi, ringLimit(k)));
+  const n = nam ?? Math.max(loai.nam[0], Math.min(hi, gioiHan(run.player, k)));
   const hop = voHon(run.player.hs?.vh ?? '')?.hop ?? [];
   const h = huong && loai.huong.includes(huong) ? huong : loai.huong.find((x) => hop.includes(x)) ?? loai.huong[0];
   return { nam: n, huong: h };

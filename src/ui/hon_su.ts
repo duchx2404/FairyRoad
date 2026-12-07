@@ -2,7 +2,7 @@
 import { atPeak, healYears, noHonLuc, speed, speedSources, TU_NGOAI } from '../core/cultivation.ts';
 import { HO_DAO_TOI, hoDao } from '../core/ho_dao.ts';
 import type { Game } from '../core/game.ts';
-import { namToRealm, ringColor, ringLimit, vungOf, type Day } from '../core/hon_su.ts';
+import { gioiHan, namToRealm, ringColor, vungOf, type Day } from '../core/hon_su.ts';
 import type { RunState } from '../core/state.ts';
 import { tien } from '../core/tien.ts';
 import { voHon, XUAT_THAN, xuatThanName, type HonSu } from '../core/thuc_tinh.ts';
@@ -53,9 +53,9 @@ export function voHonTab(run: RunState): string {
     ${honDanOf(p) ? `<p>Hồn đan <b>${honDanOf(p)}/${HON_DAN_MAX}</b>: chuẩn Thần, thân thể ×${num(honDanK(p), 2)}, hồi phục nhanh thêm 50%; phi thăng được Thần vị cấp ${thanVi(honDanOf(p))}.</p>` : ''}
     ${body > 1 ? `<p>Thân thể được hồn hoàn 10 vạn năm cải tạo: khí huyết, công, thủ <b>×${num(body, 2)}</b>. <span class="sub">Mỗi vòng từ 10 vạn năm (cả dãy song sinh) đều cải tạo; vòng càng già càng nhiều, càng nhiều vòng thì mỗi vòng thêm vào càng ít.</span></p>` : ''}
     <p>Định vị: <b>${TEN_HUONG[dinhVi(hs.vh, hs.rings)]}</b>, đứng ${ROW_NAME[rowOf(hs.vh, hs.rings)]} khi đánh cùng người khác. <span class="sub">Theo hướng chiếm nhiều nhất trong các hồn hoàn; chưa có vòng thì theo hướng hợp của võ hồn. Hàng trước hứng phần lớn đòn của địch.</span></p></section>
-    <section><h2>${v2 ? `${esc(v.ten)}: hồn hoàn và hồn kỹ` : 'Hồn hoàn và hồn kỹ'} (${hs.rings.length})</h2>${list(chinh, v, 'Chưa có hồn hoàn nào, chỉ có đòn võ hồn.')}<p class="sub">Vòng ${k} hấp thu an toàn tới ${fmt(ringLimit(k))} năm; vượt thì có thể hỏng, hỏng thì một nửa là bạo thể.</p></section>
+    <section><h2>${v2 ? `${esc(v.ten)}: hồn hoàn và hồn kỹ` : 'Hồn hoàn và hồn kỹ'} (${hs.rings.length})</h2>${list(chinh, v, 'Chưa có hồn hoàn nào, chỉ có đòn võ hồn.')}<p class="sub">Vòng ${k} hấp thu an toàn tới ${fmt(gioiHan(p, k))} năm; vượt thì có thể hỏng, hỏng thì một nửa là bạo thể.</p></section>
     ${v2 ? `<section><h2>${esc(v2.ten)} (song sinh): hồn hoàn và hồn kỹ (${hs.rings2?.length ?? 0})</h2>${list(song, v2, 'Chưa có hồn hoàn nào.')}
-      <p class="sub">Dãy song sinh không dùng để qua bình cảnh, chỉ cho thêm hồn kỹ; hấp thu lúc nào cũng được nhưng không vượt số vòng của ${esc(v.ten)}. Vòng ${k2} an toàn tới ${fmt(ringLimit(k2))} năm.</p></section>` : ''}
+      <p class="sub">Dãy song sinh không dùng để qua bình cảnh, chỉ cho thêm hồn kỹ; hấp thu lúc nào cũng được nhưng không vượt số vòng của ${esc(v.ten)}. Vòng ${k2} an toàn tới ${fmt(gioiHan(p, k2))} năm.</p></section>` : ''}
     <section><p class="sub">Mỗi hồn hoàn cho một hồn kỹ: loại theo hướng của hồn hoàn, bậc theo vòng thứ mấy, sức theo niên hạn (trắng yếu nhất, đỏ mạnh nhất), hợp võ hồn thì mạnh thêm 15%. Tên hồn kỹ theo võ hồn. Vòng thứ bảy là Võ Hồn Chân Thân.</p></section>`;
 }
 
@@ -67,6 +67,7 @@ export function hsCultTab(run: RunState, world: World): string {
   return `<section><h2>Tốc độ tu luyện ×${num(speed(run, world), 2)}</h2>
     <p class="sub">${speedSources(run, world).map((s) => `${esc(s.label)} ×${num(s.mult, 2)}`).join(', ')}</p>
     <p class="sub">Căn cốt ${p.stats.can}, ngộ tính ${p.stats.ngo}, tinh thần lực ${tinhThan(p).tong}, khí vận ${p.stats.khi}</p>
+    <p class="sub">Căn cốt là thể chất: mỗi điểm hơn kém 10 thì niên hạn hồn hoàn chịu được thêm bớt 5%; hồn hoàn từ vạn năm xét thêm tinh thần lực. Luyện hóa tinh giao thì căn cốt tăng.</p>
     ${none ? '' : `<p class="sub">Làm việc khác (đi đường, dò xét, săn, học, tĩnh dưỡng…) hồn lực vẫn tăng, bằng ${Math.round(TU_NGOAI * 100)}% tốc độ bế quan.</p>`}
     ${none ? '<p class="msg">Tiên thiên hồn lực bằng không: chưa tu luyện được. Phải có cơ duyên (hồn cốt, tiên thảo…) mới có hồn lực.</p>' : ''}
     ${btn('cult', 'Bế quan 1 tháng', off, !off, String(1 / 12))}${btn('cult', 'Bế quan 1 năm', off, false, '1')}${btn('cult', 'Bế quan tới bình cảnh', off, false, '100')}
@@ -76,7 +77,7 @@ export function hsCultTab(run: RunState, world: World): string {
   <section><h2>Bình cảnh</h2>${cucHan(run)
     ? `<p class="mark">Đầy cấp ${hsLevel(p.realm, p.stage)}: cực hạn của người. Không còn hồn hoàn nào nâng lên được nữa; chỉ còn ngưng tụ hồn đan.</p>`
     : peak
-    ? `<p class="mark">Đã tới bình cảnh cấp ${hsLevel(p.realm, p.stage)}: cần hồn hoàn thứ ${k}. Niên hạn an toàn tới ${fmt(ringLimit(k))} năm.</p>
+    ? `<p class="mark">Đã tới bình cảnh cấp ${hsLevel(p.realm, p.stage)}: cần hồn hoàn thứ ${k}. Niên hạn an toàn tới ${fmt(gioiHan(p, k))} năm.</p>
        <p class="sub">Săn hồn thú ở rừng núi có hồn thú. Gần đây: ${near.map(esc).join(', ')}.</p>`
     : `<p class="sub">Hồn lực cấp ${hsLevel(p.realm, p.stage)}, ${pct(p.progress)} tới cấp kế. Mỗi khi đầy cấp ${Math.max(10, Math.ceil(hsLevel(p.realm, p.stage) / 10) * 10)} phải hấp thu hồn hoàn mới lên tiếp.</p>`}</section>
   <section><h2>Thân thế</h2><p>${esc(xuatThanName(p.origin.replace(/^hs:/, ''), hs.toc))}.</p>${hoDao(run, world) ? `<p class="sub">Hộ đạo giả: <b>${esc(hoDao(run, world)!)}</b>. Theo sát ngươi: kẻ phục kích dọc đường thấy là tản đi; thua trận thì được cứu, chỉ mang thương. Săn, đánh nhau vẫn tự làm. Tự tới Phong Hào Đấu La (cấp ${HO_DAO_TOI}) thì hộ đạo giả về.</p>` : ''}${btn('tab', 'Xem võ hồn', false, false, 'phap')}</section>

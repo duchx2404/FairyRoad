@@ -86,7 +86,7 @@ const isNN = (world: World, place: string): boolean => world.def.regions?.find((
 const PHAM_MAX: Record<string, number> = { tran: 2, thanh: 3, quan: 3, kinh: 4, cho: 4 };
 /** Tồn mỗi năm: thuốc theo phẩm, binh khí, ám khí, hồn đạo khí. */
 const TON_THUOC = [0, 10, 5, 2, 1];
-const TON: Record<string, number> = { vu_khi: 3, giap: 3, am_khi: 20, hdk: 2 };
+const TON: Record<string, number> = { vu_khi: 3, giap: 3, am_khi: 20, hdk: 2, tinh_giao: 30 };
 
 export interface Hang { item: ItemDef; gia: number; con: number; block?: string }
 /** Hàng ở chỗ đang đứng, theo tiệm. Giá năm nay của nơi này trôi ±20% quanh giá gốc. */

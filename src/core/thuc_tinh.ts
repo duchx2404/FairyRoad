@@ -23,6 +23,8 @@ export interface HonSu {
   vh: string; // id võ hồn chính
   vh2?: string; // song sinh võ hồn
   tt: number; // tiên thiên hồn lực (cấp)
+  /** Phần lẻ căn cốt tích lũy từ luyện hóa tinh giao (core/the_chat.ts), đủ 1 thì căn cốt +1. */
+  canLe?: number;
   toc?: string; // gia tộc truyền thừa (id trong TOC)
   rings: Ring[];
   /** Dãy hồn hoàn của võ hồn thứ hai (song sinh): không qua bình cảnh, chỉ cho thêm hồn kỹ; không vượt số vòng dãy chính. */

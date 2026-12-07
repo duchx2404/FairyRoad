@@ -37,6 +37,7 @@ import { hieuLenh, lamViec, MAU, taViec } from './core/lenh.ts';
 import { hoiOllama, tenGoiY } from './core/lenh_ai.ts';
 import { dangMac } from './core/cho.ts';
 import { soTien, tien } from './core/tien.ts';
+
 import worldJson from './data/world.json';
 import worldHonSuJson from './data/world_hon_su.json';
 import { badgeSvg, KIND, RING } from './ui/badges.ts';
@@ -229,16 +230,25 @@ function bagTab(run: RunState): string {
     const mac = !!i.trang && dangMac(p, id), macOff = i.trang && !mac ? game.macBlock(id) : undefined;
     const wear = i.trang ? (mac ? btn('thao', 'Tháo', !!run.dead || !!run.battle, false, id) : btn('mac', 'Đeo', !!macOff, true, id, macOff)) : '';
     const tag = state || (mac ? 'đang đeo' : '');
-    return `<li class="vat">${itemSvg(id, 42)}<span><b>${esc(i.name)}</b>${n > 1 ? ` ×${n}` : ''}${tag ? ` <span class="an">${tag}</span>` : ''}<br><span class="sub">${esc(i.about)}</span>${market && sell && sell !== 'Sách đang vận hành.' ? `<span class="ly">${esc(sell)}</span>` : ''}</span><span class="acts doc">${wear}${i.use || i.flag ? btn('use', 'Dùng', !!run.dead, true, id) : i.tienThao && !i.fight ? btn('use', 'Ăn', !!run.dead || !!run.battle, true, id) : ''}${b ? btn('book', 'Xem', false, false, id) : ''}${market ? btn('sell', `Bán ${HON_SU ? tien(game.price(id)) : coin(game.price(id))}`, !!off, false, id, off) : ''}</span></li>`;
+    return `<li class="vat">${itemSvg(id, 42)}<span><b>${esc(i.name)}</b>${n > 1 ? ` ×${n}` : ''}${tag ? ` <span class="an">${tag}</span>` : ''}<br><span class="sub">${esc(i.about)}</span>${market && sell && sell !== 'Sách đang vận hành.' ? `<span class="ly">${esc(sell)}</span>` : ''}</span><span class="acts doc">${wear}${i.use || i.flag ? btn('use', 'Dùng', !!run.dead, true, id) : i.tienThao && !i.fight ? btn('use', 'Ăn', !!run.dead || !!run.battle, true, id) : i.tinhGiao !== undefined ? btn('use', 'Luyện hóa', !!run.dead || !!run.battle || !!run.active, true, id) : ''}${b ? btn('book', 'Xem', false, false, id) : ''}${market ? btn('sell', `Bán ${HON_SU ? tien(game.price(id)) : coin(game.price(id))}`, !!off, false, id, off) : ''}</span></li>`;
   };
   const group = (kind: string, name: string): string => {
     const kinds = kind.split(' '), list = bag.filter(([id]) => kinds.includes(game.items.get(id)?.kind ?? 'lieu'));
     return list.length ? `<section><h2>${name} (${list.reduce((a, [, n]) => a + n, 0)})</h2><ul>${list.map(row).join('')}</ul></section>` : '';
   };
   const groups = HON_SU
-    ? group('vu_khi giap hdk', 'Trang bị') + group('thuoc', 'Thuốc') + group('am_khi', 'Ám khí') + group('vat_lieu', 'Vật liệu hồn thú') + group('duoc lieu sach', 'Khác')
+    ? group('vu_khi giap hdk', 'Trang bị') + group('thuoc', 'Thuốc') + group('tinh_giao', 'Tinh giao') + group('am_khi', 'Ám khí') + group('vat_lieu', 'Vật liệu hồn thú') + group('duoc lieu sach', 'Khác')
     : group('sach', 'Sách') + group('duoc', 'Đan dược, bùa') + group('lieu', 'Nguyên liệu');
-  return `${bag.length ? '' : '<section><h2>Hành trang</h2><p class="sub">Chưa có gì.</p></section>'}${groups}${market || !bag.length ? '' : `<section><p class="sub">${HON_SU ? 'Tới trấn, thành, kinh đô hoặc Hồn Sư Thị thì bán được.' : 'Tới trấn, thành, kinh đô hoặc phường thị thì bán được; sách chỉ bán ở thành, kinh đô, phường thị.'}</p></section>`}`;
+  return `${bag.length ? '' : '<section><h2>Hành trang</h2><p class="sub">Chưa có gì.</p></section>'}${groups}${market || !bag.length ? '' : `<section><p class="sub">${HON_SU ? 'Tới trấn, thành, kinh đô hoặc Hồn Sư Thị thì bán được.' : 'Tới trấn, thành, kinh đô hoặc phường thị thì bán được; sách chỉ bán ở thành, kinh đô, phường thị.'}</p></section>`}${HON_SU ? baoKhoSection(run) : ''}`;
+}
+
+/** Bảo khố gia tộc (core/the_chat.ts): đích hệ, chi thứ đại gia tộc nhờ người điều động từ bất kỳ đâu, gia tộc trả trong hạn mức tháng. */
+function baoKhoSection(run: RunState): string {
+  const k = game.baoKho();
+  if (!k) return '';
+  const rows = k.hang.map((h) => `<li><span>${esc(h.item.name)} <span class="sub">${tien(h.gia)}</span></span><span class="acts doc">${btn('baokho', 'Lấy 1', !!h.block, false, `${h.item.id}|1`, h.block)}${h.gia * 10 <= k.con ? btn('baokho', 'Lấy 10', !!h.block, false, `${h.item.id}|10`) : ''}</span></li>`).join('');
+  return `<section><details><summary><b>Bảo khố ${esc(k.ten)}</b> <span class="sub">tháng này gia tộc còn chi được ${esc(tien(k.con))}</span></summary>
+    <p class="sub">Nhờ người trong tộc điều động, ở đâu cũng được. Không giới hạn số món, gia tộc trả, tối đa ${k.han} kim mỗi tháng (đích hệ 500, chi thứ 200).${run.dead ? '' : ` Căn cốt ${run.player.stats.can}: tinh giao luyện hóa thì căn cốt tăng, chịu được hồn hoàn niên hạn cao hơn.`}</p><ul>${rows}</ul></details></section>`;
 }
 
 const STAT_LABEL = { can: 'căn cốt', ngo: 'ngộ tính', than: 'thần thức', khi: 'khí vận', luc: 'thực lực' };
@@ -391,6 +401,7 @@ const acts: Record<string, (arg: string) => void> = {
   nohunt: () => render(),
   huntfit: () => void game.hunt(true),
   hvvao: (cong) => void game.nhapHoc(cong === 'cong'),
+  baokho: (arg) => { const [id, so] = arg.split('|'); void game.layBaoKho(id, Number(so) || 1); },
   dihoc: (cach) => void game.diHoc(cach === 'phi' ? 'phi' : cach === 'khong' ? 'khong' : 'cong'),
   hvthoi: () => void game.thoiHoc(),
   thaysan: () => {

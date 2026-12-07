@@ -913,7 +913,7 @@ test('bản lưu bản 2: thêm lối tu và hệ', () => {
   assert.equal(createRun({ seed: 's', name: 'a', gender: 'nam' }, W).player.el, createRun({ seed: 's', name: 'b', gender: 'nu' }, W).player.el);
 });
 
-test('bị chặn giữa đường: có trận, dừng đúng nơi', () => {
+test('bị chặn giữa đường: có trận, dừng đúng nơi; mỗi chuyến có chuyện chừng 30% (user chốt)', () => {
   let hit = 0;
   for (let i = 0; i < 200; i++) {
     const g = game(`d${i}`);
@@ -921,7 +921,7 @@ test('bị chặn giữa đường: có trận, dừng đúng nơi', () => {
     assert.ok(g.travel('x'));
     if (g.run!.battle) { hit++; assert.equal(g.run!.place, 'x'); assert.equal(g.run!.battle.cause.by, 'duong'); assert.ok(g.run!.battle.uy <= 0); }
   }
-  assert.ok(hit > 6 && hit < 35, `${hit}`);
+  assert.ok(hit > 40 && hit < 80, `${hit}`);
 });
 
 test('cân bằng: 8 lối, cảnh giới 0..5', () => {

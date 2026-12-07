@@ -1,9 +1,9 @@
 // Thế giới hồn sư: hồn thú theo vùng, niên hạn, hồn hoàn và hấp thu (thiết kế docs/THE_GIOI_HON_SU.md mục 3.4).
 // Số liệu (giới hạn niên hạn mỗi vòng, rủi ro, niên hạn theo vùng) là đề xuất, đo lại bằng bot.
 import { atPeak, die } from './cultivation.ts';
-import { honLucText, honLucThem, OAN_CHET, oanNiem, oanRisk, themHonLuc, tinhThan } from './hon_cot.ts';
+import { honLucText, honLucThem, OAN_CHET, oanNiem, oanRisk, themHonLuc, tinhThan, ttlCanh } from './hon_cot.ts';
 import type { Rng } from './rng.ts';
-import { addLog, PlayerError, type Ctx, type RunState } from './state.ts';
+import { addLog, PlayerError, type Ctx, type Player, type RunState } from './state.ts';
 import type { Ring } from './thuc_tinh.ts';
 import { congDu, vongDu, vongThem } from './tien_thao.ts';
 import type { PlaceDef, World } from './world.ts';
@@ -51,6 +51,18 @@ export const ringColor = (nam: number): string => (nam >= 100000 ? 'đỏ' : nam
 /** Niên hạn an toàn cho từng vòng (vòng 1 là 423 năm như truyện). Vượt thì có rủi ro. */
 export const RING_LIMIT = [423, 764, 1760, 5000, 12000, 20000, 50000, 100000, 100000];
 export const ringLimit = (k: number): number => RING_LIMIT[Math.min(k, RING_LIMIT.length) - 1];
+/** Thể chất (căn cốt) và tinh thần lực quyết định niên hạn chịu được (user 2026-12-07): mỗi điểm căn cốt hơn kém 10 là ±5%
+ *  giới hạn an toàn, không trần; hồn hoàn từ vạn năm thì lấy bên yếu hơn giữa thân (căn cốt) và hồn (tinh thần lực so với
+ *  mức thường của cảnh giới: chỉ số 10 cộng phần theo cảnh giới). Đề xuất, đo lại bằng bot. */
+export const THE_CHAT_K = 0.05;
+/** hienTe: hồn hoàn hồn thú tự nguyện hiến tế không mang oán niệm, chỉ xét thân (căn cốt). */
+export function gioiHan(p: Player, k: number, nam?: number, hienTe = false): number {
+  const base = ringLimit(Math.min(MAX_RINGS, k + (vongThem(p) ? 1 : 0)));
+  const than = Math.max(0.3, 1 + THE_CHAT_K * (p.stats.can - 10));
+  const hon = Math.max(0.3, 1 + THE_CHAT_K * (tinhThan(p).tong - 10 - ttlCanh(p.realm)));
+  const thanLim = Math.round(base * than);
+  return !hienTe && (nam ?? thanLim) >= 10000 ? Math.round(base * Math.min(than, hon)) : thanLim;
+}
 /** Người nhiều nhất chín hồn hoàn (dãy chính). */
 export const MAX_RINGS = 9;
 
@@ -136,7 +148,7 @@ export type Day = 1 | 2;
 /** Hỏng khi hấp thu vượt giới hạn: mỗi phần vượt thêm 80% khả năng hỏng. */
 export function absorbPlan(run: RunState, ring: Ring, day: Day = 1): AbsorbPlan {
   // Cặp băng hỏa (tiên thảo): thân thể chịu được hồn hoàn cao hơn một bậc niên hạn.
-  const p = run.player, hs = p.hs, list = day === 2 ? hs?.rings2 ?? [] : hs?.rings ?? [], k = list.length + 1, limit = ringLimit(Math.min(MAX_RINGS, k + (vongThem(p) ? 1 : 0)));
+  const p = run.player, hs = p.hs, list = day === 2 ? hs?.rings2 ?? [] : hs?.rings ?? [], k = list.length + 1, limit = gioiHan(p, k, ring.nam, !!ring.hienTe);
   const oan = oanNiem(ring), ttl = tinhThan(p).tong;
   const plan: AbsorbPlan = { k, limit, fail: Math.min(0.95, Math.max(0, (ring.nam / limit - 1) * 0.8)), oan, ttl, mind: oanRisk(oan, ttl) };
   if (!hs) return { ...plan, block: 'Không phải hồn sư.' };
@@ -235,7 +247,7 @@ export function absorb(ctx: Ctx, take: boolean, day: Day = 1): void {
 /** Đang ở bình cảnh và còn thiếu hồn hoàn: niên hạn an toàn của vòng kế tiếp. */
 export function fitCap(run: RunState): number | undefined {
   const hs = run.player.hs;
-  return hs && atPeak(run) && hs.rings.length < MAX_RINGS && vongDu(run.player) < run.player.realm ? ringLimit(hs.rings.length + 1) : undefined;
+  return hs && atPeak(run) && hs.rings.length < MAX_RINGS && vongDu(run.player) < run.player.realm ? gioiHan(run.player, hs.rings.length + 1) : undefined;
 }
 /** Vì sao ở đây không tìm được con vừa vòng kế: hồn thú ở đây đều già hơn mức an toàn. */
 export function fitBlock(run: RunState, world: World): string | undefined {
@@ -260,6 +272,6 @@ export function hsHuntHint(run: RunState, world: World): string {
   if (!v) return '';
   const [lo, hi] = namRange(v, place.danger), p = run.player, k = (p.hs?.rings.length ?? 0) + 1;
   const fmt = (n: number) => n.toLocaleString('vi-VN');
-  const need = p.hs && atPeak(run) && p.hs.rings.length < MAX_RINGS && vongDu(p) < p.realm ?`; vòng ${k} an toàn tới ${fmt(ringLimit(k))} năm` : '';
+  const need = p.hs && atPeak(run) && p.hs.rings.length < MAX_RINGS && vongDu(p) < p.realm ?`; vòng ${k} an toàn tới ${fmt(gioiHan(p, k))} năm` : '';
   return `hồn thú ${fmt(lo)} tới ${fmt(hi)} năm${need}`;
 }

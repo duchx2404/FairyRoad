@@ -1,0 +1,110 @@
+// Thể chất (căn cốt), tinh giao, bảo khố gia tộc (src/core/the_chat.ts, hon_su.ts gioiHan; user 2026-12-07).
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
+import { Game } from '../src/core/game.ts';
+import { hangAt } from '../src/core/cho.ts';
+import { ttlCanh } from '../src/core/hon_cot.ts';
+import { gioiHan, ringLimit } from '../src/core/hon_su.ts';
+import { hieuLenh, lamViec } from '../src/core/lenh.ts';
+import type { Store } from '../src/core/save.ts';
+import { hsPos, type RunState } from '../src/core/state.ts';
+import { BAO_KHO_CHI_THU, BAO_KHO_THANG, canThem } from '../src/core/the_chat.ts';
+import { tien } from '../src/core/tien.ts';
+import { World, type WorldDef } from '../src/core/world.ts';
+import { ITEMS } from '../src/data/items.ts';
+import { useRules } from '../src/data/realms.ts';
+
+useRules('hon_su');
+const W = new World(JSON.parse(readFileSync(new URL('../src/data/world_hon_su.json', import.meta.url), 'utf8')) as WorldDef);
+class Mem implements Store {
+  m = new Map<string, string>();
+  getItem(k: string) { return this.m.get(k) ?? null; }
+  setItem(k: string, v: string) { this.m.set(k, v); }
+  removeItem(k: string) { this.m.delete(k); }
+}
+const TG = 'hs_tinh_giao.3', TG10 = 'hs_tinh_giao.4';
+const gameAt = (setup?: (run: RunState) => void, place = 'thon20'): Game => {
+  const g = new Game({ store: new Mem(), world: W, events: [], items: ITEMS });
+  g.newRun({ seed: 'thechat', name: 'Thử', gender: 'nam' }, (run) => {
+    run.place = place;
+    Object.assign(run.player, hsPos(20));
+    run.player.stats.can = 10;
+    run.player.stats.than = 10;
+    setup?.(run);
+  });
+  return g;
+};
+/** Con nhà đại gia tộc. */
+const toc = (t: string, xt: 'dich_he' | 'chi_thu') => (run: RunState) => { run.player.hs!.toc = t; run.player.origin = `hs:${xt}`; };
+
+test('thể chất là căn cốt: mỗi điểm hơn kém 10 là ±5% niên hạn chịu được, không trần; từ vạn năm xét thêm tinh thần lực', () => {
+  const p = gameAt().run!.player;
+  assert.equal(gioiHan(p, 3), ringLimit(3), 'căn cốt 10, tinh thần lực thường: đúng bảng');
+  p.stats.can = 14;
+  assert.equal(gioiHan(p, 3), Math.round(ringLimit(3) * 1.2));
+  p.stats.can = 6;
+  assert.equal(gioiHan(p, 3), Math.round(ringLimit(3) * 0.8));
+  p.stats.can = 60;
+  assert.equal(gioiHan(p, 3), Math.round(ringLimit(3) * 3.5), 'không trần');
+  // Từ vạn năm: bên yếu hơn giữa thân và hồn; hồn thú hiến tế chỉ xét thân.
+  p.stats.can = 20;
+  assert.equal(gioiHan(p, 5, 12000), ringLimit(5), 'tinh thần lực thường thì hồn giữ ở mức bảng');
+  p.stats.than = 10 + 4;
+  assert.equal(gioiHan(p, 5, 12000), Math.round(ringLimit(5) * 1.2));
+  assert.equal(gioiHan(p, 5, 12000, true), Math.round(ringLimit(5) * 1.5), 'hiến tế: chỉ xét thân');
+  assert.equal(10 + ttlCanh(p.realm) + 4, p.stats.than + ttlCanh(p.realm), 'mức thường của hồn: chỉ số 10 cộng phần theo cảnh giới');
+});
+
+test('tinh giao: rất rẻ ở tiệm thuốc (vạn năm 5 đồng), mười vạn năm không bán; luyện hóa mất thời gian, căn cốt tăng, càng cao càng chậm', () => {
+  const tg = ITEMS.find((i) => i.id === TG)!;
+  assert.equal(tien(tg.gia!), '5 đồng');
+  const thanh = W.def.places.find((p) => p.kind === 'thanh')!.id;
+  const g = gameAt(undefined, thanh), hang = hangAt(g.run!, W).flatMap((t) => t.hang).map((h) => h.item.id);
+  assert.ok(hang.includes(TG) && !hang.includes(TG10), hang.join(','));
+  // Luyện hóa: vạn năm ở căn cốt 10 thì +1, mất một tháng.
+  g.run!.player.bag[TG] = 40;
+  const y = g.run!.year;
+  assert.ok(g.useItem(TG), g.message);
+  assert.equal(g.run!.player.stats.can, 11);
+  assert.ok(Math.abs(g.run!.year - y - 1 / 12) < 1e-6);
+  assert.deepEqual(g.outcome?.changes.slice(0, 1), ['Căn cốt +1']);
+  // Càng cao càng chậm, nhưng vẫn lên mãi.
+  assert.ok(canThem(2, 20) < canThem(2, 10) && canThem(2, 40) > 0);
+  for (let i = 0; i < 39; i++) assert.ok(g.useItem(TG), g.message);
+  const can = g.run!.player.stats.can;
+  assert.ok(can > 20 && can < 40, `căn cốt sau 40 viên: ${can}`);
+});
+
+test('bảo khố gia tộc: đích hệ, chi thứ đại gia tộc nhờ người điều động ở đâu cũng được; không giới hạn số món, gia tộc chi tối đa 500 kim mỗi tháng', () => {
+  assert.equal(gameAt().baoKho(), undefined, 'con nhà nông không có');
+  const ct = gameAt(toc('doc_co', 'chi_thu'));
+  assert.equal(ct.baoKho()?.ten, 'Độc Cô gia');
+  // Ở thôn xa vẫn lấy được; tinh giao mười vạn năm chỉ có trong bảo khố.
+  assert.ok(ct.layBaoKho(TG10, 1000), ct.message);
+  assert.equal(ct.run!.player.bag[TG10], 1000);
+  const tien0 = ct.run!.player.stones;
+  assert.equal(ct.run!.player.stones, tien0, 'gia tộc trả');
+  // Chi thứ: gia tộc chi tối đa 200 kim mỗi tháng (đích hệ 500); 1000 viên mười vạn năm là vừa hết.
+  assert.deepEqual([ct.baoKho()!.han, ct.baoKho()!.con], [BAO_KHO_CHI_THU, 0]);
+  assert.equal(ct.layBaoKho(TG10, 1), false);
+  assert.equal(gameAt(toc('doc_co', 'dich_he')).baoKho()!.han, BAO_KHO_THANG);
+  // Hết hạn mức tháng thì chỉ lấy được tới đó; sang tháng mới có lại.
+  const dh = gameAt(toc('thien', 'dich_he'));
+  const phao = dh.baoKho()!.hang.find((h) => h.gia >= 300)!;
+  assert.ok(dh.layBaoKho(phao.item.id, 1), dh.message);
+  assert.equal(dh.layBaoKho(phao.item.id, 1), false);
+  assert.match(dh.message!, /chỉ còn chi được/);
+  dh.rest(1 / 12 + 0.001);
+  assert.ok(dh.layBaoKho(phao.item.id, 1), dh.message);
+});
+
+test('lệnh gõ chữ: nhờ gia tộc điều động, lấy trong bảo khố; luyện hóa tinh giao', () => {
+  const g = gameAt(toc('duong', 'dich_he'));
+  const h = hieuLenh('Nhờ gia tộc mua 10 Tinh giao vạn năm rồi luyện hóa Tinh giao vạn năm', g.run!, W);
+  assert.deepEqual(h.viec.map((v) => [v.lenh, v.doi?.id, v.so]), [['bao_kho', TG, 10], ['dung', TG, undefined]]);
+  assert.deepEqual(hieuLenh('lấy 3 Kim Sang Dược trong bảo khố', g.run!, W).viec.map((v) => [v.lenh, v.doi?.id, v.so]), [['bao_kho', 'hs_kim_sang', 3]]);
+  const out = lamViec(g, h.viec);
+  assert.equal(g.run!.player.bag[TG], 9, out.join(' | '));
+  assert.equal(g.run!.player.stats.can, 11, out.join(' | '));
+});

@@ -1,7 +1,7 @@
 // Giao diện học viện (thế giới hồn sư, đợt H5c): nhập học, thầy dẫn săn, bảng xếp hạng, chiến đội, Đại tái.
 import type { Game } from '../core/game.ts';
 import { chienDoi, DAI_TAI_TUOI, DOI, HOC_BONG, HOC_PHI, hocVienAt, THAY_SAN_TIME, TEN_BAC, thoiGian, TUOI_RA, VONG, xepHang } from '../core/hoc_vien.ts';
-import { ringLimit } from '../core/hon_su.ts';
+import { gioiHan } from '../core/hon_su.ts';
 import { age, type RunState } from '../core/state.ts';
 import { TEN_HUONG, type HonThuDef } from '../data/hon_su/kieu.ts';
 import { REALMS } from '../data/realms.ts';
@@ -66,8 +66,8 @@ export function hoSanForm(run: RunState, title: string, thay: { ten: string; rea
     return `<option value="${l.id}|${h}">${esc(l.ten)}, ${TEN_HUONG[h]} (${fmt(l.nam[0])} tới ${fmt(hi)} năm)</option>`;
   })).join('');
   const k = (run.player.hs?.rings.length ?? 0) + 1;
-  s += `<p class="sub">Vòng ${k} an toàn tới ${fmt(ringLimit(k))} năm; chọn cao hơn thì hấp thu có thể hỏng.</p>`;
-  s += `<p><label>Loài và hướng hồn hoàn <select id="${id}_loai">${opts}</select></label></p><p><label>Niên hạn <input id="${id}_nam" type="number" min="10" step="1" value="${Math.min(cap, ringLimit(k))}"></label></p>`;
+  s += `<p class="sub">Vòng ${k} an toàn tới ${fmt(gioiHan(run.player, k))} năm; chọn cao hơn thì hấp thu có thể hỏng.</p>`;
+  s += `<p><label>Loài và hướng hồn hoàn <select id="${id}_loai">${opts}</select></label></p><p><label>Niên hạn <input id="${id}_nam" type="number" min="10" step="1" value="${Math.min(cap, gioiHan(run.player, k))}"></label></p>`;
   s += btn(act, `Đi săn (${years(THAY_SAN_TIME)})`, false, true);
   return `${s}</section>`;
 }
