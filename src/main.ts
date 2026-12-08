@@ -8,6 +8,7 @@ import { peopleAt } from './core/people.ts';
 import { KEY } from './core/save.ts';
 import type { SectJobId } from './core/sect.ts';
 import { vungOf } from './core/hon_su.ts';
+import { boneName, fuseYears, VI_TAC_DUNG, VI_TRI } from './core/hon_cot.ts';
 import { age, hsPos, lifespan, type NpcState, type RunState } from './core/state.ts';
 import { inUse, tamPower, wayOf } from './core/study.ts';
 import type { Ring } from './core/thuc_tinh.ts';
@@ -89,7 +90,7 @@ const TAB_NAME: Record<Tab, string> = { noi: 'Nơi chốn', phap: HON_SU ? 'Võ 
 let tab: Tab = 'noi';
 /** Khung Nơi chốn đang thu nhỏ. */
 let thu = false;
-/** Ô đang xem ở thẻ Trang bị · Túi đồ (ui/trang_bi.ts): 'v:<vật>', 'c:<vị trí>', 'h:<vòng>', 'o:<ô đồ>'. */
+/** Ô đang xem ở thẻ Trang bị · Túi đồ (ui/trang_bi.ts): 'v:<vật>', 't:<hồn cốt túi>', 'c:<vị trí>', 'h:<vòng>', 'o:<ô đồ>'. */
 let chonTb = '';
 /** Cung phụng đang chọn ở mục Cung phụng hộ săn (Thánh Tử). */
 let cpChon = '';
@@ -283,15 +284,20 @@ function vatRow(run: RunState, id: string, n: number): string {
 
 function bagTab(run: RunState): string {
   const p = run.player, bag = Object.entries(p.bag).filter(([, n]) => n > 0), market = MARKETS.includes(world.place(run.place).kind);
+  const cotTui = HON_SU ? p.hs?.cotTui ?? [] : [], cot = p.hs?.cot ?? [];
+  const cotHtml = cotTui.length ? `<section><h2>Hồn cốt (${cotTui.length})</h2><ul>${cotTui.map((c, i) => {
+    const old = cot[c.vi], why = run.dead ? 'Kiếp này đã hết.' : run.active || run.battle ? 'Đang có việc dở.' : old?.than ? `${VI_TRI[c.vi]} đã hóa thần trang, không thay được.` : '';
+    return `<li><span><b>${esc(boneName(c))}</b><br><span class="sub">${VI_TRI[c.vi]}: tăng ${VI_TAC_DUNG[c.vi]}. Dung hợp mất ${years(fuseYears(c.nam))}${old ? `, khối cũ sẽ vỡ` : ''}.</span></span><span class="acts doc">${btn('fuse', 'Dung hợp', !!why, !why, String(i), why)}</span></li>`;
+  }).join('')}</ul></section>` : '';
   const row = ([id, n]: [string, number]): string => vatRow(run, id, n);
   const group = (kind: string, name: string): string => {
     const kinds = kind.split(' '), list = bag.filter(([id]) => kinds.includes(game.items.get(id)?.kind ?? 'lieu'));
     return list.length ? `<section><h2>${name} (${list.reduce((a, [, n]) => a + n, 0)})</h2><ul>${list.map(row).join('')}</ul></section>` : '';
   };
   const groups = HON_SU
-    ? group('vu_khi giap hdk', 'Trang bị') + group('thuoc', 'Thuốc') + group('tinh_giao', 'Tinh giao') + group('am_khi', 'Ám khí') + group('vat_lieu', 'Vật liệu hồn thú') + group('duoc lieu sach', 'Khác')
+    ? cotHtml + group('vu_khi giap hdk', 'Trang bị') + group('thuoc', 'Thuốc') + group('tinh_giao', 'Tinh giao') + group('am_khi', 'Ám khí') + group('vat_lieu', 'Vật liệu hồn thú') + group('duoc lieu sach', 'Khác')
     : group('sach', 'Sách') + group('duoc', 'Đan dược, bùa') + group('lieu', 'Nguyên liệu');
-  return `${bag.length ? '' : '<section><h2>Hành trang</h2><p class="sub">Chưa có gì.</p></section>'}${groups}${market || !bag.length ? '' : `<section><p class="sub">${HON_SU ? 'Tới trấn, thành, kinh đô hoặc Hồn Sư Thị thì bán được.' : 'Tới trấn, thành, kinh đô hoặc phường thị thì bán được; sách chỉ bán ở thành, kinh đô, phường thị.'}</p></section>`}${HON_SU ? baoKhoSection(run) : ''}`;
+  return `${bag.length || cotTui.length ? '' : '<section><h2>Hành trang</h2><p class="sub">Chưa có gì.</p></section>'}${groups}${market || !bag.length ? '' : `<section><p class="sub">${HON_SU ? 'Tới trấn, thành, kinh đô hoặc Hồn Sư Thị thì bán được.' : 'Tới trấn, thành, kinh đô hoặc phường thị thì bán được; sách chỉ bán ở thành, kinh đô, phường thị.'}</p></section>`}${HON_SU ? baoKhoSection(run) : ''}`;
 }
 
 /** Nút luyện hóa tinh giao: một viên, mười viên, hết (nhãn ghi tổng thời gian, nhiều viên mất nhiều năm). */
@@ -489,8 +495,17 @@ const acts: Record<string, (arg: string) => void> = {
   ok: () => { game.outcome = undefined; render(); },
   absorb: (day) => void game.absorb(day !== '', day === '2' ? 2 : 1),
   tenthu: (fight) => void game.meetNamed(fight === '1'),
-  fuse: (i) => void game.fuseBone(Number(i)),
-  tach: (vi) => void game.detachBone(Number(vi)),
+  fuse: (i) => {
+    const vi = game.run?.player.hs?.cotTui?.[Number(i)]?.vi;
+    if (game.fuseBone(Number(i)) && chonTb === `t:${i}` && vi !== undefined) { chonTb = `c:${vi}`; render(); }
+  },
+  tach: (vi) => {
+    if (game.detachBone(Number(vi)) && chonTb === `c:${vi}`) {
+      const n = game.run?.player.hs?.cotTui?.length ?? 0;
+      chonTb = n ? `t:${n - 1}` : '';
+      render();
+    }
+  },
   cuop: (i) => void game.robBone(i === '' ? undefined : Number(i)),
   dan: () => void game.condense(),
   lenh: () => void chayLenh(),

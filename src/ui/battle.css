@@ -70,14 +70,12 @@ button.bu:disabled { opacity: 1; cursor: default; pointer-events: none; }
 .bu.dich.nguoi .bu-nguoi { transform: scaleX(-1); }
 .bu-sp { position: absolute; bottom: 0; image-rendering: pixelated; }
 .bu-sp.anime, .mat.anime { image-rendering: auto; }
-/* Hồn hoàn quanh người hồn sư: lớp sau nằm sau hình người, lớp trước đè lên. */
-.bu-vong { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); overflow: visible; pointer-events: none; }
-.bu-vong path { fill: none; stroke-linecap: round; }
-.bu-vong path.hao { stroke: currentColor; stroke-width: 7; opacity: .28; filter: blur(2.5px); }
-.bu-vong g { animation: vong-noi 3.4s ease-in-out infinite; animation-delay: calc(var(--i) * -.38s); transition: opacity .2s; }
-.bu-vong.sau g { opacity: .8; }
-.bu-vong g.sang path.hao { opacity: .95; stroke-width: 12; }
-.bu-vong g.sang path:not(.hao) { stroke: #fffbe9; }
+/* Hồn hoàn dưới chân hồn sư (ảnh hs/vong): lớp sau cắt nửa trên nằm sau hình người, lớp trước cắt nửa dưới đè lên. */
+.bu-vong { position: absolute; inset: 0; pointer-events: none; }
+.bu-vong img { position: absolute; left: 50%; bottom: 2%; height: auto; max-width: none; aspect-ratio: 3.5 / 1; object-fit: fill; transform: translate(-50%, 50%); filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, .6)); animation: vong-noi 3.4s ease-in-out infinite; animation-delay: calc(var(--i) * -.38s); transition: filter .2s, opacity .2s; }
+.bu-vong.sau img { clip-path: inset(0 0 50% 0); opacity: .9; }
+.bu-vong.truoc img { clip-path: inset(50% 0 0 0); opacity: .98; }
+.bu-vong img.sang { opacity: 1; filter: brightness(1.8) saturate(1.4) drop-shadow(0 0 6px #fffbe9) drop-shadow(0 0 12px #fff4b8); }
 .bu.guc .bu-vong, .bu.chay .bu-vong, .bu.guc .bu-vh, .bu.chay .bu-vh { opacity: 0; transition: opacity .3s; }
 /* Hình võ hồn sau lưng người, lớn dần theo bậc; khẽ phập phồng như đang sống. */
 .bu-vh { position: absolute; left: 50%; bottom: -3%; width: auto; max-width: none; transform: translateX(-50%); transform-origin: 50% 100%; pointer-events: none; opacity: .95; filter: saturate(1.3) contrast(1.15) drop-shadow(0 0 2px rgba(255, 255, 255, .9)) drop-shadow(0 0 6px rgba(255, 255, 255, .6)); animation: vh-song 4.2s ease-in-out infinite; }
@@ -86,8 +84,8 @@ button.bu:disabled { opacity: 1; cursor: default; pointer-events: none; }
 .bu-vh.bac1 { left: 92%; }
 .bu.dich .bu-vh.bac1 { left: 8%; }
 @media (prefers-reduced-motion: reduce) { .bu-vh { animation: none; } }
-@keyframes vong-noi { 50% { transform: translateY(-3%); } }
-@media (prefers-reduced-motion: reduce) { .bu-vong g { animation: none; } }
+@keyframes vong-noi { 50% { transform: translate(-50%, 42%); } }
+@media (prefers-reduced-motion: reduce) { .bu-vong img { animation: none; } }
 .mat.anime { background-size: cover; background-position: center; }
 .hinh { display: inline-block; image-rendering: pixelated; }
 .bu.thu .bu-nguoi { filter: drop-shadow(0 3px 3px rgba(40, 20, 5, .45)); animation: tho 2.6s ease-in-out infinite; }
@@ -95,8 +93,6 @@ button.bu:disabled { opacity: 1; cursor: default; pointer-events: none; }
 .dien .bu .bu-sp, .dien .bu.thu .bu-nguoi { animation: none; }
 @keyframes tho { 50% { transform: translateY(-3px); } }
 @keyframes tho2 { 50%, 100% { transform: scaleY(.985); } }
-.bu.nham .bu-hinh::before { content: ''; position: absolute; left: 50%; bottom: -9%; width: 118%; height: 22%; transform: translateX(-50%); border: 3px solid #b3201a; border-radius: 50%; box-shadow: inset 0 0 8px rgba(179, 32, 26, .6), 0 0 0 2px rgba(251, 244, 226, .8); }
-.bu.thu.nham .bu-hinh::before { width: 102%; height: 19%; bottom: -7%; }
 .bu.guc .bu-nguoi { transform: rotate(82deg) translateY(6%) !important; opacity: .0; transition: transform .4s ease-in, opacity .3s .35s; }
 .bu.ta.guc .bu-nguoi { transform: rotate(-82deg) translateY(6%) !important; opacity: .75; }
 .bu.dich.nguoi.guc .bu-nguoi { transform: scaleX(-1) rotate(-82deg) translateY(6%) !important; }

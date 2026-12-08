@@ -13,6 +13,7 @@ import type { RunState } from '../src/core/state.ts';
 import { mocTai, nvId } from '../src/core/truyen.ts';
 import { World, type WorldDef } from '../src/core/world.ts';
 import { useRules } from '../src/data/realms.ts';
+import { trangBiHtml } from '../src/ui/trang_bi.ts';
 
 useRules('hon_su');
 const W = new World(JSON.parse(readFileSync(new URL('../src/data/world_hon_su.json', import.meta.url), 'utf8')) as WorldDef);
@@ -137,4 +138,33 @@ test('lệnh gõ chữ: "Đưa Tiểu Vũ đến Ký túc xá riêng cho Thánh 
   const out = lamViec(g, hieuLenh(cau, g.run!, W).viec);
   assert.equal(g.run!.npcs[TV].kyTuc, noi, out.join(' | '));
   assert.deepEqual(hieuLenh('mang Tiểu Vũ về ký túc xá', g.run!, W).viec.map((v) => v.lenh), ['ky_tuc']);
+});
+
+test('cung phụng hộ săn hồn thú 10 vạn năm trở lên rơi hồn cốt 100% và hiện ngay trong lưới Trang bị · Túi đồ', () => {
+  const g = gameAt(false);
+  // Cho đủ căn cốt / tinh thần lực để thắng dễ và hấp thu vòng 10 vạn.
+  Object.assign(g.run!.player, hsPos(10), { progress: 1 });
+  Object.assign(g.run!.player.stats, { can: 10000, ngo: 10000, than: 10000, khi: 10000 });
+  const win = () => {
+    const b = g.run!.battle!;
+    b.units.find((u) => u.side === 'dich')!.hp = 1;
+    g.battle({ do: 'nhanh' });
+    assert.equal(g.run!.battle!.end, 'thang');
+    g.battle({ do: 'dong' });
+  };
+  assert.ok(g.nhoSan('cung_phung', 'ten:thai_than_tuyet_ma_vuong', undefined, undefined, 'nv.thien_dao_luu'), g.message);
+  win();
+  assert.equal(g.run!.player.hs!.cotTui?.length, 1);
+  assert.equal(g.run!.player.hs!.cotTui![0].nam, 190000);
+  assert.ok(g.absorb(true, 1), g.message);
+  Object.assign(g.run!.player, hsPos(20), { progress: 1 });
+  const loai10v = HON_THU.find((t) => t.chac && t.nam[1] >= 100000)!;
+  assert.ok(g.nhoSan('cung_phung', loai10v.id, 100000, loai10v.huong[0], 'nv.thien_dao_luu'), g.message);
+  win();
+  assert.equal(g.run!.player.hs!.cotTui?.length, 2);
+  assert.equal(g.run!.player.hs!.cotTui![1].nam, 100000);
+  const html = trangBiHtml(g, g.run!, 't:0', () => '');
+  assert.match(html, /data-arg="t:0"/);
+  assert.match(html, /data-arg="t:1"/);
+  assert.match(html, /data-act="fuse" data-arg="0"/);
 });

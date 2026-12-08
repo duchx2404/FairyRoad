@@ -60,22 +60,15 @@ const GOOD: StateId[] = ['cuong', 'hoi', 'phan_than', 'giap', 'toc', 'phan_don',
 const chip = (s: UnitState): string => `<i class="chip ${GOOD.includes(s.id) ? 'tot' : ''}" title="${STATE_NAME[s.id]}, còn ${s.turns} lượt"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="${STATE_D[s.id]}" fill-rule="evenodd"/></svg>${s.turns}</i>`;
 const kindName = (s: SkillDef): string => ({ danh: 'một đòn', lien: `${s.hits ?? 1} đòn liên tiếp`, doc: 'độc', hoi: 'hồi khí huyết', khien: 'dựng khiên', trang_thai: 'gây trạng thái', ho_tro: 'hỗ trợ', linh_vuc: 'lĩnh vực' })[s.kind];
 
-/** Màu hồn hoàn trong trận: trắng (10 năm), vàng (trăm), tím (nghìn), đen (vạn), đỏ (10 vạn trở lên). */
-const VONG_MAU = ['#f6f1e1', '#f2c232', '#9a4fd8', '#1e1726', '#d9302a'];
-const vongMau = (nam: number): string => VONG_MAU[nam >= 1e5 ? 4 : nam >= 1e4 ? 3 : nam >= 1e3 ? 2 : nam >= 100 ? 1 : 0];
-/** Vòng hồn hoàn quanh thân, xếp từ chân lên đầu; nửa sau (sau lưng người) và nửa trước (đè lên người) vẽ ở hai lớp. */
-/** Hồn hoàn dưới chân (user 2026-12-07, như thẻ Trang bị): các elip đồng tâm nằm phẳng dưới chân, vòng 1 nhỏ nhất, mỗi vòng sau
- *  rộng hơn; nửa xa vẽ sau thân (svg .sau), nửa gần đè lên trước (svg .truoc). */
-function vongSvg(svg: SVGSVGElement, list: readonly number[], h: number, front: boolean): void {
-  const n = list.length, rx0 = h * 0.26, buoc = h * 0.06, sw = Math.max(2, h * 0.02);
-  const rxMax = rx0 + (n - 1) * buoc, ryMax = rxMax * 0.22, W = rxMax * 2 + sw * 4, H = ryMax * 2 + sw * 4, cx = W / 2, cy = H / 2;
-  svg.setAttribute('viewBox', `0 0 ${W.toFixed(1)} ${H.toFixed(1)}`);
-  svg.setAttribute('width', W.toFixed(1));
-  svg.setAttribute('height', H.toFixed(1));
-  svg.innerHTML = list.map((nam, i) => {
-    const rx = rx0 + i * buoc, ry = rx * 0.22, c = vongMau(nam);
-    const d = `M${(cx - rx).toFixed(1)} ${cy.toFixed(1)} A${rx.toFixed(1)} ${ry.toFixed(1)} 0 0 ${front ? 0 : 1} ${(cx + rx).toFixed(1)} ${cy.toFixed(1)}`;
-    return `<g data-n="${i + 1}" style="--i:${i};color:${c}"><path d="${d}" class="hao"/><path d="${d}" stroke="${c}" stroke-width="${sw.toFixed(1)}"/></g>`;
+/** Ảnh hồn hoàn trong trận (public/hs/vong, cùng bộ với thẻ Trang bị): trắng (10 năm), vàng (trăm), tím (nghìn), đen (vạn), đỏ (10 vạn trở lên). */
+const VONG_ANH = ['trang', 'vang', 'tim', 'den', 'do'] as const;
+const vongAnh = (nam: number): string => `hs/vong/${VONG_ANH[nam >= 1e5 ? 4 : nam >= 1e4 ? 3 : nam >= 1e3 ? 2 : nam >= 100 ? 1 : 0]}.webp`;
+/** Hồn hoàn dưới chân (user 2026-12-08, dùng ảnh hs/vong như thẻ Trang bị): các vòng elip đồng tâm dưới chân, vòng 1 nhỏ nhất,
+ *  mỗi vòng sau rộng hơn; nửa xa ở lớp .sau (sau thân), nửa gần ở lớp .truoc (đè lên trước). */
+function vongHtml(box: HTMLElement, list: readonly number[], h: number): void {
+  box.innerHTML = list.map((nam, i) => {
+    const w = h * (0.85 + i * 0.2);
+    return `<img data-n="${i + 1}" src="${vongAnh(nam)}" alt="" draggable="false" style="width:${w.toFixed(1)}px;--i:${i}">`;
   }).join('');
 }
 
@@ -231,7 +224,7 @@ export class BattleView {
       <div class="bt-end" hidden></div>`;
     this.el('.bt-units').innerHTML = b.units.map((u) => `<${u.side === 'dich' ? 'button type="button"' : 'div'} class="bu ${u.side} ${u.kind}" data-key="${u.key}" ${u.side === 'dich' ? `data-id="t${u.key}"` : ''}>
       <span class="bu-top"><span class="bu-bong"></span><span class="bu-chips"></span><span class="bu-ten">${u.el ? elSvg(u.el, 13) : ''}${esc(u.name).replace(/^(.*?)( \d+)?$/, '<span class="t">$1</span><span class="so">$2</span>')}</span><span class="bu-hp"><i class="sau"></i><i class="nay"></i><i class="khien"></i></span></span>
-      <span class="bu-hinh"><span class="bu-bongto"></span>${((v) => (v ? `<img class="bu-vh bac${v.bac}" src="${v.img.src}" alt="" draggable="false">` : ''))(vhHinh(u))}${u.vong?.length ? '<svg class="bu-vong sau" aria-hidden="true"></svg>' : ''}<span class="bu-nguoi">${u.kind === 'thu' ? beastHtml(u.beast) : '<span class="bu-sp"></span>'}</span>${u.vong?.length ? '<svg class="bu-vong truoc" aria-hidden="true"></svg>' : ''}</span></${u.side === 'dich' ? 'button' : 'div'}>`).join('');
+      <span class="bu-hinh"><span class="bu-bongto"></span>${((v) => (v ? `<img class="bu-vh bac${v.bac}" src="${v.img.src}" alt="" draggable="false">` : ''))(vhHinh(u))}${u.vong?.length ? '<span class="bu-vong sau" aria-hidden="true"></span>' : ''}<span class="bu-nguoi">${u.kind === 'thu' ? beastHtml(u.beast) : '<span class="bu-sp"></span>'}</span>${u.vong?.length ? '<span class="bu-vong truoc" aria-hidden="true"></span>' : ''}</span></${u.side === 'dich' ? 'button' : 'div'}>`).join('');
     if (!fresh) for (const x of b.beats) this.log(x, false);
     for (const el of document.querySelectorAll<HTMLElement>('main')) el.inert = true;
     this.watch ??= new ResizeObserver(() => this.layout());
@@ -318,7 +311,7 @@ export class BattleView {
       el.style.top = `${h * fy}px`;
       el.style.zIndex = String(Math.round(fy * 100));
       body.style.width = `${bw}px`; body.style.height = `${bh}px`;
-      if (u.vong?.length) for (const svg of el.querySelectorAll<SVGSVGElement>('.bu-vong')) vongSvg(svg, u.vong, bh, svg.classList.contains('truoc'));
+      if (u.vong?.length) for (const box of el.querySelectorAll<HTMLElement>('.bu-vong')) vongHtml(box, u.vong, bh);
       const vh = vhHinh(u), img = el.querySelector<HTMLElement>('.bu-vh');
       // Canh theo cạnh dài nhất: hình nằm ngang (dây thòng lọng) không bị kéo rộng quá người.
       if (vh && img) { const s = (bh * VH_CAO[vh.bac - 1]) / Math.max(vh.img.w, vh.img.h); img.style.width = `${Math.round(vh.img.w * s)}px`; img.style.height = `${Math.round(vh.img.h * s)}px`; }
@@ -722,7 +715,7 @@ export class BattleView {
     // Hồn kỹ: vòng hồn hoàn của chiêu ấy bừng sáng.
     const n = x.skill ? u.kyVong?.[x.skill] : undefined;
     if (n) {
-      const gs = el.querySelectorAll(`.bu-vong g[data-n="${n}"]`);
+      const gs = el.querySelectorAll(`.bu-vong img[data-n="${n}"]`);
       gs.forEach((g) => g.classList.add('sang'));
       setTimeout(() => gs.forEach((g) => g.classList.remove('sang')), 1100 / this.speed);
     }

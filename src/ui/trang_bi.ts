@@ -2,16 +2,17 @@
 // vòng elip dưới chân (nửa xa bị thân che); cột Hồn cốt (7 ô) bên trái, cột Hồn hoàn (9 ô, có song sinh thì thêm một cột) bên phải;
 // hàng ô trang bị bên dưới; lưới túi đồ bên phải, bấm ô nào thì xem ô ấy ở khung dưới lưới.
 import type { Game } from '../core/game.ts';
-import { boneName, VI_TAC_DUNG, VI_TRI } from '../core/hon_cot.ts';
-import { describe, honKyAll } from '../core/hon_ky.ts';
+import { boneName, fuseYears, laCanh, TACH_THUONG, TACH_YEARS, tachBlock, VI_TAC_DUNG, VI_TRI } from '../core/hon_cot.ts';
+import { boneKy, describe, honKyAll } from '../core/hon_ky.ts';
 import { ringColor } from '../core/hon_su.ts';
 import type { RunState } from '../core/state.ts';
 import { voHon } from '../core/thuc_tinh.ts';
+import { COT_RIENG } from '../data/hon_su/cot_rieng.ts';
 import { TEN_HUONG } from '../data/hon_su/kieu.ts';
 import { SKILLS } from '../data/skills.ts';
 import { boHinhTa, hinhTa } from '../core/truyen.ts';
 import { animeHtml, matAnimeHtml, portraitHtml, spriteHtml } from './battle.ts';
-import { esc } from './html.ts';
+import { btn, esc, years } from './html.ts';
 import { itemSvg } from './vat.ts';
 
 const ANH_MAU: Record<string, string> = { 'trắng': 'trang', 'vàng': 'vang', 'tím': 'tim', 'đen': 'den', 'đỏ': 'do' };
@@ -23,7 +24,7 @@ const O_DO: readonly [string, string][] = [['vu_khi', 'Vũ khí'], ['giap', 'Gi�
 const fmt = (n: number): string => n.toLocaleString('vi-VN');
 /** Một ô bấm được: data-act="chon" để xem ở khung chi tiết. */
 const o = (chon: string, dang: string, ruot: string, lop: string, nhan: string): string =>
-  `<button type="button" class="tb-o ${lop}${chon === dang ? ' dang' : ''}" data-act="chon" data-arg="${esc(chon)}" aria-label="${esc(nhan)}">${ruot}</button>`;
+  `<button type="button" class="tb-o ${lop}${chon === dang ? ' dang' : ''}" data-act="chon" data-arg="${esc(chon)}" aria-label="${esc(nhan)}" title="${esc(nhan)}">${ruot}</button>`;
 
 /** vatChiTiet: dòng vật phẩm có nút (Dùng, Đeo / Tháo, Bán…) như ở Hành trang (main.ts). */
 export function trangBiHtml(game: Game, run: RunState, chon: string, vatChiTiet: (id: string) => string): string {
@@ -61,9 +62,14 @@ export function trangBiHtml(game: Game, run: RunState, chon: string, vatChiTiet:
       return o(`o:${id}`, chon, co ? `${itemSvg(co, 30)}${them}` : esc(ten), co ? 'co' : ['vu_khi', 'giap', 'hdk'].includes(id) ? '' : 'khoa', `${ten}${co ? `: ${game.items.get(co)?.name ?? ''}` : ': trống'}`);
     }).join('')}</div>`;
   }
-  // Túi đồ: lưới ô vật, ít nhất 30 ô.
+  // Túi đồ: hồn cốt đang cất và lưới ô vật, ít nhất 30 ô.
+  const cotTui = (hs?.cotTui ?? []).map((c, i) =>
+    o(`t:${i}`, chon, `<span class="tb-xuong" style="border-color:${mauVong(c.nam)}"></span><span class="tb-so">${esc(VI_NGAN[c.vi])}</span>`, 'co', boneName(c)));
   const tui = Object.entries(p.bag).filter(([id, n]) => n > 0 && game.items.get(id));
-  const cells = tui.map(([id, n]) => o(`v:${id}`, chon, `${itemSvg(id, 34)}${n > 1 ? `<span class="tb-dem">${n > 999 ? `${Math.floor(n / 1000)}k` : n}</span>` : ''}`, 'co', `${game.items.get(id)!.name}${n > 1 ? ` ×${n}` : ''}`));
+  const cells = [
+    ...cotTui,
+    ...tui.map(([id, n]) => o(`v:${id}`, chon, `${itemSvg(id, 34)}${n > 1 ? `<span class="tb-dem">${n > 999 ? `${Math.floor(n / 1000)}k` : n}</span>` : ''}`, 'co', `${game.items.get(id)!.name}${n > 1 ? ` ×${n}` : ''}`)),
+  ];
   for (let i = cells.length; i < Math.max(30, Math.ceil(cells.length / 5) * 5); i++) cells.push('<span class="tb-o trong"></span>');
   return `<div class="tb">
     <div class="tb-san${hs ? '' : ' tu'}">${cotTrai}${hinh}${cotPhai}${duoi}</div>
@@ -79,10 +85,27 @@ function mauVong(nam: number): string {
 function chiTiet(game: Game, run: RunState, chon: string, vatChiTiet: (id: string) => string): string {
   const [k, x] = chon.split(':'), hs = run.player.hs;
   if (k === 'v' && run.player.bag[x] > 0) return vatChiTiet(x);
+  if (k === 't' && hs) {
+    const i = Number(x), c = hs.cotTui?.[i];
+    if (!c) return '';
+    const old = hs.cot?.[c.vi];
+    const why = run.dead ? 'Kiếp này đã hết.' : run.active || run.battle ? 'Đang có việc dở.' : old?.than ? `${VI_TRI[c.vi]} đã hóa thần trang, không thay được.` : '';
+    const them = c.rieng && COT_RIENG[c.rieng] ? ` <span class="good">${esc(COT_RIENG[c.rieng].tac)}</span>` : laCanh(c) ? ' <span class="good">dạng cánh: bay được</span>' : '';
+    return `<p><b>${esc(boneName(c))}</b>${them}</p>
+      <p class="sub">${VI_TRI[c.vi]}: tăng ${VI_TAC_DUNG[c.vi]}. Dung hợp mất ${years(fuseYears(c.nam))}${old ? `, khối cũ (${esc(boneName(old))}) sẽ vỡ` : ''}.</p>
+      <p>${btn('fuse', 'Dung hợp', !!why, !why, String(i), why)}</p>`;
+  }
   if (k === 'c' && hs) {
     const i = Number(x), c = hs.cot?.[i];
-    if (!c) return `<p><b>${VI_TRI[i]}</b>: trống.</p><p class="sub">Tăng ${VI_TAC_DUNG[i]}. Hồn cốt rơi từ hồn thú nghìn năm trở lên; dung hợp ở thẻ Căn cơ, mục Hồn cốt.</p>`;
-    return `<p><b>${esc(boneName(c))}</b></p><p class="sub">${VI_TRI[i]}: tăng ${VI_TAC_DUNG[i]}.</p>`;
+    if (!c) return `<p><b>${VI_TRI[i]}</b>: trống.</p><p class="sub">Tăng ${VI_TAC_DUNG[i]}. Hồn cốt rơi từ hồn thú nghìn năm trở lên (10 vạn năm trở lên chắc chắn); bấm khối hồn cốt trong túi đồ bên phải hoặc thẻ Căn cơ để dung hợp.</p>`;
+    const used = new Set([...honKyAll(hs).chinh, ...honKyAll(hs).song].map((h) => h.id));
+    const mine = boneKy(hs.cot ?? [], used).filter((h) => h.ring === c);
+    const them = c.rieng && COT_RIENG[c.rieng] ? ` <span class="good">${esc(COT_RIENG[c.rieng].tac)}</span>` : laCanh(c) ? ' <span class="good">dạng cánh: bay được</span>' : '';
+    const why = run.active || run.battle ? 'Đang có việc dở.' : tachBlock(run, i) ?? '';
+    return `<p><b>${esc(boneName(c))}</b>${them}</p>
+      <p class="sub">${VI_TRI[i]}: tăng ${VI_TAC_DUNG[i]}.</p>
+      ${mine.map((h) => `<p>Hồn kỹ <b>${esc(h.ten)}</b>: ${esc(describe(SKILLS[h.id]))}</p>`).join('')}
+      <p><span class="sub">Tự tách: thương thế +${TACH_THUONG.tu[i]}, mất ${years(TACH_YEARS)}.</span> ${btn('tach', 'Tách', !!run.dead || !!why, false, String(i), why)}</p>`;
   }
   if ((k === 'h' || k === 'h2') && hs) {
     const i = Number(x), list = k === 'h' ? hs.rings : hs.rings2 ?? [], r = list[i];
