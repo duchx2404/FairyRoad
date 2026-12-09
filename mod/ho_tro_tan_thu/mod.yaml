@@ -9,5 +9,6 @@ description: |
   Từ 4.1 mod tự báo bản mới, chạm "Cập nhật ngay" là xong (chỉ nhận bản có chữ ký chủ mod, lỗi thì tự về bản cũ). Cài đè tệp, không cần gỡ.
   Không hiện gì đè lên game: việc quan trọng hiện dấu ! trên nút mèo, chạm là tới đúng chỗ. Phím F trên máy tính.
   Bản sửa thêm 3 món, mỗi kiếp bỏ vào túi một lần: Cửu Chuyển Huyền Công và Cửu Chuyển Tâm Pháp (Bất diệt, dùng từ Trúc Cơ), Khai Thiên Kiếm (Thiên phẩm, dùng từ Kết Đan).
-  Bấm "Cập nhật ngay" sẽ mất 3 món này (bản cập nhật chỉ có main.js + mod.yaml).
+  Mỗi tháng trong game nhận thêm 100.000 linh thạch (kiếp đang chơi dở tính từ lúc cài).
+  Bấm "Cập nhật ngay" sẽ mất phần thêm này (bản cập nhật chỉ có main.js + mod.yaml).
 script: main.js

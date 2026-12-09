@@ -4261,7 +4261,7 @@ if (moiCai) { co.lan = (co.lan || 0) + 1; ls.set('capnhat', co); }
 if (moiCai && co.lan > 2) { ve('bản ' + VER_GOC + ' khởi động không xong').then(() => setTimeout(() => location.reload(), 300), () => cuuHo('khởi động không xong')); return; }
 const xongKhoiDong = () => { if (!moiCai) return; setTimeout(() => { const c = ls.get('capnhat', null); if (c && c.toi === VER_GOC && c.ok === false) { donTheoNhan(c.don); ls.set('capnhat', Object.assign(c, { ok: true, xong: Date.now() })); } }, 15000); };
 window.addEventListener('error', (ev) => { try { const s = String(ev && (ev.error && ev.error.stack || ev.message) || ''); if (/HTT|Hỗ Trợ|ho_tro|htt-/i.test(s)) ghiLoi('trang', ev.error || ev.message); } catch (e) { /* bỏ qua */ } });
-// ---- Thêm: Cửu Chuyển Huyền Công, Cửu Chuyển Tâm Pháp (Bất diệt), Khai Thiên Kiếm (Thiên phẩm) ----
+// ---- Thêm: Cửu Chuyển Huyền Công, Cửu Chuyển Tâm Pháp (Bất diệt), Khai Thiên Kiếm (Thiên phẩm); 100.000 linh thạch mỗi tháng ----
 // Vật khai ở content/items/cong_phap.yaml. Mỗi kiếp bỏ vào túi một lần; dùng theo luật phẩm của game.
 // Nút "Cập nhật" của mod chỉ ghi lại main.js + mod.yaml (mất content/), cập nhật thì phải thêm lại.
 const CP_KIEM = 'item.ho_tro_tan_thu_hd_khai_thien_kiem';
@@ -4282,6 +4282,35 @@ if (loCua === undefined) delete ctx.run.namLoCua; else ctx.run.namLoCua = loCua;
 h.setData({ ...cu, congPhap: 1 });
 return 'khong_tick';
 });
+// Linh thạch mỗi tháng: run.nam là năm thực (có lẻ), tháng thứ = floor(nam × 12). Lần đầu chỉ đặt mốc, không trả bù
+// các tháng đã qua của kiếp đang chơi dở; sau đó qua bao nhiêu tháng (bế quan, đi xa…) trả đủ bấy nhiêu.
+mod.addAction('linh_thach_thang', (ctx, _args, h) => {
+const cu = h.data() ?? {};
+const nay = cpThang(ctx.run);
+if (typeof cu.ltMoc !== 'number' || cu.ltMoc > nay) { h.setData({ ...cu, ltMoc: nay }); return 'khong_tick'; }
+const n = nay - cu.ltMoc;
+if (n > 0) {
+const nv = ctx.run.nhanVat;
+nv.linhThach = (nv.linhThach ?? 0) + n * CP_LT_THANG;
+h.setData({ ...cu, ltMoc: nay });
+}
+return 'khong_tick';
+});
+}
+const CP_LT_THANG = 100000;
+const cpThang = (run) => Math.floor((Number(run?.nam) || 0) * 12 + 1e-6);
+function cpLinhThach(tt) {
+let hen = false;
+const xem = () => {
+const r = tt.state().run;
+if (hen || !r || r.ketThuc) return;
+const moc = r.modData?.[VA_ID]?.ltMoc;
+if (typeof moc === 'number' && moc === cpThang(r)) return; // chưa sang tháng
+hen = true;
+setTimeout(() => { hen = false; try { tt.game.modAction(VA_ID, 'linh_thach_thang'); } catch (e) { ghiLoi('linh thạch tháng', e); } }, 0);
+};
+tt.subscribe(xem);
+setTimeout(xem, 0);
 }
 function cpReady(tt) {
 const daTang = () => !!tt.state().run?.modData?.[VA_ID]?.congPhap;
@@ -4302,6 +4331,7 @@ id: VA_ID, name: 'Hỗ Trợ Tân Thủ', version: VER_GOC, apiVersion: 1,
 boot(tt, mod) { try { cpBoot(tt, mod); } catch (e) { ghiLoi('công pháp (boot)', e); } },
 ready(tt, mod) {
 try { cpReady(tt); } catch (e) { ghiLoi('công pháp (ready)', e); }
+try { cpLinhThach(tt); } catch (e) { ghiLoi('linh thạch tháng (ready)', e); }
 let r;
 try { const m = HTT_CORE({ goc: VER_GOC }); r = m.ready(tt, mod); xongKhoiDong(); }
 catch (e) {
