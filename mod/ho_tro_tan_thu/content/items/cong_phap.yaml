@@ -1,0 +1,64 @@
+# Ba món thêm vào Hỗ Trợ Tân Thủ, main.js bỏ vào túi mỗi kiếp một lần.
+# Bất diệt = phẩm 8 + theo_kiep + di_bao (game cần canh_gioi 2 với phẩm 8). Phẩm 8 nằm ngoài khung uy / linh lực của validator,
+# nên số ở đây cao hơn đồ Nghịch Thiên gốc một chút; bị động vượt ngân sách chỉ bị ghi cảnh báo.
+# Hệ vô sắc để linh căn nào cũng hợp. Dùng theo luật game: phẩm 8 từ Trúc Cơ, Thiên phẩm từ Kết Đan.
+
+# Công pháp có chiêu (Đấu pháp)
+- id: item.ho_tro_tan_thu_hd_cuu_chuyen_huyen_cong
+  ten: Cửu Chuyển Huyền Công
+  loai: cong_phap
+  pham_cap: 8
+  canh_gioi: 2
+  he: [vo_sac]
+  hinh: ["XX", "X."]
+  chieu:
+    ten: Cửu Chuyển Phá Thiên
+    phi: 13
+    hoi: 2
+    uy: 1.5
+    dang: cong
+    effects:
+      - { kind: sunder, turns: 3, ratio: 0.15, chance: 0.8 } # game chỉ nhận ratio 0,05–0,15
+  bi_dong:
+    khi_huyet: 0.3
+    ho_the: 0.05
+  tag: [di_bao, chi_khai_bao]
+  theo_kiep: true
+  gia: 11000
+  mo_ta: Huyền công chín chuyển, mỗi chuyển rèn thân một lần. Luyện tới chuyển cuối, một quyền đánh ra như núi đổ.
+  goi_y: Chín lần rèn thân, chín lần tái sinh, người luyện thành chưa từng bị ai đánh ngã.
+
+# Công pháp không chiêu (Tâm pháp)
+- id: item.ho_tro_tan_thu_hd_cuu_chuyen_tam_phap
+  ten: Cửu Chuyển Tâm Pháp
+  loai: cong_phap
+  pham_cap: 8
+  canh_gioi: 2
+  he: [vo_sac]
+  hinh: ["XX", "XX"]
+  linh_luc: 6
+  bi_dong:
+    toc_do: 0.6
+    khi_huyet: 0.1
+    dot_pha: 0.1
+    khang_tam_ma: 0.08
+    chi_so: { can_cot: 3, ngo_tinh: 3 }
+  tag: [di_bao, chi_khai_bao]
+  theo_kiep: true
+  gia: 11000
+  mo_ta: Tâm pháp đi cùng Cửu Chuyển Huyền Công. Linh khí chạy chín vòng mới về đan điền, vòng nào cũng gột bớt tạp chất.
+  goi_y: Chín vòng chu thiên, vòng cuối cùng không ai còn nhớ mình từng là phàm nhân.
+
+# Pháp khí Thiên phẩm (5): uy 1,15 là trần khung Thiên phẩm cho chiêu đánh một mục tiêu, phí và hồi như Thừa Ảnh Kiếm gốc.
+- id: item.ho_tro_tan_thu_hd_khai_thien_kiem
+  ten: Khai Thiên Kiếm
+  loai: phap_khi
+  pham_cap: 5
+  canh_gioi: 3
+  he: [vo_sac]
+  hinh: ["X", "X", "X"]
+  chieu: { ten: Khai Thiên Nhất Kiếm, phi: 10, hoi: 1, uy: 1.15, dang: cong }
+  tag: [chi_khai_bao, kiem]
+  gia: 4000
+  mo_ta: Thân kiếm thô như phôi chưa mài, chém xuống lại sắc như xé trời.
+  goi_y: Truyền rằng có người dùng thanh kiếm này bổ đôi một ngọn núi.

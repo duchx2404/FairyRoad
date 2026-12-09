@@ -4261,9 +4261,47 @@ if (moiCai) { co.lan = (co.lan || 0) + 1; ls.set('capnhat', co); }
 if (moiCai && co.lan > 2) { ve('bản ' + VER_GOC + ' khởi động không xong').then(() => setTimeout(() => location.reload(), 300), () => cuuHo('khởi động không xong')); return; }
 const xongKhoiDong = () => { if (!moiCai) return; setTimeout(() => { const c = ls.get('capnhat', null); if (c && c.toi === VER_GOC && c.ok === false) { donTheoNhan(c.don); ls.set('capnhat', Object.assign(c, { ok: true, xong: Date.now() })); } }, 15000); };
 window.addEventListener('error', (ev) => { try { const s = String(ev && (ev.error && ev.error.stack || ev.message) || ''); if (/HTT|Hỗ Trợ|ho_tro|htt-/i.test(s)) ghiLoi('trang', ev.error || ev.message); } catch (e) { /* bỏ qua */ } });
+// ---- Thêm: Cửu Chuyển Huyền Công, Cửu Chuyển Tâm Pháp (Bất diệt), Khai Thiên Kiếm (Thiên phẩm) ----
+// Vật khai ở content/items/cong_phap.yaml. Mỗi kiếp bỏ vào túi một lần; dùng theo luật phẩm của game.
+// Nút "Cập nhật" của mod chỉ ghi lại main.js + mod.yaml (mất content/), cập nhật thì phải thêm lại.
+const CP_KIEM = 'item.ho_tro_tan_thu_hd_khai_thien_kiem';
+const CP_QUA = ['item.ho_tro_tan_thu_hd_cuu_chuyen_huyen_cong', 'item.ho_tro_tan_thu_hd_cuu_chuyen_tam_phap', CP_KIEM];
+function cpBoot(tt, mod) {
+tt.assets.set('item', CP_KIEM, '/img/vat/phap_khi/thua_anh_kiem.webp'); // icon gốc của game, không chép ảnh vào gói
+mod.addAction('tang_cong_phap', (ctx, _args, h) => {
+const cu = h.data() ?? {};
+if (cu.congPhap) return 'khong_tick';
+const nv = ctx.run.nhanVat;
+const vat = (ctx.content ?? tt.content).items;
+// Đang ở túi, trên kinh mạch hay đã luyện bản mệnh thì không đưa thêm (món theo kiếp mang sang kiếp sau)
+const co = (id) => !!nv.tuiDo[id] || nv.kinhMach?.manh?.some((m) => m.item === id) || nv.natal?.item === id;
+// Nhận món phẩm cao lúc phàm nhân bị game ghi "lộ của"; quà của mod thì không tính
+const loCua = ctx.run.namLoCua;
+for (const id of CP_QUA) if (vat.has(id) && !co(id)) tt.core['character/tui_do'].nhanVaoTui(ctx, id, 1, 'mod');
+if (loCua === undefined) delete ctx.run.namLoCua; else ctx.run.namLoCua = loCua;
+h.setData({ ...cu, congPhap: 1 });
+return 'khong_tick';
+});
+}
+function cpReady(tt) {
+const daTang = () => !!tt.state().run?.modData?.[VA_ID]?.congPhap;
+const tang = () => {
+const r = tt.state().run;
+if (!r || r.ketThuc || daTang()) return;
+try { tt.game.modAction(VA_ID, 'tang_cong_phap'); } catch (e) { ghiLoi('tặng công pháp', e); return; }
+const thieu = CP_QUA.filter((id) => !tt.content.items.has(id));
+if (thieu.length) ghiLoi('tặng công pháp', 'game không nhận ' + thieu.join(', ')); // validator bỏ món, xem nhật ký mod
+const ten = CP_QUA.filter((id) => tt.content.items.has(id)).map((id) => tt.content.items.get(id).ten);
+if (daTang() && ten.length) tt.ui.toast('Hỗ Trợ Tân Thủ: đã bỏ vào túi ' + ten.join(', '));
+};
+tt.on('runStart', () => setTimeout(tang, 0));
+setTimeout(tang, 0); // kiếp đang chơi dở
+}
 (window.tuTienMods || (window.tuTienMods = [])).push({
 id: VA_ID, name: 'Hỗ Trợ Tân Thủ', version: VER_GOC, apiVersion: 1,
+boot(tt, mod) { try { cpBoot(tt, mod); } catch (e) { ghiLoi('công pháp (boot)', e); } },
 ready(tt, mod) {
+try { cpReady(tt); } catch (e) { ghiLoi('công pháp (ready)', e); }
 let r;
 try { const m = HTT_CORE({ goc: VER_GOC }); r = m.ready(tt, mod); xongKhoiDong(); }
 catch (e) {
