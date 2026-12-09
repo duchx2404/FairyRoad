@@ -1,0 +1,11 @@
+id: ho_tro_tan_thu_hd
+name: Hỗ Trợ Tân Thủ
+version: 4.11.0
+api_version: 1
+game_version: "0.3.2"
+author: Mèo Lão Tổ · Group Vạn Kiếp Tu Tiên
+description: |
+  Hỗ Trợ Tân Thủ · cho game 0.3.2 – quà miễn phí của Mèo Lão Tổ gửi các đạo hữu. Chỉ hỗ trợ: không sửa chỉ số, không thêm bớt đồ, không khóa Tỉ thí, chạy offline, không gửi dữ liệu đi.
+  Từ 4.1 mod tự báo bản mới, chạm "Cập nhật ngay" là xong (chỉ nhận bản có chữ ký chủ mod, lỗi thì tự về bản cũ). Cài đè tệp, không cần gỡ.
+  Không hiện gì đè lên game: việc quan trọng hiện dấu ! trên nút mèo, chạm là tới đúng chỗ. Phím F trên máy tính.
+script: main.js
