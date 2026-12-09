@@ -10,5 +10,6 @@ description: |
   Không hiện gì đè lên game: việc quan trọng hiện dấu ! trên nút mèo, chạm là tới đúng chỗ. Phím F trên máy tính.
   Bản sửa thêm 3 món, mỗi kiếp bỏ vào túi một lần: Cửu Chuyển Huyền Công và Cửu Chuyển Tâm Pháp (Bất diệt), Khai Thiên Kiếm (Thiên phẩm); phàm nhân đặt lên kinh mạch được.
   Mỗi tháng trong game nhận thêm 100.000 linh thạch (kiếp đang chơi dở tính từ lúc cài).
+  Đột phá Hoàn Mỹ: tỉ lệ đột phá 100%, từ Trúc Cơ trở lên luôn ra phẩm Hoàn Mỹ (đạo cơ, kim đan nhất phẩm, dị anh, hóa thần…). Bật mod này thì tắt mod Đột Phá Hoàn Mỹ riêng.
   Bấm "Cập nhật ngay" sẽ mất phần thêm này (bản cập nhật chỉ có main.js + mod.yaml).
 script: main.js

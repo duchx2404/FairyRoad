@@ -4386,6 +4386,77 @@ Object.defineProperty(heSo, i, { configurable: true, enumerable: true, get: () =
 tt.core['character/kinh_mach'].meridianCache?.delete?.(tt.content);
 }
 
+// ---- Đột phá Hoàn Mỹ + tỉ lệ đột phá 100% (gộp từ mod Đột Phá Hoàn Mỹ 1.1.0, sửa cho game 0.3.2 bản index-DSH2Rd1x) ----
+// Đột phá thành công ở mọi cảnh giới có phẩm chất (Trúc Cơ, Kết Đan, Nguyên Anh, Hóa Thần, cả cảnh giới mod nối thêm vào
+// GRADE_REALMS) đều thành Hoàn Mỹ. Game quay phẩm trong lõi, không có móc: đổi dòng nhật ký bằng móc breakthroughSummary,
+// rồi sau sự kiện breakthrough chạy hành động nâng phẩm. Bản game mới giữ màn đột phá / bế quan mở (run.active) sau khi
+// xong nên không chờ màn đóng như bản cũ: nâng ngay, game bận thì 2 giây sau thử lại tới khi phẩm đúng Hoàn Mỹ.
+const HM_REALMS = (tt) => tt.core['balance/breakthrough']?.GRADE_REALMS ?? tt.core['progress/grade']?.GRADE_REALMS ?? [];
+function hmBoot(tt, mod) {
+const dp = () => tt.core['progress/dot_pha'];
+const soKimDan = () => tt.core['balance/breakthrough'].SO_KIM_DAN.hoan_my;
+// Tên phẩm Hoàn Mỹ của cảnh giới cg, cùng công thức tenPhamChat của game (tham số thứ ba là phẩm)
+const tenHoanMy = (nv, cg) => {
+const gia = { ...nv, kimDan: soKimDan()[0] };
+if (cg === 4) gia.diTuong = tt.core['progress/intent'].pickDiTuong(nv);
+return dp().tenPhamChat(gia, cg, 'hoan_my');
+};
+// Tỉ lệ đột phá 100% mọi cảnh giới (móc trả số trong [0, 1]). Chỗ game chặn hẳn (đã tới cảnh giới cuối, vô linh căn chưa
+// thông công pháp) thì game trả 0 trước móc, vẫn giữ.
+mod.modify('breakthroughChance', () => 1);
+mod.modify('breakthroughSummary', ({ realmTo, grade, value }) => {
+if (!grade || grade === 'hoan_my' || !HM_REALMS(tt).includes(realmTo)) return value;
+const nv = tt.state().run?.nhanVat;
+if (!nv) return value;
+let ten;
+try { ten = tenHoanMy(nv, realmTo); } catch (e) { return value; }
+const thuong = ten.charAt(0).toLowerCase() + ten.slice(1);
+// "Đột phá thành công! Bước vào <cảnh giới>, <phẩm>. Thọ nguyên …": chỉ thay phần <phẩm>
+return value.map((dong) => dong.replace(/^(Đột phá thành công! Bước vào [^,.]+), .+?(\. Thọ nguyên)/, `$1, ${thuong}$2`));
+});
+mod.addAction('nang_pham', (ctx, args) => {
+const nv = ctx.run.nhanVat;
+const cg = nv.canhGioi;
+const from = nv.phamChat?.[cg];
+if (cg !== args?.realm || !HM_REALMS(tt).includes(cg) || !from || from === 'hoan_my') return 'khong_tick';
+const rng = ctx.rngFor(`${VA_ID}:hoan_my:${cg}`);
+const truoc = dp().tenPhamChat(nv, cg);
+// Như changeGrade của game (kim đan, dị tượng, khai thông thêm kinh mạch) nhưng không ghi câu "ôn dưỡng / trùng kết"
+nv.phamChat[cg] = 'hoan_my';
+if (cg === 3) nv.kimDan = rng.int(...soKimDan());
+if (cg === 4) nv.diTuong = tt.core['progress/intent'].pickDiTuong(nv);
+tt.core['character/kinh_mach'].topUpRegion(nv, ctx.content, cg, from, 'hoan_my', rng);
+tt.core['kernel/context'].log(ctx, `Thiên đạo ưu ái: ${truoc} hóa thành ${dp().tenPhamChat(nv, cg)}.`);
+return 'khong_tick';
+});
+}
+function hmReady(tt) {
+let cho = null; // cảnh giới vừa đột phá còn chờ nâng phẩm
+let hen = false;
+const xong = () => {
+const nv = tt.state().run?.nhanVat;
+return !nv || tt.state().run.ketThuc || nv.canhGioi !== cho || !nv.phamChat?.[cho] || nv.phamChat[cho] === 'hoan_my';
+};
+const thu = () => {
+if (cho === null || hen) return;
+if (xong()) { cho = null; return; }
+hen = true;
+setTimeout(() => {
+hen = false;
+if (cho === null) return;
+try { tt.game.modAction(VA_ID, 'nang_pham', { realm: cho }); } catch (e) { ghiLoi('đột phá hoàn mỹ', e); }
+if (xong()) { cho = null; return; }
+hen = true; // game đang bận: thử lại sau, không gọi dồn
+setTimeout(() => { hen = false; thu(); }, 2000);
+}, 0);
+};
+tt.on('breakthrough', (e) => {
+if (!e?.success || !e.grade || e.grade === 'hoan_my') return;
+cho = e.realm;
+thu();
+});
+}
+
 function cpReady(tt) {
 setTimeout(() => { try { cpBoGioiHan(tt); } catch (e) { ghiLoi('gỡ giới hạn cảnh giới', e); } }, 0);
 const daTang = () => (tt.state().run?.modData?.[VA_ID]?.congPhap ?? 0) >= CP_BAN;
@@ -4414,9 +4485,13 @@ tang(); // kiếp đang chơi dở
 }
 (window.tuTienMods || (window.tuTienMods = [])).push({
 id: VA_ID, name: 'Hỗ Trợ Tân Thủ', version: VER_GOC, apiVersion: 1,
-boot(tt, mod) { try { cpBoot(tt, mod); } catch (e) { ghiLoi('công pháp (boot)', e); } },
+boot(tt, mod) {
+try { cpBoot(tt, mod); } catch (e) { ghiLoi('công pháp (boot)', e); }
+try { hmBoot(tt, mod); } catch (e) { ghiLoi('đột phá hoàn mỹ (boot)', e); }
+},
 ready(tt, mod) {
 try { cpReady(tt); } catch (e) { ghiLoi('công pháp (ready)', e); }
+try { hmReady(tt); } catch (e) { ghiLoi('đột phá hoàn mỹ (ready)', e); }
 try { cpLinhThach(tt); } catch (e) { ghiLoi('linh thạch tháng (ready)', e); }
 let r;
 try { const m = HTT_CORE({ goc: VER_GOC }); r = m.ready(tt, mod); xongKhoiDong(); }
