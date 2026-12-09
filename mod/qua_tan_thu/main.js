@@ -11,7 +11,8 @@
   const HAP_HUYET = 1; // kiếm: hồi 100% sát thương gây ra (cả phần đánh lan)
   const CON_NHAN = 0.4; // kiếm quyết: chỉ nhận 40% sát thương
   const THO_NGUYEN = 1000000; // mỗi kiếp một lần
-  const BAN_QUA = 2; // tăng khi quà có thêm phần phải cấp cho kiếp đang chơi
+  const LINH_THACH = 100000000; // mỗi kiếp một lần (thêm ở bản quà 3)
+  const BAN_QUA = 3; // tăng khi quà có thêm phần phải cấp cho kiếp đang chơi: 2 thọ nguyên, 3 linh thạch
 
   let trangThai; // tt.state, chỉ có từ pha ready
   // Nằm trên kinh mạch, hoặc đã tế luyện làm bản mệnh (rời kinh mạch vào đan điền) vẫn tính là đang dùng
@@ -307,7 +308,10 @@
           if (!km.daLinhNgo.includes(id)) km.daLinhNgo.push(id);
           if (km.mastery) delete km.mastery[id];
         }
-        nv.thoNguyenThem = (nv.thoNguyenThem ?? 0) + THO_NGUYEN;
+        // Phần thêm theo bản quà: kiếp đã nhận bản cũ chỉ được cấp phần còn thiếu, không cấp lại phần đã có
+        const ban = cu.ban ?? 0;
+        if (ban < 2) nv.thoNguyenThem = (nv.thoNguyenThem ?? 0) + THO_NGUYEN;
+        if (ban < 3) nv.linhThach = (nv.linhThach ?? 0) + LINH_THACH;
         h.setData({ ...cu, daNhan: true, ban: BAN_QUA });
         return 'khong_tick';
       });
@@ -323,7 +327,7 @@
       const nhan = () => {
         if (!tt.state().run || tt.state().run.ketThuc || daNhan()) return;
         tt.game.modAction(MOD, 'nhan');
-        if (daNhan()) tt.ui.toast('Đã nhận quà tân thủ: ba món quà trong túi');
+        if (daNhan()) tt.ui.toast(`Đã nhận quà tân thủ: ba món quà trong túi, ${LINH_THACH.toLocaleString('vi-VN')} linh thạch`);
       };
 
       mod.ui.addDock({
