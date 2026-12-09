@@ -4265,8 +4265,9 @@ window.addEventListener('error', (ev) => { try { const s = String(ev && (ev.erro
 // Vật khai ở content/items/cong_phap.yaml. Mỗi kiếp bỏ vào túi một lần; phàm nhân đặt lên kinh mạch được.
 // Nút "Cập nhật" của mod chỉ ghi lại main.js + mod.yaml (mất content/), cập nhật thì phải thêm lại.
 const CP_KIEM = 'item.ho_tro_tan_thu_hd_khai_thien_kiem';
-// Bản quà: tăng khi cần cấp lại cho kiếp đã nhận. 2: cấp lại món không còn trong túi / kinh mạch / bản mệnh (bản 1 có kiếp mất quà)
-const CP_BAN = 2;
+// Bản quà: tăng khi cần cấp lại cho kiếp đã nhận. 2: cấp lại món không còn trong túi / kinh mạch / bản mệnh (bản 1 có kiếp mất quà);
+// 3: coi như đã lĩnh ngộ, thuần thục Đại thành (món mới lĩnh ngộ chỉ được 50% uy / bị động)
+const CP_BAN = 3;
 const CP_QUA = ['item.ho_tro_tan_thu_hd_cuu_chuyen_huyen_cong', 'item.ho_tro_tan_thu_hd_cuu_chuyen_tam_phap', CP_KIEM];
 function cpBoot(tt, mod) {
 tt.assets.set('item', CP_KIEM, '/img/vat/phap_khi/thua_anh_kiem.webp'); // icon gốc của game, không chép ảnh vào gói
@@ -4281,6 +4282,13 @@ const co = (id) => !!nv.tuiDo[id] || nv.kinhMach?.manh?.some((m) => m.item === i
 // Nhận món phẩm cao lúc phàm nhân bị game ghi "lộ của"; quà của mod thì không tính
 const loCua = ctx.run.namLoCua;
 for (const id of CP_QUA) if (vat.has(id) && !co(id)) tt.core['character/tui_do'].nhanVaoTui(ctx, id, 1, 'mod');
+// Coi như đã lĩnh ngộ (đặt lên kinh mạch không tốn thời gian), không có bản ghi thuần thục = Đại thành (100%)
+const km = nv.kinhMach;
+for (const id of CP_QUA) {
+if (!vat.has(id)) continue;
+if (Array.isArray(km.daLinhNgo) && !km.daLinhNgo.includes(id)) km.daLinhNgo.push(id);
+if (km.mastery) delete km.mastery[id];
+}
 if (loCua === undefined) delete ctx.run.namLoCua; else ctx.run.namLoCua = loCua;
 h.setData({ ...cu, congPhap: CP_BAN });
 return 'khong_tick';
@@ -4386,6 +4394,80 @@ Object.defineProperty(heSo, i, { configurable: true, enumerable: true, get: () =
 tt.core['character/kinh_mach'].meridianCache?.delete?.(tt.content);
 }
 
+// ---- Bộ Cửu Chuyển Khai Thiên (3 món tân thủ) và sức thêm của Khai Thiên Kiếm ----
+// Game cấm món phẩm 8 (Nghịch Thiên / Bất diệt) vào bộ đồ khai trong content ("đã đứng riêng"), nên bộ này tự tính:
+// đếm món đang nằm trên kinh mạch hoặc đã luyện bản mệnh, rồi cộng qua móc meridians (uy chiêu, bị động) và damage.
+const BO_TEN = 'Cửu Chuyển Khai Thiên';
+const KIEM_UY = 3; // Khai Thiên Kiếm: uy chiêu ×3 (Thiên phẩm bị khung validator giữ ở 1,15)
+const BO2 = { khi_huyet: 0.3, ho_the: 0.05, chi_so: { can_cot: 5, than_phap: 5, than_thuc: 5 } }; // đủ 2 món
+const BO3_UY = 1.5; // đủ 3 món: uy chiêu của cả bộ ×1,5
+const BO3_NHAN = 0.7; // đủ 3 món: chỉ nhận 70% sát thương
+const BO3_TOC = 0.5; // đủ 3 món: tốc độ tu luyện +0,5
+const boDeo = (nv) => {
+if (!nv?.kinhMach) return new Set();
+const co = new Set(nv.kinhMach.manh.map((m) => m.item));
+if (nv.natal?.item) co.add(nv.natal.item);
+return new Set(CP_QUA.filter((id) => co.has(id)));
+};
+// Món của bộ đang dùng. Móc không được gọi tt.state(): trước ready game ném lỗi (tắt móc của mod), sau ready game dựng
+// trạng thái bằng chính kết quả kinh mạch nên gọi trong móc meridians thành vòng lặp treo trang. Cập nhật qua subscribe.
+let boHT = new Set();
+function boBoot(tt, mod) {
+mod.modify('meridians', ({ owner, value }) => {
+const bodyHp = Math.max(0, value.bodyHp); // game bắt bodyHp ≥ 0, thể chất trừ khí huyết có thể làm hơi âm
+if (owner !== 'player') return { ...value, bodyHp };
+const n = boHT.size;
+if (!n) return { ...value, bodyHp };
+const chieu = value.chieu.map((c) => {
+let uy = c.uy;
+if (c.item === CP_KIEM) uy *= KIEM_UY;
+if (n >= 3 && CP_QUA.includes(c.item)) uy *= BO3_UY;
+return uy === c.uy ? c : { ...c, uy };
+});
+let biDong = value.biDong;
+if (n >= 2) {
+const cs = { ...(biDong.chi_so ?? {}) };
+for (const [k, v] of Object.entries(BO2.chi_so)) cs[k] = (cs[k] ?? 0) + v;
+biDong = { ...biDong, khi_huyet: (biDong.khi_huyet ?? 0) + BO2.khi_huyet, ho_the: (biDong.ho_the ?? 0) + BO2.ho_the, chi_so: cs };
+}
+if (n >= 3) biDong = { ...biDong, toc_do: (biDong.toc_do ?? 0) + BO3_TOC };
+return { ...value, bodyHp, chieu, biDong };
+});
+mod.modify('damage', ({ attacker, target, value }) => {
+if (target?.ma === 'ta' && attacker?.ma !== 'ta' && boHT.size >= 3) return value * BO3_NHAN;
+return value;
+});
+mod.modify('itemTooltip', ({ item, value }) => {
+if (!CP_QUA.includes(item)) return value;
+const n = boHT.size;
+const dau = (can) => (n >= can ? '✔ ' : '✖ ');
+const dong = [];
+if (item === CP_KIEM) dong.push(`Kiếm ý Khai Thiên: uy chiêu ×${KIEM_UY}`);
+dong.push(
+`Bộ ${BO_TEN} (${n}/3 đang dùng): Cửu Chuyển Huyền Công, Cửu Chuyển Tâm Pháp, Khai Thiên Kiếm`,
+`${dau(2)}2 món: khí huyết +${Math.round(BO2.khi_huyet * 100)}%, hộ thể +${Math.round(BO2.ho_the * 100)}%, căn cốt / thân pháp / thần thức +${BO2.chi_so.can_cot}`,
+`${dau(3)}3 món: uy chiêu cả bộ ×${BO3_UY.toLocaleString('vi-VN')}, sát thương nhận vào −${Math.round((1 - BO3_NHAN) * 100)}%, tốc độ tu luyện +${BO3_TOC.toLocaleString('vi-VN')}`,
+);
+return [...value, ...dong];
+});
+}
+
+function boReady(tt) {
+let khoa = null;
+const capNhat = () => {
+const deo = boDeo(tt.state().run?.nhanVat);
+const k = [...deo].sort().join('|');
+if (k === khoa) return;
+khoa = k;
+boHT = deo;
+// Kết quả kinh mạch được nhớ lại: số món đổi thì xóa để game tính lại với phần bộ mới
+try { tt.core['character/kinh_mach'].meridianCache?.delete?.(tt.content); } catch (e) { /* bỏ qua */ }
+};
+tt.subscribe(capNhat);
+capNhat();
+window.__HTT_BO = () => [...boHT]; // xem món bộ đang tính khi dò lỗi
+}
+
 // ---- Đột phá Hoàn Mỹ + tỉ lệ đột phá 100% (gộp từ mod Đột Phá Hoàn Mỹ 1.1.0, sửa cho game 0.3.2 bản index-DSH2Rd1x) ----
 // Đột phá thành công ở mọi cảnh giới có phẩm chất (Trúc Cơ, Kết Đan, Nguyên Anh, Hóa Thần, cả cảnh giới mod nối thêm vào
 // GRADE_REALMS) đều thành Hoàn Mỹ. Game quay phẩm trong lõi, không có móc: đổi dòng nhật ký bằng móc breakthroughSummary,
@@ -4488,10 +4570,12 @@ id: VA_ID, name: 'Hỗ Trợ Tân Thủ', version: VER_GOC, apiVersion: 1,
 boot(tt, mod) {
 try { cpBoot(tt, mod); } catch (e) { ghiLoi('công pháp (boot)', e); }
 try { hmBoot(tt, mod); } catch (e) { ghiLoi('đột phá hoàn mỹ (boot)', e); }
+try { boBoot(tt, mod); } catch (e) { ghiLoi('bộ Cửu Chuyển (boot)', e); }
 },
 ready(tt, mod) {
 try { cpReady(tt); } catch (e) { ghiLoi('công pháp (ready)', e); }
 try { hmReady(tt); } catch (e) { ghiLoi('đột phá hoàn mỹ (ready)', e); }
+try { boReady(tt); } catch (e) { ghiLoi('bộ Cửu Chuyển (ready)', e); }
 try { cpLinhThach(tt); } catch (e) { ghiLoi('linh thạch tháng (ready)', e); }
 let r;
 try { const m = HTT_CORE({ goc: VER_GOC }); r = m.ready(tt, mod); xongKhoiDong(); }
