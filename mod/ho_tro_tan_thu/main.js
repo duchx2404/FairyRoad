@@ -4265,13 +4265,15 @@ window.addEventListener('error', (ev) => { try { const s = String(ev && (ev.erro
 // Vật khai ở content/items/cong_phap.yaml. Mỗi kiếp bỏ vào túi một lần; phàm nhân đặt lên kinh mạch được.
 // Nút "Cập nhật" của mod chỉ ghi lại main.js + mod.yaml (mất content/), cập nhật thì phải thêm lại.
 const CP_KIEM = 'item.ho_tro_tan_thu_hd_khai_thien_kiem';
+// Bản quà: tăng khi cần cấp lại cho kiếp đã nhận. 2: cấp lại món không còn trong túi / kinh mạch / bản mệnh (bản 1 có kiếp mất quà)
+const CP_BAN = 2;
 const CP_QUA = ['item.ho_tro_tan_thu_hd_cuu_chuyen_huyen_cong', 'item.ho_tro_tan_thu_hd_cuu_chuyen_tam_phap', CP_KIEM];
 function cpBoot(tt, mod) {
 tt.assets.set('item', CP_KIEM, '/img/vat/phap_khi/thua_anh_kiem.webp'); // icon gốc của game, không chép ảnh vào gói
 try { cpHinh(tt); } catch (e) { ghiLoi('hình công pháp', e); }
 mod.addAction('tang_cong_phap', (ctx, _args, h) => {
 const cu = h.data() ?? {};
-if (cu.congPhap) return 'khong_tick';
+if ((cu.congPhap ?? 0) >= CP_BAN) return 'khong_tick';
 const nv = ctx.run.nhanVat;
 const vat = (ctx.content ?? tt.content).items;
 // Đang ở túi, trên kinh mạch hay đã luyện bản mệnh thì không đưa thêm (món theo kiếp mang sang kiếp sau)
@@ -4280,7 +4282,7 @@ const co = (id) => !!nv.tuiDo[id] || nv.kinhMach?.manh?.some((m) => m.item === i
 const loCua = ctx.run.namLoCua;
 for (const id of CP_QUA) if (vat.has(id) && !co(id)) tt.core['character/tui_do'].nhanVaoTui(ctx, id, 1, 'mod');
 if (loCua === undefined) delete ctx.run.namLoCua; else ctx.run.namLoCua = loCua;
-h.setData({ ...cu, congPhap: 1 });
+h.setData({ ...cu, congPhap: CP_BAN });
 return 'khong_tick';
 });
 // Linh thạch mỗi tháng: run.nam là năm thực (có lẻ), tháng thứ = floor(nam × 12). Lần đầu chỉ đặt mốc, không trả bù
@@ -4386,7 +4388,7 @@ tt.core['character/kinh_mach'].meridianCache?.delete?.(tt.content);
 
 function cpReady(tt) {
 setTimeout(() => { try { cpBoGioiHan(tt); } catch (e) { ghiLoi('gỡ giới hạn cảnh giới', e); } }, 0);
-const daTang = () => !!tt.state().run?.modData?.[VA_ID]?.congPhap;
+const daTang = () => (tt.state().run?.modData?.[VA_ID]?.congPhap ?? 0) >= CP_BAN;
 // game.act bỏ qua im lặng khi game đang bận một bước (stepping, vd. lúc vừa vào kiếp), lỗi thì ghi vào state chứ không ném:
 // không tin một lần gọi, mỗi lần trạng thái đổi mà chưa nhận thì gọi lại
 let hen = false;
