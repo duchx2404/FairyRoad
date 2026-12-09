@@ -4262,12 +4262,13 @@ if (moiCai && co.lan > 2) { ve('bản ' + VER_GOC + ' khởi động không xong
 const xongKhoiDong = () => { if (!moiCai) return; setTimeout(() => { const c = ls.get('capnhat', null); if (c && c.toi === VER_GOC && c.ok === false) { donTheoNhan(c.don); ls.set('capnhat', Object.assign(c, { ok: true, xong: Date.now() })); } }, 15000); };
 window.addEventListener('error', (ev) => { try { const s = String(ev && (ev.error && ev.error.stack || ev.message) || ''); if (/HTT|Hỗ Trợ|ho_tro|htt-/i.test(s)) ghiLoi('trang', ev.error || ev.message); } catch (e) { /* bỏ qua */ } });
 // ---- Thêm: Cửu Chuyển Huyền Công, Cửu Chuyển Tâm Pháp (Bất diệt), Khai Thiên Kiếm (Thiên phẩm); 100.000 linh thạch mỗi tháng ----
-// Vật khai ở content/items/cong_phap.yaml. Mỗi kiếp bỏ vào túi một lần; dùng theo luật phẩm của game.
+// Vật khai ở content/items/cong_phap.yaml. Mỗi kiếp bỏ vào túi một lần; phàm nhân đặt lên kinh mạch được.
 // Nút "Cập nhật" của mod chỉ ghi lại main.js + mod.yaml (mất content/), cập nhật thì phải thêm lại.
 const CP_KIEM = 'item.ho_tro_tan_thu_hd_khai_thien_kiem';
 const CP_QUA = ['item.ho_tro_tan_thu_hd_cuu_chuyen_huyen_cong', 'item.ho_tro_tan_thu_hd_cuu_chuyen_tam_phap', CP_KIEM];
 function cpBoot(tt, mod) {
 tt.assets.set('item', CP_KIEM, '/img/vat/phap_khi/thua_anh_kiem.webp'); // icon gốc của game, không chép ảnh vào gói
+try { cpHinh(tt); } catch (e) { ghiLoi('hình công pháp', e); }
 mod.addAction('tang_cong_phap', (ctx, _args, h) => {
 const cu = h.data() ?? {};
 if (cu.congPhap) return 'khong_tick';
@@ -4312,8 +4313,74 @@ setTimeout(() => { hen = false; try { tt.game.modAction(VA_ID, 'linh_thach_thang
 tt.subscribe(xem);
 setTimeout(xem, 0);
 }
+// Hình hai công pháp: hình nền phẩm cao của game, giữ dấu chiêu / hệ ở góc ô. Game vẽ ô công pháp bằng hai lần hỏi ảnh mod:
+// trước theo id món (có ảnh thì bỏ dấu góc), sau theo hình nền "nen.*" bốc theo id. Bọc hàm hỏi ảnh (modArt, game mở cho vá
+// qua __tuTienPatch): hỏi id món của ta thì nhớ lại và trả không, lần hỏi hình nền ngay sau thì trả hình đã chọn.
+const CP_HINH = {
+'item.ho_tro_tan_thu_hd_cuu_chuyen_huyen_cong': '/img/vat/cong_phap/nen.kim_sach.webp',
+'item.ho_tro_tan_thu_hd_cuu_chuyen_tam_phap': '/img/vat/cong_phap/nen.cuon_ngoc.webp',
+};
+function cpHinh(tt) {
+const va = globalThis.__tuTienPatch?.['hud/art/modArt'];
+const goc = va?.[1]?.()?.[1];
+const dat = va?.[2]?.[1];
+if (typeof goc !== 'function' || typeof dat !== 'function') {
+// Bản game đổi cách vá: đặt thẳng ảnh theo id (mất dấu chiêu ở góc ô nhưng vẫn đúng hình)
+for (const [id, src] of Object.entries(CP_HINH)) tt.assets.set('item', id, src);
+return;
+}
+let cho = null;
+dat((loai, khoa) => {
+if (loai === 'item' && typeof khoa === 'string') {
+if (CP_HINH[khoa]) { cho = CP_HINH[khoa]; return undefined; }
+if (cho && khoa.startsWith('nen.')) { const r = cho; cho = null; return r; }
+cho = null;
+}
+return goc(loai, khoa);
+});
+}
+
+// Cho phàm nhân đặt 3 món lên kinh mạch (và luyện bản mệnh). Game chặn khi cảnh giới < PHAM[phẩm].canhGioi và phạt phẩm 8
+// ×0,6 ở cảnh giới thấp (HEAVEN_DEFYING_MULT); không có móc mod. Game đọc vat.pham_cap rồi mới đọc bảng phẩm, nên ghi nhớ
+// vật vừa đọc có phải món của ta. Bọc getter đang có (mod Quà Tân Thủ dùng cùng cách) thay vì đè, và chạy sau khi mọi mod
+// sẵn sàng (setTimeout) để mod khác không đè lại phần của ta.
+function cpBoGioiHan(tt) {
+const bang = tt.core['character/pham']?.PHAM;
+if (!Array.isArray(bang)) { ghiLoi('gỡ giới hạn cảnh giới', 'bản game đổi bảng phẩm'); return; }
+const ids = new Set(CP_QUA.filter((id) => tt.content.items.has(id)));
+const phamTa = new Set([...ids].map((id) => tt.content.items.get(id).pham_cap));
+let laTa = false;
+const docCo = () => { const r = laTa; laTa = false; return r; };
+const docCu = (o, k) => {
+const d = Object.getOwnPropertyDescriptor(o, k);
+if (d?.get) return { get: () => d.get.call(o), set: d.set ? (v) => d.set.call(o, v) : null };
+let x = o[k];
+return { get: () => x, set: (v) => { x = v; } };
+};
+for (const vat of tt.content.items.values()) {
+const cu = docCu(vat, 'pham_cap');
+if (!phamTa.has(cu.get())) continue;
+const ta = ids.has(vat.id);
+Object.defineProperty(vat, 'pham_cap', { configurable: true, enumerable: true, get: () => { const v = cu.get(); laTa = ta; return v; } });
+}
+for (const p of phamTa) {
+const hang = bang[p - 1];
+if (typeof hang?.canhGioi !== 'number') continue;
+const cu = docCu(hang, 'canhGioi');
+Object.defineProperty(hang, 'canhGioi', { configurable: true, enumerable: true, get: () => { const ta = docCo(); const v = cu.get(); return ta ? 0 : v; } });
+}
+const heSo = tt.core['balance/cultivation']?.HEAVEN_DEFYING_MULT;
+if (Array.isArray(heSo)) heSo.forEach((_, i) => {
+const cu = docCu(heSo, i);
+Object.defineProperty(heSo, i, { configurable: true, enumerable: true, get: () => { const ta = docCo(); const v = cu.get(); return ta ? Math.max(1, v) : v; }, set: (v) => (cu.set ? cu.set(v) : undefined) });
+});
+// Giao diện có thể đã tính kinh mạch trước khi gỡ, còn dính hệ số 0,6
+tt.core['character/kinh_mach'].meridianCache?.delete?.(tt.content);
+}
+
 function cpReady(tt) {
-const daTang = () => !!tt.state().run?.modData?.[VA_ID]?.congPhap;
+setTimeout(() => { try { cpBoGioiHan(tt); } catch (e) { ghiLoi('gỡ giới hạn cảnh giới', e); } }, 0);
+const daTang =() => !!tt.state().run?.modData?.[VA_ID]?.congPhap;
 const tang = () => {
 const r = tt.state().run;
 if (!r || r.ketThuc || daTang()) return;

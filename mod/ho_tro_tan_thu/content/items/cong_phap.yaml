@@ -1,7 +1,8 @@
 # Ba món thêm vào Hỗ Trợ Tân Thủ, main.js bỏ vào túi mỗi kiếp một lần.
 # Bất diệt = phẩm 8 + theo_kiep + di_bao (game cần canh_gioi 2 với phẩm 8). Phẩm 8 nằm ngoài khung uy / linh lực của validator,
 # nên số ở đây cao hơn đồ Nghịch Thiên gốc một chút; bị động vượt ngân sách chỉ bị ghi cảnh báo.
-# Hệ vô sắc để linh căn nào cũng hợp. Dùng theo luật game: phẩm 8 từ Trúc Cơ, Thiên phẩm từ Kết Đan.
+# Hệ vô sắc để linh căn nào cũng hợp; hình nhỏ (4 ô cả bộ) để vừa kinh mạch phàm nhân. canh_gioi giữ theo luật phẩm (game kiểm); main.js gỡ riêng cho ba món này
+# để phàm nhân đặt lên kinh mạch được.
 
 # Công pháp có chiêu (Đấu pháp)
 - id: item.ho_tro_tan_thu_hd_cuu_chuyen_huyen_cong
@@ -10,7 +11,7 @@
   pham_cap: 8
   canh_gioi: 2
   he: [vo_sac]
-  hinh: ["XX", "X."]
+  hinh: ["X"]
   chieu:
     ten: Cửu Chuyển Phá Thiên
     phi: 13
@@ -35,7 +36,7 @@
   pham_cap: 8
   canh_gioi: 2
   he: [vo_sac]
-  hinh: ["XX", "XX"]
+  hinh: ["XX"]
   linh_luc: 6
   bi_dong:
     toc_do: 0.6
@@ -56,7 +57,7 @@
   pham_cap: 5
   canh_gioi: 3
   he: [vo_sac]
-  hinh: ["X", "X", "X"]
+  hinh: ["X"]
   chieu: { ten: Khai Thiên Nhất Kiếm, phi: 10, hoi: 1, uy: 1.15, dang: cong }
   tag: [chi_khai_bao, kiem]
   gia: 4000
