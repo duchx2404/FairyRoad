@@ -4308,7 +4308,13 @@ if (hen || !r || r.ketThuc) return;
 const moc = r.modData?.[VA_ID]?.ltMoc;
 if (typeof moc === 'number' && moc === cpThang(r)) return; // chưa sang tháng
 hen = true;
-setTimeout(() => { hen = false; try { tt.game.modAction(VA_ID, 'linh_thach_thang'); } catch (e) { ghiLoi('linh thạch tháng', e); } }, 0);
+setTimeout(() => {
+try { tt.game.modAction(VA_ID, 'linh_thach_thang'); } catch (e) { ghiLoi('linh thạch tháng', e); }
+// game đang bận (act bỏ qua) hay báo lỗi thì mốc chưa tới tháng này: nghỉ 2 giây rồi mới thử lại, không gọi dồn
+const r2 = tt.state().run;
+if (r2 && !r2.ketThuc && r2.modData?.[VA_ID]?.ltMoc !== cpThang(r2)) { setTimeout(() => { hen = false; xem(); }, 2000); return; }
+hen = false;
+}, 0);
 };
 tt.subscribe(xem);
 setTimeout(xem, 0);
@@ -4380,18 +4386,29 @@ tt.core['character/kinh_mach'].meridianCache?.delete?.(tt.content);
 
 function cpReady(tt) {
 setTimeout(() => { try { cpBoGioiHan(tt); } catch (e) { ghiLoi('gỡ giới hạn cảnh giới', e); } }, 0);
-const daTang =() => !!tt.state().run?.modData?.[VA_ID]?.congPhap;
+const daTang = () => !!tt.state().run?.modData?.[VA_ID]?.congPhap;
+// game.act bỏ qua im lặng khi game đang bận một bước (stepping, vd. lúc vừa vào kiếp), lỗi thì ghi vào state chứ không ném:
+// không tin một lần gọi, mỗi lần trạng thái đổi mà chưa nhận thì gọi lại
+let hen = false;
 const tang = () => {
 const r = tt.state().run;
-if (!r || r.ketThuc || daTang()) return;
+if (hen || !r || r.ketThuc || daTang()) return;
+hen = true;
+setTimeout(() => {
+hen = false;
+const r2 = tt.state().run;
+if (!r2 || r2.ketThuc || daTang()) return;
 try { tt.game.modAction(VA_ID, 'tang_cong_phap'); } catch (e) { ghiLoi('tặng công pháp', e); return; }
+if (!daTang()) { hen = true; setTimeout(() => { hen = false; tang(); }, 2000); return; } // game đang bận: thử lại sau, không gọi dồn
 const thieu = CP_QUA.filter((id) => !tt.content.items.has(id));
 if (thieu.length) ghiLoi('tặng công pháp', 'game không nhận ' + thieu.join(', ')); // validator bỏ món, xem nhật ký mod
 const ten = CP_QUA.filter((id) => tt.content.items.has(id)).map((id) => tt.content.items.get(id).ten);
-if (daTang() && ten.length) tt.ui.toast('Hỗ Trợ Tân Thủ: đã bỏ vào túi ' + ten.join(', '));
+if (ten.length) tt.ui.toast('Hỗ Trợ Tân Thủ: đã bỏ vào túi ' + ten.join(', '));
+}, 0);
 };
-tt.on('runStart', () => setTimeout(tang, 0));
-setTimeout(tang, 0); // kiếp đang chơi dở
+tt.subscribe(tang);
+tt.on('runStart', tang);
+tang(); // kiếp đang chơi dở
 }
 (window.tuTienMods || (window.tuTienMods = [])).push({
 id: VA_ID, name: 'Hỗ Trợ Tân Thủ', version: VER_GOC, apiVersion: 1,
