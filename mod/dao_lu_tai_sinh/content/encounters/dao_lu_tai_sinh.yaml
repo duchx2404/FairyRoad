@@ -34,8 +34,8 @@
   weight: 0
   ten: Hồn phách còn vương
   text: >
-    Chỗ {doi_tuong} ngã xuống ở {dia_danh} vẫn còn một luồng âm khí lởn vởn không tan. Ngươi nhận ra hơi thở quen thuộc:
-    hồn phách {doi_tuong.ngoi} chưa chịu đi, như còn chờ ai. Không có thân xác, hồn chỉ trụ được thêm ít lâu.
+    Ở {dia_danh} vẫn còn một luồng âm khí lởn vởn không tan. Ngươi nhận ra hơi thở quen thuộc: hồn phách {doi_tuong}
+    chưa chịu đi, như còn chờ ai. Không có thân xác, hồn không trụ được mãi.
   choices:
     - text: Tháo nhẫn, mời hồn phách {doi_tuong.ngoi} vào trú tạm
       effects:
@@ -169,13 +169,24 @@
   ten: Nặn lại nhục thân
   text: >
     Ngươi bày Dưỡng Hồn Mộc làm cốt, đắp Tức Nhưỡng làm da thịt, đặt Tạo Hóa Thanh Liên ở ngực. Lửa nặn thân phải
-    giữ bằng chân nguyên một năm không tắt, tu vi dưới Kết Đan thì lửa tàn giữa chừng.
+    giữ bằng chân nguyên một năm không tắt, tu vi dưới Kết Đan thì lửa tàn giữa chừng. Ba vật chỉ một vật làm chủ được:
+    vật nào làm chủ thì linh khí trong thân mới thuần theo hệ ấy, thành Thiên linh căn.
   choices:
-    - text: Canh lửa một năm, nặn nhục thân cho {doi_tuong.ngoi}
+    - text: Lấy Dưỡng Hồn Mộc làm chủ, nặn thân hệ Mộc cho {doi_tuong.ngoi}
       requires: { canh_gioi: ">= 3" }
       effects:
         - time: 1
-        - dao_lu_tai_sinh_nan_than: true
+        - dao_lu_tai_sinh_nan_than: moc
+    - text: Lấy Cửu U Tức Nhưỡng làm chủ, nặn thân hệ Thổ cho {doi_tuong.ngoi}
+      requires: { canh_gioi: ">= 3" }
+      effects:
+        - time: 1
+        - dao_lu_tai_sinh_nan_than: nhuong
+    - text: Lấy Tạo Hóa Thanh Liên làm chủ, nặn thân hệ Thủy cho {doi_tuong.ngoi}
+      requires: { canh_gioi: ">= 3" }
+      effects:
+        - time: 1
+        - dao_lu_tai_sinh_nan_than: lien
     - text: Để sau
       effects:
         - log: Ngươi cất vật liệu lại.
@@ -205,7 +216,7 @@
 # main.js tự mở chuỗi khi đạo lữ mất (ghi run.chains[...] với vars.doi_tuong = id đạo lữ, slot = nơi hồn vương) và tự
 # đặt điểm cho bước tới hạn. Không khai `nguoi`: người gắn với chuỗi đã mất, khai thì game dứt chuỗi ngay.
 - id: chain.dao_lu_tai_sinh_nhuc_than
-  ten: Tái sinh đạo lữ
+  ten: Tái sinh cố nhân
   steps:
     "1": { encounter: ev.dao_lu_tai_sinh_thu_hon, tre_nam: [0, 0.01], tai: truoc } # nơi hồn vương
     "2": { encounter: ev.dao_lu_tai_sinh_tim_moc, tre_nam: [0.01, 0.03], tai: truoc }

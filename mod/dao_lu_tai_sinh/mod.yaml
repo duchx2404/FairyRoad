@@ -1,15 +1,18 @@
 id: dao_lu_tai_sinh
 name: Đạo Lữ Tái Sinh
-version: 1.2.0
+version: 1.3.0
 api_version: 1
 author: duchx
 description: |
   Đạo lữ gặp nạn (tử nạn, bị người khác giết) không chết ngay mà bóp phù cầu cứu gửi về: tới đúng nơi người đó đang ở
   (hoang dã, động phủ, đường đi…) trong 6 tháng để vào trận cứu người.
   Không cứu được (hết hạn, thua, bỏ chạy) thì người mất, hồn phách vương lại nơi đó 3 năm, và chuỗi nhiệm vụ
-  "Tái sinh đạo lữ" tự mở (bảng Ghi chú, điểm sự kiện trên bản đồ): 1. tới nơi thu hồn vào Dưỡng Hồn Giới (nhẫn vào túi),
+  "Tái sinh cố nhân" tự mở (bảng Ghi chú, điểm sự kiện trên bản đồ): 1. tới nơi thu hồn vào Dưỡng Hồn Giới (nhẫn vào túi),
   2-4. tìm Dưỡng Hồn Mộc (rừng), Cửu U Tức Nhưỡng (núi / cốc), Tạo Hóa Thanh Liên (đầm / thác), đánh yêu thú tinh anh canh giữ,
-  5. nặn lại nhục thân (cần Kết Đan), 6. đưa hồn vào nhục thân (cần Nguyên Anh): đạo lữ sống lại, tụt một đại cảnh giới.
+  5. nặn lại nhục thân (cần Kết Đan), chọn vật làm chủ, 6. đưa hồn vào nhục thân (cần Nguyên Anh): người sống lại, tụt một đại cảnh giới.
+  Cố nhân kiếp trước (người lạ kiếp này nhưng có Ký ức kiếp trước) đã khuất: gọi hồn ở bảng mod, hồn vương ở chỗ ở của họ,
+  không tan; làm đủ chuỗi 6 bước như đạo lữ.
+  Thân mới: Thiên linh căn hệ Mộc, Thổ hoặc Thủy (theo vật làm chủ: Dưỡng Hồn Mộc, Tức Nhưỡng, Thanh Liên) và Bách Thảo thể.
   Đạo lữ đã mất trước khi cài mod được coi như đã thu hồn.
   Bảng "Đạo Lữ Tái Sinh" ở nút Mod.
 script: main.js
