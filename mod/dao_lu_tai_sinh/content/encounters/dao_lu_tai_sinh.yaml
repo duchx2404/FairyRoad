@@ -46,7 +46,8 @@
         - dao_lu_tai_sinh_de_hon: true
         - log: Ngươi chắp tay đứng lặng. Luồng âm khí lượn quanh ngươi ba vòng rồi tan vào gió.
 
-# Ba nơi tìm vật liệu. Mở từ bảng của mod khi đang đứng đúng loại địa hình.
+# Ba bước tìm vật liệu của chuỗi Nặn lại nhục thân. Điểm sự kiện mọc ở ô main.js chọn (tai: truoc + hiệu ứng
+# dao_lu_tai_sinh_dat_noi): rừng gần nhất, núi / cốc gần nhất, đầm / thác gần nhất.
 - id: ev.dao_lu_tai_sinh_tim_moc
   kind: chien_dau
   weight: 0
@@ -70,10 +71,20 @@
           if: won
         - log: Lõi gỗ ấm như da người nằm trong tay ngươi.
           if: won
+        - advance_chain: chain.dao_lu_tai_sinh_nhuc_than
+          if: won
+        - dao_lu_tai_sinh_dat_noi: nhuong
+          if: won
+        - advance_chain: { id: chain.dao_lu_tai_sinh_nhuc_than, buoc: "1" }
+          if: { not: { node_flag: won } }
+        - dao_lu_tai_sinh_dat_noi: moc
+          if: { not: { node_flag: won } }
     - text: Rút lui, lần sau quay lại
       effects:
         - time: 0.25
         - log: Ngươi rời rừng. Gốc cây vẫn đó, yêu thú vẫn canh.
+        - advance_chain: { id: chain.dao_lu_tai_sinh_nhuc_than, buoc: "1" }
+        - dao_lu_tai_sinh_dat_noi: moc
 
 - id: ev.dao_lu_tai_sinh_tim_nhuong
   kind: chien_dau
@@ -98,10 +109,20 @@
           if: won
         - log: Nắm đất trong túi vẫn cựa mình, nở thêm một chút.
           if: won
+        - advance_chain: chain.dao_lu_tai_sinh_nhuc_than
+          if: won
+        - dao_lu_tai_sinh_dat_noi: lien
+          if: won
+        - advance_chain: { id: chain.dao_lu_tai_sinh_nhuc_than, buoc: "2" }
+          if: { not: { node_flag: won } }
+        - dao_lu_tai_sinh_dat_noi: nhuong
+          if: { not: { node_flag: won } }
     - text: Lấp hố, rút đi
       effects:
         - time: 0.25
         - log: Ngươi lấp hố lại. Mạch đất khép miệng như chưa từng bị đụng tới.
+        - advance_chain: { id: chain.dao_lu_tai_sinh_nhuc_than, buoc: "2" }
+        - dao_lu_tai_sinh_dat_noi: nhuong
 
 - id: ev.dao_lu_tai_sinh_tim_lien
   kind: chien_dau
@@ -126,12 +147,20 @@
           if: won
         - log: Sen xanh khép cánh trong tay ngươi, hương thơm không tan.
           if: won
+        - advance_chain: chain.dao_lu_tai_sinh_nhuc_than
+          if: won
+        - advance_chain: { id: chain.dao_lu_tai_sinh_nhuc_than, buoc: "3" }
+          if: { not: { node_flag: won } }
+        - dao_lu_tai_sinh_dat_noi: lien
+          if: { not: { node_flag: won } }
     - text: Thôi, chờ lần sen nở sau
       effects:
         - time: 0.25
         - log: Sen chìm xuống nước. Phải chờ lần trăng tròn khác.
+        - advance_chain: { id: chain.dao_lu_tai_sinh_nhuc_than, buoc: "3" }
+        - dao_lu_tai_sinh_dat_noi: lien
 
-# Có hồn phách và đủ ba vật liệu
+# Bước 4 của chuỗi: có hồn phách và đủ ba vật liệu
 - id: ev.dao_lu_tai_sinh_nan_than
   nhan_mach: [dao_lu] # khai biến {doi_tuong}; main.js truyền id đạo lữ cụ thể khi mở
   kind: su_kien
@@ -148,3 +177,15 @@
     - text: Để sau
       effects:
         - log: Ngươi cất vật liệu và ngọc bội lại.
+        - advance_chain: { id: chain.dao_lu_tai_sinh_nhuc_than, buoc: "4" }
+
+# Chuỗi nhiệm vụ của game: hiện ở bảng Ghi chú, mỗi bước mọc một điểm sự kiện trên bản đồ.
+# main.js (hành động bat_dau) ghi run.chains[chain.dao_lu_tai_sinh_nhuc_than] với vars.doi_tuong = id đạo lữ và slot = rừng gần nhất.
+# Không khai `nguoi`: người gắn với chuỗi đã mất, khai thì game dứt chuỗi ngay.
+- id: chain.dao_lu_tai_sinh_nhuc_than
+  ten: Nặn lại nhục thân
+  steps:
+    "1": { encounter: ev.dao_lu_tai_sinh_tim_moc, tre_nam: [0.01, 0.03], tai: truoc }
+    "2": { encounter: ev.dao_lu_tai_sinh_tim_nhuong, tre_nam: [0.01, 0.03], tai: truoc }
+    "3": { encounter: ev.dao_lu_tai_sinh_tim_lien, tre_nam: [0.01, 0.03], tai: truoc }
+    "4": { encounter: ev.dao_lu_tai_sinh_nan_than, tre_nam: [0.01, 0.03], tai: truoc } # ngay chỗ vừa hái Thanh Liên
