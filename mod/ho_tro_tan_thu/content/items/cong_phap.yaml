@@ -23,7 +23,7 @@
   bi_dong:
     khi_huyet: 0.3
     ho_the: 0.05
-  tag: [di_bao, chi_khai_bao]
+  tag: [di_bao, chi_khai_bao, kiem] # kiem: hệ kiếm (Kiếm tu)
   theo_kiep: true
   gia: 11000
   mo_ta: Huyền công chín chuyển, mỗi chuyển rèn thân một lần. Luyện tới chuyển cuối, một quyền đánh ra như núi đổ.
@@ -44,7 +44,7 @@
     dot_pha: 0.1
     khang_tam_ma: 0.08
     chi_so: { can_cot: 3, ngo_tinh: 3 }
-  tag: [di_bao, chi_khai_bao]
+  tag: [di_bao, chi_khai_bao, kiem] # kiem: hệ kiếm (Kiếm tu)
   theo_kiep: true
   gia: 11000
   mo_ta: Tâm pháp đi cùng Cửu Chuyển Huyền Công. Linh khí chạy chín vòng mới về đan điền, vòng nào cũng gột bớt tạp chất.

@@ -4333,8 +4333,8 @@ setTimeout(xem, 0);
 // trước theo id món (có ảnh thì bỏ dấu góc), sau theo hình nền "nen.*" bốc theo id. Bọc hàm hỏi ảnh (modArt, game mở cho vá
 // qua __tuTienPatch): hỏi id món của ta thì nhớ lại và trả không, lần hỏi hình nền ngay sau thì trả hình đã chọn.
 const CP_HINH = {
-'item.ho_tro_tan_thu_hd_cuu_chuyen_huyen_cong': '/img/vat/cong_phap/nen.kim_sach.webp',
-'item.ho_tro_tan_thu_hd_cuu_chuyen_tam_phap': '/img/vat/cong_phap/nen.cuon_ngoc.webp',
+'item.ho_tro_tan_thu_hd_cuu_chuyen_huyen_cong': '/img/vat/cong_phap/nen.cot_gian.webp', // như Thanh Vân Vạn Kiếm Quyết
+'item.ho_tro_tan_thu_hd_cuu_chuyen_tam_phap': '/img/vat/cong_phap/nen.ngoc_gian_tua.webp', // như Độ Kiếp Lôi Kinh
 };
 function cpHinh(tt) {
 const va = globalThis.__tuTienPatch?.['hud/art/modArt'];
