@@ -4261,7 +4261,7 @@ if (moiCai) { co.lan = (co.lan || 0) + 1; ls.set('capnhat', co); }
 if (moiCai && co.lan > 2) { ve('bản ' + VER_GOC + ' khởi động không xong').then(() => setTimeout(() => location.reload(), 300), () => cuuHo('khởi động không xong')); return; }
 const xongKhoiDong = () => { if (!moiCai) return; setTimeout(() => { const c = ls.get('capnhat', null); if (c && c.toi === VER_GOC && c.ok === false) { donTheoNhan(c.don); ls.set('capnhat', Object.assign(c, { ok: true, xong: Date.now() })); } }, 15000); };
 window.addEventListener('error', (ev) => { try { const s = String(ev && (ev.error && ev.error.stack || ev.message) || ''); if (/HTT|Hỗ Trợ|ho_tro|htt-/i.test(s)) ghiLoi('trang', ev.error || ev.message); } catch (e) { /* bỏ qua */ } });
-// ---- Thêm: Cửu Chuyển Huyền Công, Cửu Chuyển Tâm Pháp (Bất diệt), Khai Thiên Kiếm (Thiên phẩm); 100.000 linh thạch mỗi tháng ----
+// ---- Thêm: Cửu Chuyển Huyền Công, Cửu Chuyển Tâm Pháp (Bất diệt), Khai Thiên Kiếm (Thiên phẩm); 100 linh thạch mỗi tháng ----
 // Vật khai ở content/items/cong_phap.yaml. Mỗi kiếp bỏ vào túi một lần; phàm nhân đặt lên kinh mạch được.
 // Nút "Cập nhật" của mod chỉ ghi lại main.js + mod.yaml (mất content/), cập nhật thì phải thêm lại.
 const CP_KIEM = 'item.ho_tro_tan_thu_hd_khai_thien_kiem';
@@ -4308,7 +4308,7 @@ h.setData({ ...cu, ltMoc: nay });
 return 'khong_tick';
 });
 }
-const CP_LT_THANG = 100000;
+const CP_LT_THANG = 100;
 const cpThang = (run) => Math.floor((Number(run?.nam) || 0) * 12 + 1e-6);
 function cpLinhThach(tt) {
 let hen = false;

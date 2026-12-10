@@ -13,8 +13,7 @@
   const HAP_HUYET = 1; // kiếm: hồi 100% sát thương gây ra (cả phần đánh lan)
   const CON_NHAN = 0.4; // kiếm quyết: chỉ nhận 40% sát thương
   const THO_NGUYEN = 1000000; // mỗi kiếp một lần
-  const LINH_THACH = 100000000; // mỗi kiếp một lần (thêm ở bản quà 3)
-  const BAN_QUA = 4; // tăng khi quà có thêm phần phải cấp cho kiếp đang chơi: 2 thọ nguyên, 3 linh thạch, 4 Khởi Nguyên Giới
+  const BAN_QUA = 4; // tăng khi quà có thêm phần phải cấp cho kiếp đang chơi: 2 thọ nguyên, 3 linh thạch (bỏ từ 1.11.0), 4 Khởi Nguyên Giới
 
   let trangThai; // tt.state, chỉ có từ pha ready
   // Món đã có ở túi, trang bị, kinh mạch hay bản mệnh (món theo kiếp mang sang kiếp sau): không đưa thêm
@@ -326,7 +325,6 @@
         // Phần thêm theo bản quà: kiếp đã nhận bản cũ chỉ được cấp phần còn thiếu, không cấp lại phần đã có
         const ban = cu.ban ?? 0;
         if (ban < 2) nv.thoNguyenThem = (nv.thoNguyenThem ?? 0) + THO_NGUYEN;
-        if (ban < 3) nv.linhThach = (nv.linhThach ?? 0) + LINH_THACH;
         if (ban < 4 && cu.daNhan) {
           // Kiếp đã nhận bản cũ: chỉ đưa thêm Khởi Nguyên Giới
           const loCua = ctx.run.namLoCua;
@@ -350,7 +348,7 @@
       const nhan = () => {
         if (!tt.state().run || tt.state().run.ketThuc || daNhan()) return;
         tt.game.modAction(MOD, 'nhan');
-        if (daNhan()) tt.ui.toast(`Đã nhận quà tân thủ: Khởi Nguyên Kiếm, Kiếm Quyết, Tâm Kinh, Khởi Nguyên Giới (đã đeo), ${LINH_THACH.toLocaleString('vi-VN')} linh thạch`);
+        if (daNhan()) tt.ui.toast(`Đã nhận quà tân thủ: Khởi Nguyên Kiếm, Kiếm Quyết, Tâm Kinh, Khởi Nguyên Giới (đã đeo)`);
       };
 
       mod.ui.addDock({
