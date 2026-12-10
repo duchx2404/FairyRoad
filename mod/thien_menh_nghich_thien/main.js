@@ -7,6 +7,8 @@ function tmAdd(d,k){const o={...(d||{}),version:VERSION};if(!o.selected)o.select
 function tmSwap(d,from,to){const o={...(d||{}),version:VERSION};if(o.selected===from)o.selected=to;else if((o.selectedMore||[]).includes(from))o.selectedMore=o.selectedMore.map(x=>x===from?to:x);else return tmAdd(d,to);return o;}
 /* [Chiến Thần Giáp] đồng minh tính là "có người giúp": bỏ linh thú / ngự thú của chính người chơi trong Ngự linh (đơn vị có familiarId, không có ownerNpc); linh thú của NPC (ownerNpc), NPC, đồng hành, triệu hồi vẫn tính */
 function tmDongMinhNgoai(ds){return (ds||[]).filter(a=>!(a&&a.familiarId&&!a.ownerNpc));}
+/* [Chiến Thần Giáp] đơn vị mã ma có phải linh thú / ngự thú của chính người chơi: nằm trong tr.familiars (con ngự linh đã gọi) hoặc là đồng minh có familiarId mà không có ownerNpc */
+function tmLaThuCuaTa(tr,ma){if(!tr||!ma)return false;if((tr.familiars||[]).some(f=>f?.unit?.ma===ma))return true;const u=(tr.dongMinh||[]).find(x=>x?.ma===ma);return !!(u&&u.familiarId&&!u.ownerNpc);}
 const ID='thien_menh_nghich_thien', VERSION='1.6.9';
 let startSubscription;
 const choices=[
@@ -427,7 +429,7 @@ const soulIcons=["data:image/webp;base64,UklGRmA9AABXRUJQVlA4WAoAAAAQAAAA/wAA/wA
     const start=env.modEvents?.[offset-1];
     if(start?.name==='combatStart'&&start.payload){const ids=start.payload.enemies||[],n=env.run.nhanVat;
      const realms=ids.map(id=>env.content.enemies.get(id)?.canh_gioi??env.run.npc?.[id]?.canhGioi);
-     const allies=!!(req.dongMinh?.length||req.dongHanh||result.chiaThuong||result.fallenAllies?.length||result.npcFamiliars?.some(f=>!ids.includes(f.npc)));
+     const allies=!!(tmDongMinhNgoai(req.dongMinh).length||req.dongHanh||result.chiaThuong||result.fallenAllies?.length||result.npcFamiliars?.some(f=>!ids.includes(f.npc)));
      start.payload.tmntAuto={solo:!allies,realm:n.canhGioi,enemyRealm:realms.length&&realms.every(Number.isFinite)?Math.max(...realms):null,enemyCount:ids.length};
      diagnostics.armorAutoCapture={enemies:ids,...start.payload.tmntAuto};
     }else diagnostics.armorAutoCapture={reason:'missingStartEvent'};
@@ -450,7 +452,7 @@ const soulIcons=["data:image/webp;base64,UklGRmA9AABXRUJQVlA4WAoAAAAQAAAA/wAA/wA
   return battle.stacks;
  }
  t.on('combatStart',p=>{battle=null;armorAuto=p.tmntAuto||null;bookPending=null;bookFight=hasBook(current())?{before:points(current()),year:current()?.intentYear?.nam, count:current()?.intentYear?.tran||0}:null;diagnostics.armor={start:p};try{observe(live());}catch(e){note('combatStart',e);}});
- t.on('afterSkill',p=>{try{if(!hasArmor(current()))return;observe(live());if(battle&&String(p.attacker?.ma||'').startsWith('d')){battle.enemyDamage=(battle.enemyDamage||0)+(p.targets||[]).filter(x=>x.ma==='ta').reduce((a,x)=>a+(x.damage||0),0);}if(battle&&p.attacker?.ma!=='ta'&&!String(p.attacker?.ma||'').startsWith('d')){battle.solo=false;battle.stacks=0;}}catch(e){note('afterSkill',e);}});
+ t.on('afterSkill',p=>{try{if(!hasArmor(current()))return;observe(live());if(battle&&String(p.attacker?.ma||'').startsWith('d')){battle.enemyDamage=(battle.enemyDamage||0)+(p.targets||[]).filter(x=>x.ma==='ta').reduce((a,x)=>a+(x.damage||0),0);}if(battle&&p.attacker?.ma!=='ta'&&!String(p.attacker?.ma||'').startsWith('d')&&!tmLaThuCuaTa(live(),p.attacker?.ma)){battle.solo=false;battle.stacks=0;}}catch(e){note('afterSkill',e);}});
  function history(a){diagnostics.battleHistory.push(JSON.parse(JSON.stringify(a)));if(diagnostics.battleHistory.length>10)diagnostics.battleHistory.shift();}
  t.on('combatEnd',p=>{try{const run=state()?.run;observe(live());const raw=p.result;const escaped=raw==='flee'&&(battle?.terminal==='enemy_fled'||run?.active?.waiting?.kind==='enemy_escape');const result=escaped?'win':raw;
  if(bookFight&&hasBook(current())&&raw==='win'){const iy=current()?.intentYear;const count=iy?.nam===bookFight.year?bookFight.count:0;if(iy?.tran>count&&!iy.blocked){bookPending={before:bookFight.before,after:points(current()),kiep:state()?.meta?.kiep};Promise.resolve().then(()=>{try{if(bookPending&&!state()?.run?.tran)t.game.modAction(ID,'settle_book_intent',{});}catch(e){note('bookIntentSchedule',e);}});}}bookFight=null;if(!hasArmor(current()))return;
