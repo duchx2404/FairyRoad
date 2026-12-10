@@ -1,8 +1,8 @@
 id: thien_menh_nghich_thien
 name: "Thiên Mệnh Nghịch Thiên"
-version: "1.6.15"
+version: "1.6.16"
 api_version: 1
 game_version: "0.3.1"
 author: "TMNT"
-description: "Thiên mệnh mỗi kiếp: Pháp, Thú, Chiến, Bách Nghệ, Hồn, Cổ và Khôi. Bản vá chọn nhiều: một kiếp chọn được nhiều thiên mệnh (Phàm nhân vẫn đi một mình), tick nhiều rồi chọn một lần. Chiến Thần Giáp: linh thú, ngự thú của mình tham chiến (kể cả khi chúng ra đòn, và khi tốc chiến) vẫn tính là đánh một mình, vẫn nhận thưởng. Tạo Hóa Thiên Lô Thần phẩm, luyện được mọi phẩm. Vạn Hồn Ma Kinh: lúc cầm đã hiện đủ 2 ô, Hình Chiếu không vào danh sách truyền công."
+description: "Thiên mệnh mỗi kiếp: Pháp, Thú, Chiến, Bách Nghệ, Hồn, Cổ và Khôi. Bản vá chọn nhiều: một kiếp chọn được nhiều thiên mệnh (Phàm nhân vẫn đi một mình), tick nhiều rồi chọn một lần. Chiến Thần Giáp: linh thú, ngự thú của mình tham chiến (kể cả khi chúng ra đòn, và khi tốc chiến) vẫn tính là đánh một mình, vẫn nhận thưởng. Tạo Hóa Thiên Lô Thần phẩm, luyện được mọi phẩm. Vạn Hồn Ma Kinh: lúc cầm đã hiện đủ 2 ô, Hình Chiếu không vào danh sách truyền công. Hồng Loan Phù bị người khác thi lên ngươi: ly hôn người thi phù rồi gặp đạo lữ cũ để giải thích, họ tha thứ và chỉ thù người thi phù."
 script: main.js
