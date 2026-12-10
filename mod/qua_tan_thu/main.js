@@ -4,16 +4,17 @@
   const QUYET = 'item.qua_tan_thu_kiem_quyet';
   const TAM_KINH = 'item.qua_tan_thu_tam_kinh';
   const GIOI = 'item.qua_tan_thu_gioi_chi'; // trữ vật Bất diệt, thêm ở bản quà 4
-  const QUA = [KIEM, QUYET, TAM_KINH, GIOI];
-  const LINH_NGO = [KIEM, QUYET, TAM_KINH]; // món đặt lên kinh mạch
+  const QUA = [KIEM, QUYET, TAM_KINH, GIOI]; // mọi món của mod: gỡ giới hạn phẩm, sức thêm (món ai đã có vẫn dùng được)
+  // Từ 1.12.0 chỉ còn tặng Khởi Nguyên Giới: ba món Khởi Nguyên trùng vai với bộ Cửu Chuyển của Hỗ Trợ Tân Thủ.
+  // Vẫn giữ định nghĩa ba món để save đang có chúng (hai món theo kiếp) không lỗi.
+  const TANG = [GIOI];
 
   // ---- Sức thêm khi món nằm trên kinh mạch ----
   const SAT_THUONG = 10; // kiếm: nhân sát thương mọi đòn của ngươi
   const PHA_GIAP = 0.5; // kiếm: bỏ qua 50% hộ thể của địch
   const HAP_HUYET = 1; // kiếm: hồi 100% sát thương gây ra (cả phần đánh lan)
   const CON_NHAN = 0.4; // kiếm quyết: chỉ nhận 40% sát thương
-  const THO_NGUYEN = 1000000; // mỗi kiếp một lần
-  const BAN_QUA = 4; // tăng khi quà có thêm phần phải cấp cho kiếp đang chơi: 2 thọ nguyên, 3 linh thạch (bỏ từ 1.11.0), 4 Khởi Nguyên Giới
+  const BAN_QUA = 4; // tăng khi quà có thêm phần phải cấp cho kiếp đang chơi: 2 thọ nguyên, 3 linh thạch (hai phần này bỏ từ 1.11.0 / 1.12.0), 4 Khởi Nguyên Giới
 
   let trangThai; // tt.state, chỉ có từ pha ready
   // Món đã có ở túi, trang bị, kinh mạch hay bản mệnh (món theo kiếp mang sang kiếp sau): không đưa thêm
@@ -42,7 +43,7 @@
       'Đánh lan: mọi đòn trúng địch, kể cả đánh thường, lan ra mọi kẻ địch còn lại với cùng lượng sát thương',
     ],
     [QUYET]: [`Sát thương nhận vào giảm ${Math.round((1 - CON_NHAN) * 100)}%`],
-    [TAM_KINH]: ['Linh lực hồi đầy mỗi lượt', `Thọ nguyên +${THO_NGUYEN.toLocaleString('vi-VN')} năm (nhận một lần mỗi kiếp)`],
+    [TAM_KINH]: ['Linh lực hồi đầy mỗi lượt'],
   };
 
   // Phá giáp: game nhân sát thương với (1 − hộ thể hiệu dụng); bỏ qua PHA_GIAP phần hộ thể thì nhân thêm
@@ -312,19 +313,12 @@
         if (!cu.daNhan) {
           // Nhận món phẩm cao lúc phàm nhân bị ghi "lộ của" (kẻ tham rình 5 năm); quà thì không tính
           const loCua = ctx.run.namLoCua;
-          for (const id of QUA) if (!coSan(nv, id)) tt.core['character/tui_do'].nhanVaoTui(ctx, id, 1, 'mod');
+          for (const id of TANG) if (!coSan(nv, id)) tt.core['character/tui_do'].nhanVaoTui(ctx, id, 1, 'mod');
           if (loCua === undefined) delete ctx.run.namLoCua;
           else ctx.run.namLoCua = loCua;
         }
-        // Coi như đã lĩnh ngộ, không có bản ghi thuần thục = Đại thành (100%)
-        const km = nv.kinhMach;
-        for (const id of LINH_NGO) {
-          if (!km.daLinhNgo.includes(id)) km.daLinhNgo.push(id);
-          if (km.mastery) delete km.mastery[id];
-        }
         // Phần thêm theo bản quà: kiếp đã nhận bản cũ chỉ được cấp phần còn thiếu, không cấp lại phần đã có
         const ban = cu.ban ?? 0;
-        if (ban < 2) nv.thoNguyenThem = (nv.thoNguyenThem ?? 0) + THO_NGUYEN;
         if (ban < 4 && cu.daNhan) {
           // Kiếp đã nhận bản cũ: chỉ đưa thêm Khởi Nguyên Giới
           const loCua = ctx.run.namLoCua;
@@ -348,7 +342,7 @@
       const nhan = () => {
         if (!tt.state().run || tt.state().run.ketThuc || daNhan()) return;
         tt.game.modAction(MOD, 'nhan');
-        if (daNhan()) tt.ui.toast(`Đã nhận quà tân thủ: Khởi Nguyên Kiếm, Kiếm Quyết, Tâm Kinh, Khởi Nguyên Giới (đã đeo)`);
+        if (daNhan()) tt.ui.toast(`Đã nhận quà tân thủ: Khởi Nguyên Giới (đã đeo)`);
       };
 
       mod.ui.addDock({

@@ -1,3 +1,4 @@
+# Từ 1.12.0 ba món Khởi Nguyên (kiếm, kiếm quyết, tâm kinh) không còn được tặng; giữ định nghĩa để save đang có chúng không lỗi.
 # Bất diệt = phẩm 8 + theo_kiep. Hệ vô sắc để linh căn nào cũng hợp, hình nhỏ để vừa kinh mạch phàm nhân.
 # canh_gioi phải là 2 với phẩm 8 (game kiểm); giới hạn dùng nằm ở bảng phẩm, main.js gỡ riêng cho ba món này.
 # Sức thêm khi đeo (sát thương ×10, giảm sát thương nhận, đầy linh lực, thọ nguyên): hằng ở đầu main.js.
