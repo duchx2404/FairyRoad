@@ -4456,7 +4456,13 @@ if (!CP_QUA.includes(item)) return value;
 const n = boHT.size;
 const dau = (can) => (n >= can ? '✔ ' : '✖ ');
 const dong = [];
-if (item === CP_KIEM) dong.push(`Kiếm ý Khai Thiên: uy chiêu ×${KIEM_UY}`);
+if (item === CP_KIEM) dong.push(
+`Kiếm ý Khai Thiên: uy chiêu ×${KIEM_UY}`,
+`Phá giáp: bỏ qua ${Math.round(KT_PHA_GIAP * 100)}% hộ thể của địch`,
+`Hấp huyết toàn đội: ngươi và mọi đồng minh còn đứng đều hồi ${Math.round(KT_HAP_HUYET * 100)}% sát thương gây ra; phần vượt khí huyết tối đa thành Huyết giáp`,
+'Huyết giáp: giáp ảo trừ trước khí huyết khi bị đánh, giữ tới hết trận, tối đa bằng trần hộ thuẫn của game',
+'Đánh lan: mọi đòn trúng địch, kể cả đánh thường, lan ra mọi kẻ địch còn lại với cùng lượng sát thương',
+);
 dong.push(
 `Bộ ${BO_TEN} (${n}/3 đang dùng): Cửu Chuyển Huyền Công, Cửu Chuyển Tâm Pháp, Khai Thiên Kiếm`,
 `${dau(2)}2 món: khí huyết +${Math.round(BO2.khi_huyet * 100)}%, hộ thể +${Math.round(BO2.ho_the * 100)}%, căn cốt / thân pháp / thần thức +${BO2.chi_so.can_cot}`,
@@ -4480,6 +4486,87 @@ try { tt.core['character/kinh_mach'].meridianCache?.delete?.(tt.content); } catc
 tt.subscribe(capNhat);
 capNhat();
 window.__HTT_BO = () => [...boHT]; // xem món bộ đang tính khi dò lỗi
+}
+
+// ---- Khai Thiên Kiếm: phá giáp, hấp huyết toàn đội (Huyết giáp), đánh lan ----
+// Cùng cách làm với Khởi Nguyên Kiếm của mod Quà Tân Thủ. Tính khi kiếm nằm trên kinh mạch hoặc đã luyện bản mệnh (boHT).
+const KT_PHA_GIAP = 0.5; // bỏ qua 50% hộ thể của địch
+const KT_HAP_HUYET = 1; // hồi 100% sát thương gây ra (cả phần đánh lan)
+let ktTrangThai = null; // tt.state, gán ở ready (gọi sớm hơn game ném lỗi)
+let ktLopTran = null; // tt.core['combat/combat_status']
+const ktDeo = () => boHT.has(CP_KIEM);
+// Game nhân sát thương với (1 − hộ thể hiệu dụng); bỏ qua KT_PHA_GIAP phần hộ thể thì nhân thêm (1 − g × (1 − KT_PHA_GIAP)) / (1 − g)
+function ktPhaGiap(ma) {
+let don = null;
+try { don = ktTrangThai?.().run?.tran?.dich?.find((d) => d.ma === ma); } catch (e) { return 1; }
+if (!don || !ktLopTran) return 1;
+const g = ktLopTran.effectiveGuard(don);
+if (!(g > 0) || g >= 0.999) return 1;
+return (1 - g * (1 - KT_PHA_GIAP)) / (1 - g);
+}
+function ktBoot(tt, mod) {
+mod.modify('damage', ({ attacker, target, value }) => {
+if (attacker?.ma === 'ta' && target?.ma !== 'ta' && ktDeo()) return value * ktPhaGiap(target.ma);
+return value;
+});
+// Đánh lan + hấp huyết: game không có móc đổi phạm vi đòn, đánh thường dựng mới mỗi lần. Nghe afterSkill (mỗi đòn của ta
+// trong trận đánh tay), rồi hành động này trừ cùng lượng khí huyết lên mọi địch còn đứng mà đòn chưa trúng; kiemTraKetThuc
+// của game xử lý địch gục và thắng trận. Tốc chiến không phát afterSkill nên không lan.
+mod.addAction('khai_thien_lan', (ctx, args) => {
+const tran = ctx.run.tran;
+const nv = ctx.run.nhanVat;
+const deo = nv.natal?.item === CP_KIEM || nv.kinhMach.manh.some((m) => m.item === CP_KIEM);
+if (!tran || tran.ketThuc || tran.pvp || !deo) return 'khong_tick';
+const T = tt.core['combat/tran'];
+for (const don of Array.isArray(args?.ds) ? args.ds : []) {
+if (tran.ketThuc) break;
+const dmg = Math.round(Number(don.dmg));
+if (!(dmg > 0)) continue;
+let tong = Math.max(0, Math.round(Number(don.tong) || 0));
+const bi = tran.dich.filter((d) => d.khiHuyet > 0 && !d.nga && !don.trung.includes(d.ma));
+for (const d of bi) { const mat = Math.min(d.khiHuyet, dmg); d.khiHuyet -= mat; tong += mat; }
+if (bi.length) T.ghi(tran, `Kiếm khí Khai Thiên lan ra: ${bi.map((d) => d.ten).join(', ')} mất ${dmg} khí huyết.`);
+// Hấp huyết toàn đội: mỗi thành viên phe ta còn đứng hồi KT_HAP_HUYET × tổng sát thương của đòn; phần vượt khí huyết
+// tối đa thành Huyết giáp (hộ thuẫn của game, trừ trước khí huyết), giữ tới hết trận, trần theo SHIELD_CAP_RATIO
+const hut = Math.round(tong * KT_HAP_HUYET);
+const ghiDoi = [];
+if (hut > 0) {
+for (const u of [tran.ta, ...(tran.dongMinh ?? [])].filter((x) => x && x.khiHuyet > 0 && !x.nga)) {
+const toiDa = u.khiHuyetToiDa ?? u.khiHuyet;
+const hoi = Math.min(hut, Math.max(0, toiDa - u.khiHuyet));
+u.khiHuyet += hoi;
+const phu = u === tran.ta ? (u.thuanPhu ?? 0) : 0;
+const tranThuan = Math.max(0, Math.round(toiDa * tt.core['balance/combat'].SHIELD_CAP_RATIO) - phu);
+const giap = Math.min(hut - hoi, Math.max(0, tranThuan - (u.hoThuan ?? 0)));
+if (giap > 0) { u.hoThuan = (u.hoThuan ?? 0) + giap; u.shieldTurns = Math.max(u.shieldTurns ?? 0, 9999); }
+if (hoi > 0 || giap > 0) ghiDoi.push(`${u === tran.ta ? 'ngươi' : u.ten} ${[hoi > 0 && `hồi ${hoi}`, giap > 0 && `Huyết giáp +${giap}`].filter(Boolean).join(', ')}`);
+}
+}
+if (ghiDoi.length) T.ghi(tran, `Khai Thiên Kiếm hấp huyết toàn đội: ${ghiDoi.join('; ')}.`);
+if (bi.length) T.kiemTraKetThuc(tran);
+}
+return 'khong_tick';
+});
+}
+function ktReady(tt) {
+ktTrangThai = tt.state;
+ktLopTran = tt.core['combat/combat_status'];
+const hang = [];
+let hen = false;
+tt.on('afterSkill', (e) => {
+if (e.attacker?.ma !== 'ta' || !ktDeo()) return;
+const trung = (e.targets ?? []).filter((t) => t.ma !== 'ta' && Math.abs(t.damage ?? 0) > 0);
+if (!trung.length) return;
+const ds = trung.map((t) => Math.abs(t.damage));
+hang.push({ dmg: Math.max(...ds), tong: ds.reduce((a, b) => a + b, 0), trung: e.targets.map((t) => t.ma) });
+if (hen) return;
+hen = true;
+setTimeout(() => {
+hen = false;
+const ds2 = hang.splice(0);
+try { tt.game.modAction(VA_ID, 'khai_thien_lan', { ds: ds2 }); } catch (err) { ghiLoi('Khai Thiên Kiếm đánh lan', err); }
+}, 0);
+});
 }
 
 // ---- Đột phá Hoàn Mỹ + tỉ lệ đột phá 100% (gộp từ mod Đột Phá Hoàn Mỹ 1.1.0, sửa cho game 0.3.2 bản index-DSH2Rd1x) ----
@@ -4585,11 +4672,13 @@ boot(tt, mod) {
 try { cpBoot(tt, mod); } catch (e) { ghiLoi('công pháp (boot)', e); }
 try { hmBoot(tt, mod); } catch (e) { ghiLoi('đột phá hoàn mỹ (boot)', e); }
 try { boBoot(tt, mod); } catch (e) { ghiLoi('bộ Cửu Chuyển (boot)', e); }
+try { ktBoot(tt, mod); } catch (e) { ghiLoi('Khai Thiên Kiếm (boot)', e); }
 },
 ready(tt, mod) {
 try { cpReady(tt); } catch (e) { ghiLoi('công pháp (ready)', e); }
 try { hmReady(tt); } catch (e) { ghiLoi('đột phá hoàn mỹ (ready)', e); }
 try { boReady(tt); } catch (e) { ghiLoi('bộ Cửu Chuyển (ready)', e); }
+try { ktReady(tt); } catch (e) { ghiLoi('Khai Thiên Kiếm (ready)', e); }
 try { cpLinhThach(tt); } catch (e) { ghiLoi('linh thạch tháng (ready)', e); }
 let r;
 try { const m = HTT_CORE({ goc: VER_GOC }); r = m.ready(tt, mod); xongKhoiDong(); }
