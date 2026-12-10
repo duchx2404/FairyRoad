@@ -1751,7 +1751,7 @@ else AUTO.why = 'Trận dự đoán thua, đạo hữu tự xử lý.';
 safe(autoSync);
 });
 }
-const RR = { busy: false, tried: 0, found: null, stop: false, log: [], mau: null, mauBusy: false, vua: null, noi: '' };
+const RR = { busy: false, tried: 0, found: null, stop: false, log: [], mau: null, mauBusy: false, vua: null, noi: '', loi: '', ly: '' };
 const HE_TEN = { kim: 'Kim', moc: 'Mộc', thuy: 'Thủy', hoa: 'Hỏa', tho: 'Thổ', loi: 'Lôi', bang: 'Băng', phong: 'Phong', am: 'Ám' };
 const lcList = (ctx) => [...(ctx.content.linhCan?.values?.() || [])].sort((x, y) => (y.toc_do || 0) - (x.toc_do || 0));
 const rrMatch = (nv) => { const R0 = CFG.reroll; const lc = nv.linhCan || {}; const he = lc.he || [];
@@ -1766,17 +1766,29 @@ return (d?.ten || nv.linhCan?.pham || '?') + ' (' + (nv.linhCan?.he || []).map((
 const rrOpts = () => { const r = runNow(); return r ? { difficulty: r.difficulty, gioiTinh: r.nhanVat.gioiTinh } : { difficulty: CFG.reroll.doKho || 'normal', gioiTinh: CFG.reroll.gioiTinh || 'nam' }; };
 const rrYoung = (r) => !r || (((r.nam - (r.namBatDau ?? r.nam)) <= 1 / 365) && !r.tran);
 const rrMake = (kr, opts0) => { const seed = safe(() => kr.newRunSeed(), null) ?? Math.floor(Math.random() * 2 ** 31);
-const run = safe(() => kr.createRun(TT.game.env, structuredClone(TT.state().meta), { ...opts0, seed }), null); return run ? { seed, nv: run.nhanVat, opts: { ...opts0, seed } } : null; };
+let run = null; try { run = kr.createRun(TT.game.env, structuredClone(TT.state().meta), { ...opts0, seed }); } catch (e) { RR.loi = String((e && e.message) || e); return null; }
+if (!run) RR.loi = 'game không trả kiếp thử'; return run ? { seed, nv: run.nhanVat, opts: { ...opts0, seed } } : null; };
+// Mọi kiếp thử ra cùng một linh căn / thể chất trái yêu cầu: có thứ cố định nó (Thiên mệnh ở Bến Vong Xuyên đã mở và trả điểm,
+// hay mod khác). Game bỏ qua lựa chọn Thiên mệnh chưa mở nên không đoán trước bằng meta, chỉ xét kết quả thật.
+const rrCoDinh = (ctx, n, pham, tc) => { const R0 = CFG.reroll; if (n < 20) return ''; const ly = [];
+if (pham.size === 1 && R0.pham.length && !R0.pham.includes([...pham][0])) ly.push('linh căn ' + (ctx.content.linhCan.get('linh_can.' + [...pham][0])?.ten || [...pham][0]));
+if (tc.size === 1 && R0.tc.length && !R0.tc.includes([...tc][0])) ly.push('thể chất ' + (safe(() => ctx.content.theChat.get([...tc][0])?.ten, null) || [...tc][0]));
+return ly.length ? 'Cả ' + n + ' kiếp thử đều ra ' + ly.join(', ') + ': có thứ đang cố định cho mọi kiếp mới (thường là Thiên mệnh đã chọn ở Bến Vong Xuyên). Bỏ chọn ở đó hoặc đổi yêu cầu rồi roll lại.' : ''; };
+const rrLyLoi = (loi) => 'Game không tạo được kiếp thử: ' + String(loi).replace(/[.\s]+$/, '') + '.' + (/điểm luân hồi/i.test(loi) ? ' Thiên mệnh đã chọn ở Bến Vong Xuyên tốn nhiều điểm luân hồi hơn số đang có: bỏ bớt lựa chọn rồi roll lại.' : /quyền/i.test(loi) ? ' Thiên mệnh có lựa chọn chưa mở quyền: bỏ chọn ở Bến Vong Xuyên rồi roll lại.' : '');
 async function rerollFind(ctx, after) {
 const kr = C('kernel/run'); if (!kr.createRun) { toast('Bản game này thiếu hàm tạo kiếp.'); return; }
-const opts0 = rrOpts(); RR.busy = true; RR.tried = 0; RR.found = null; RR.stop = false; const max = Math.max(1, Math.min(5000, Number(CFG.reroll.toiDa) || 200));
+const opts0 = rrOpts(); RR.tried = 0; RR.found = null; RR.stop = false; RR.loi = ''; RR.ly = ''; RR.vua = null;
+RR.busy = true; const max = Math.max(1, Math.min(5000, Number(CFG.reroll.toiDa) || 200)); let hongLien = 0, soDuoc = 0; const phamRa = new Set(), tcRa = new Set();
 while (RR.tried < max && !RR.stop) {
 for (let k = 0; k < 6 && RR.tried < max; k++) {
-const x = rrMake(kr, opts0); RR.tried++; CFG.reroll.tong++; if (!x) continue; const ok = rrMatch(x.nv);
+const x = rrMake(kr, opts0); RR.tried++; CFG.reroll.tong++;
+if (!x) { hongLien++; RR.log.unshift({ n: CFG.reroll.tong, t: '✖ không tạo được kiếp thử: ' + RR.loi, ok: false }); if (RR.log.length > 40) RR.log.pop();
+if (hongLien >= 5) { RR.ly = rrLyLoi(RR.loi); RR.stop = true; break; } continue; }
+hongLien = 0; soDuoc++; phamRa.add(x.nv.linhCan?.pham); tcRa.add(x.nv.theChat); const ok = rrMatch(x.nv);
 RR.log.unshift({ n: CFG.reroll.tong, t: rrDesc(ctx, x.nv), ok }); if (RR.log.length > 40) RR.log.pop();
 if (ok) { RR.found = { ...x, def: ctx.content.linhCan.get('linh_can.' + x.nv.linhCan?.pham) }; break; }
 }
-if (RR.found) break; safe(after); await tick();
+if (RR.found) break; if (!RR.ly && (RR.ly = rrCoDinh(ctx, soDuoc, phamRa, tcRa))) RR.stop = true; safe(after); await tick();
 }
 RR.busy = false; saveCfg(); act('thử tư chất ' + RR.tried + ' lần' + (RR.found ? ', đạt' : '')); safe(after);
 if (RR.found && CFG.reroll.tuVao !== false && rrYoung(runNow()) && !document.querySelector('.mo-dau.chuyen')) { rerollApply(true); safe(after); }
@@ -2010,6 +2022,8 @@ res.append(el('div', S.sub, 'Lượt này: ' + RR.tried + ' lần · Tổng đã
 if (RR.busy) res.append(el('div', S.txt, '⏳ Đang thử… ' + RR.tried + ' lần'), row(btn('Dừng thử', () => { RR.stop = true; }, 'nut-phu')));
 else if (RR.found) { const tcd = safe(() => ctx.content.theChat.get(RR.found.nv.theChat), null);
 res.append(card('✓ Tìm được sau ' + RR.tried + ' lần', 'Linh căn: ' + (RR.found.def?.ten || '') + ' (tu luyện ×' + (RR.found.def?.toc_do ?? '?') + ') · hệ ' + (RR.found.nv.linhCan?.he || []).map((h) => HE_TEN[h] || h).join('–') + '\nThể chất: ' + (tcd?.ten || RR.found.nv.theChat) + (tcd?.mo_ta ? ' · ' + tcd.mo_ta : '') + '\nXuất thân: ' + (safe(() => ctx.content.origins.get('origin.' + RR.found.nv.xuatThan)?.ten, null) || RR.found.nv.xuatThan || '?'), 'xanh', btn(runNow() ? 'Bắt đầu kiếp này' : 'Vào kiếp này', () => rerollApply(), 'nut-chinh'), null, 'Bấm Bắt đầu: game hỏi xác nhận, đồng ý thì kiếp hiện tại được thay bằng kiếp mới với tư chất này.')); }
+else if (RR.vua && RR.vua.n === RR.tried) res.append(card('✓ Đạt sau ' + RR.tried + ' lần, đã vào kiếp mới', RR.vua.d, 'xanh'));
+else if (RR.ly) res.append(card('Không roll được', RR.ly, 'vang'));
 else if (RR.tried) { const cd = card('Chưa đạt sau ' + RR.tried + ' lần', 'Yêu cầu khó quá. Bấm Nới yêu cầu: mod tự thêm linh căn kế dưới (hoặc nới hệ, bỏ thể chất) rồi chạy tiếp. Hoặc tăng Thử tối đa.' + (RR.noi ? '\nVừa nới: ' + RR.noi + '.' : ''), 'vang');
 if (young) cd.append(row(btn('↘ Nới yêu cầu và roll tiếp', () => { const t = rrNoi(ctx); RR.noi = t; if (!t) { toast('Đã nới hết mức, hãy tăng Thử tối đa.'); return; } act('nới roll: ' + t); rerollFind(ctx, () => again()); }, 'nut-chinh'))); res.append(cd); }
 if (RR.log.length) { res.append(nhomT('Nhật ký thử (' + RR.log.length + ' lần gần nhất)'), row(btn('Xoá nhật ký', () => { RR.log = []; safe(draw); }, 'nut-phu')));
