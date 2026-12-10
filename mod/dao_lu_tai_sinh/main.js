@@ -1,37 +1,56 @@
-// Đạo Lữ Tái Sinh: đạo lữ gặp nạn thì cầu viện người chơi; không cứu kịp thì thu hồn phách, tìm ba vật liệu và nặn lại nhục thân.
+// Đạo Lữ Tái Sinh: đạo lữ gặp nạn thì cầu viện người chơi; không cứu kịp thì người mất, mở chuỗi nhiệm vụ tái sinh.
 //
 // Cầu viện: vá npcChet của game (globalThis.__tuTienPatch['core/character/npc'], game cho mod thay hàm nội bộ qua đây).
 // Đạo lữ sắp chết vì tử nạn hay bị NPC giết thì không chết ngay mà ghi một lần cầu viện tại chỗ người đó đang ở
 // (npcLocation: chặng hành trình, hoang dã, động phủ…). Tới nơi trong 6 tháng thì mở trận cứu; thua, bỏ chạy hay hết hạn
-// thì người mất thật (gọi npcChet gốc), hồn phách vương lại nơi đó 3 năm để thu.
-// Hồi sinh: chuỗi nhiệm vụ của game chain.dao_lu_tai_sinh_nhuc_than (bảng Ghi chú, điểm trên bản đồ): ba vật liệu ở rừng /
-// núi, cốc / đầm, thác gần nhất rồi nặn lại nhục thân một năm; người sống lại tụt
-// một đại cảnh giới (Luyện Khí thì về Luyện Khí sơ kỳ).
+// thì người mất thật (gọi npcChet gốc), hồn phách vương lại nơi đó 3 năm.
+// Tái sinh: chuỗi nhiệm vụ của game chain.dao_lu_tai_sinh_nhuc_than (bảng Ghi chú, điểm trên bản đồ), tự mở khi đạo lữ mất:
+//   1 thu hồn phách vào Dưỡng Hồn Giới (tới nơi là tự mở) · 2-4 tìm ba vật liệu ở rừng / núi, cốc / đầm, thác gần nhất
+//   5 nặn lại nhục thân (người chơi Kết Đan) · 6 đưa hồn vào nhục thân (người chơi Nguyên Anh): đạo lữ sống lại, tụt một
+//   đại cảnh giới (Luyện Khí thì về Luyện Khí sơ kỳ).
+// Chuỗi của game chỉ có một bản: nhiều đạo lữ cùng mất thì làm lần lượt, người sau vẫn thu hồn được trong lúc chờ.
 (() => {
   const MOD = 'dao_lu_tai_sinh';
   const HAN_CUU = 0.5; // năm: thời hạn tới cứu
   const HAN_HON = 3; // năm: hồn phách vương lại nơi mất
   const BAT_CHAN = ['tu_nan', 'npc']; // chết vì hết thọ, đột phá hay bị người chơi giết thì không cầu viện
+  const CG_NAN = 3; // Kết Đan: nặn nhục thân
+  const CG_NHAP = 4; // Nguyên Anh: đưa hồn vào nhục thân
   const VAT = {
     moc: { id: 'item.dao_lu_tai_sinh_duong_hon_moc', ten: 'Thiên Niên Dưỡng Hồn Mộc', ev: 'ev.dao_lu_tai_sinh_tim_moc', noi: ['rung'], noiTen: 'rừng', hinh: '/img/vat/phap_khi/duong_hon_moc.webp' },
     nhuong: { id: 'item.dao_lu_tai_sinh_tuc_nhuong', ten: 'Cửu U Tức Nhưỡng', ev: 'ev.dao_lu_tai_sinh_tim_nhuong', noi: ['nui', 'coc'], noiTen: 'núi / cốc', hinh: '/img/vat/phap_khi/tuc_nhuong.webp' },
     lien: { id: 'item.dao_lu_tai_sinh_thanh_lien', ten: 'Tạo Hóa Thanh Liên', ev: 'ev.dao_lu_tai_sinh_tim_lien', noi: ['dam', 'thac'], noiTen: 'đầm / thác', hinh: '/img/vat/linh_duoc/bang_tam_thanh_lien.webp' },
   };
+  // Nhẫn chứa hồn: mỗi hồn đã thu là một chiếc trong túi
+  const NHAN = { id: 'item.dao_lu_tai_sinh_duong_hon_gioi', ten: 'Dưỡng Hồn Giới', hinh: '/img/vat/phap_khi/nhan_tan_hon.webp' };
+  const CHUOI = 'chain.dao_lu_tai_sinh_nhuc_than';
+  const EV_THU = 'ev.dao_lu_tai_sinh_thu_hon';
+  // Sự kiện của từng bước chuỗi (khớp steps trong content/encounters/dao_lu_tai_sinh.yaml)
+  const BUOC_EV = { 1: EV_THU, 2: VAT.moc.ev, 3: VAT.nhuong.ev, 4: VAT.lien.ev, 5: 'ev.dao_lu_tai_sinh_nan_than', 6: 'ev.dao_lu_tai_sinh_nhap_hon' };
+  const BUOC_VAT = { 2: 'moc', 3: 'nhuong', 4: 'lien' };
+  const SO_BUOC = 6;
+  const PHIEN_BAN = 2; // 1.1.0 đánh số chuỗi từ bước tìm gỗ; 1.2.0 thêm bước thu hồn ở đầu
 
   let TT = null; // tt, gán ở boot
   let npcChetGoc = null; // npcChet gốc của game
+  let honTrongNhan = []; // tên các hồn đang trú trong nhẫn, cho chú thích vật phẩm (cập nhật ở ready)
   const dataOf = (run) => run?.modData?.[MOD] ?? {};
-  const chuan = (d) => ({ ...d, cauVien: { ...(d?.cauVien ?? {}) }, hon: { ...(d?.hon ?? {}) } });
+  const chuan = (d) => ({ ...d, cauVien: { ...(d?.cauVien ?? {}) }, hon: { ...(d?.hon ?? {}) }, than: { ...(d?.than ?? {}) } });
   const ghi = (ctx, msg) => { try { TT.core['kernel/context'].log(ctx, msg); } catch (e) { /* bỏ qua */ } };
   const tenNoi = (world, slot) => {
     if (!slot) return 'nơi xa';
     try { const i = world.info(slot); return i?.diaDanh?.ten || i?.ten || slot; } catch (e) { return slot; }
   };
   const loaiNoi = (world, slot) => { try { return world.info(slot)?.diaDanh?.loai; } catch (e) { return undefined; } };
-  const CHUOI = 'chain.dao_lu_tai_sinh_nhuc_than';
-  // Sự kiện của từng bước chuỗi (khớp steps trong content/encounters/dao_lu_tai_sinh.yaml)
-  const BUOC_EV = { 1: VAT.moc.ev, 2: VAT.nhuong.ev, 3: VAT.lien.ev, 4: 'ev.dao_lu_tai_sinh_nan_than' };
-  const BUOC_VAT = { 1: 'moc', 2: 'nhuong', 3: 'lien' };
+  // Hàm nội bộ của game, tìm theo tên trong tt.core (không phụ thuộc tên module)
+  const hamDaTim = {};
+  const ham = (ten) => {
+    if (hamDaTim[ten]) return hamDaTim[ten];
+    for (const m of Object.values(TT.core)) {
+      try { if (typeof m?.[ten] === 'function') return (hamDaTim[ten] = m[ten]); } catch (e) { /* bỏ qua */ }
+    }
+    throw new Error(`Bản game không có ${ten}`);
+  };
   // Ô gần người chơi nhất có địa hình trong `loai`; bỏ ô đang đứng và ô đã có điểm sự kiện (bước tai: truoc không mọc ở đó)
   const ganNhat = (ctx, loai) => {
     const w = ctx.world;
@@ -45,6 +64,38 @@
     }
     return best?.id ?? null;
   };
+  const nguoiChuoi = (run) => run?.chains?.[CHUOI]?.vars?.doi_tuong;
+  // Ghi bước chuỗi như hiệu ứng start_chain / advance_chain của game; namMo gần như ngay, điểm do sinh_nut đặt
+  const datBuoc = (ctx, id, buoc, slot) => {
+    ctx.run.chains ??= {};
+    ctx.run.chains[CHUOI] = { buoc: String(buoc), namMo: ctx.run.nam + (buoc === 1 ? 0 : 0.01), daSinh: false, vars: { doi_tuong: id }, ...(slot ? { slot } : {}) };
+  };
+  // Dọn điểm sự kiện của chuỗi trên bản đồ (khi chuỗi dứt); chừa điểm đang mở
+  const donNut = (ctx) => {
+    const ds = new Set(Object.values(BUOC_EV));
+    for (const [slot, n] of Object.entries(ctx.run.nodes ?? {})) {
+      if (n?.encounter && ds.has(n.encounter) && ctx.run.active?.slot !== slot) ham('clearEncounter')(ctx, slot);
+    }
+  };
+  const dungChuoi = (ctx) => { if (ctx.run.chains?.[CHUOI]) { delete ctx.run.chains[CHUOI]; donNut(ctx); } };
+  // Mở chuỗi cho một đạo lữ: chưa thu hồn thì bước 1 tại nơi hồn vương; đã thu thì bước 2 (hay 6 nếu nhục thân đã nặn)
+  const moChuoi = (ctx, d, id) => {
+    const hon = d.hon[id];
+    const ten = ctx.run.npc[id]?.ten ?? 'đạo lữ';
+    if (!hon.thu) {
+      datBuoc(ctx, id, 1, hon.noi);
+      ghi(ctx, `Chuỗi Tái sinh ${ten} mở ra. Hồn phách ${ten} còn vương ở ${tenNoi(ctx.world, hon.noi)}: tới đó thu hồn trước khi tan.`);
+    } else if (d.than[id]) {
+      datBuoc(ctx, id, 6, d.than[id].noi ?? ctx.run.viTri);
+      ghi(ctx, `Chuỗi Tái sinh ${ten} mở ra. Nhục thân đã nặn xong, chỉ chờ đưa hồn vào.`);
+    } else {
+      const slot = ganNhat(ctx, VAT.moc.noi);
+      datBuoc(ctx, id, 2, slot);
+      ghi(ctx, `Chuỗi Tái sinh ${ten} mở ra. Việc đầu tiên: tìm ${VAT.moc.ten} ở ${tenNoi(ctx.world, slot)}.`);
+    }
+  };
+  // Hồn chờ mở chuỗi: đã thu, hoặc còn vương và chưa tan
+  const honCho = (d, nam) => Object.entries(d.hon ?? {}).filter(([, h]) => h.thu || (h.noi && (h.han == null || nam <= h.han)));
 
   // ---- Chặn cái chết của đạo lữ, đổi thành cầu viện ----
   function chanChet(ctx, id, cause) {
@@ -67,7 +118,7 @@
     const goc = i >= 0 ? P[1]()[i] : null;
     const dat = i >= 0 ? P[2][i] : null;
     if (typeof goc !== 'function' || typeof dat !== 'function') {
-      mod.log('Bản game không cho vá npcChet: tắt phần cầu viện, phần hồi sinh vẫn dùng được');
+      mod.log('Bản game không cho vá npcChet: tắt phần cầu viện, phần tái sinh vẫn dùng được');
       return;
     }
     npcChetGoc = goc;
@@ -76,7 +127,7 @@
       return goc.call(this, ctx, id, cause, year);
     });
   }
-  // Người mất thật (hết hạn / thua / bỏ chạy): gọi npcChet gốc, hồn vương lại nơi đó
+  // Người mất thật (hết hạn / thua / bỏ chạy): gọi npcChet gốc, hồn vương lại nơi đó; chuỗi tái sinh tự mở ở bộ theo dõi
   function chetThat(ctx, d, id, cv) {
     const n = ctx.run.npc[id];
     if (n?.song) {
@@ -106,11 +157,14 @@
   function boot(tt, mod) {
     TT = tt;
     for (const v of Object.values(VAT)) tt.assets.set('item', v.id, v.hinh);
+    tt.assets.set('item', NHAN.id, NHAN.hinh);
     vaNpcChet(mod);
+    mod.modify('itemTooltip', ({ item, value }) => (item === NHAN.id && honTrongNhan.length ? [...value, `Hồn phách đang trú: ${honTrongNhan.join(', ')}`] : value));
 
     const can = (cond, msg) => { if (!cond) throw new tt.core['kernel/context'].LoiNguoiChoi(msg); };
     // openEncounter lúc đang có sự kiện / trận thì game ném lỗi và tắt mod: chặn trước bằng lỗi người chơi
     const ranh = (ctx) => can(!ctx.run.active && !ctx.run.tran, 'Đang có việc khác, xong rồi hãy làm');
+    const idSuKien = (ctx, du) => ctx.enc?.vars?.doi_tuong ?? du;
 
     // Hết hạn cầu viện / người đã mất vì lẽ khác
     mod.addAction('het_han', (ctx, args, h) => {
@@ -137,15 +191,18 @@
       if (!hon || hon.thu) return 'khong_tick';
       delete d.hon[args.id];
       h.setData(d);
+      if (nguoiChuoi(ctx.run) === args.id) dungChuoi(ctx);
       ghi(ctx, `Hồn phách ${ctx.run.npc[args.id]?.ten ?? 'đạo lữ'} ở ${tenNoi(ctx.world, hon.noi)} đã tan theo gió.`);
       return 'khong_tick';
     });
+    // Tới nơi hồn vương: mở sự kiện thu hồn (bỏ điểm bước 1 ở đó để không mở hai lần)
     mod.addAction('mo_thu_hon', (ctx, args, h) => {
       const d = chuan(h.data());
       ranh(ctx);
       can(d.hon[args?.id] && !d.hon[args.id].thu, 'Không còn hồn phách để thu');
+      if (ctx.run.nodes?.[ctx.run.viTri]?.encounter === EV_THU) ham('clearEncounter')(ctx, ctx.run.viTri);
       h.setData({ ...d, dangThu: args.id });
-      h.openEncounter('ev.dao_lu_tai_sinh_thu_hon', { doi_tuong: args.id });
+      h.openEncounter(EV_THU, { doi_tuong: args.id });
     });
     // Đạo lữ đã mất trước khi cài mod: coi như đã thu hồn (theo yêu cầu người chơi)
     mod.addAction('quet_cu', (ctx, _args, h) => {
@@ -155,22 +212,34 @@
         if (n?.danhPhan === 'dao_lu' && n.song === false && !n.biGiet && !d.hon[id]) d.hon[id] = { noi: null, han: null, thu: true, cu: true };
       }
       d.daQuetCu = true;
+      d.phienBan = PHIEN_BAN;
       h.setData(d);
       return 'khong_tick';
     });
-    // Bắt đầu chuỗi nhiệm vụ "Nặn lại nhục thân" của game (bảng Ghi chú, điểm sự kiện trên bản đồ): ghi thẳng trạng thái chuỗi
-    // như hiệu ứng start_chain, kèm đạo lữ (vars.doi_tuong) và ô rừng gần nhất cho bước 1 (bước khai tai: truoc).
-    mod.addAction('bat_dau', (ctx, args, h) => {
+    // Lưu từ bản 1.1.0: chuỗi cũ đánh số 1-4 (gỗ, đất, sen, nặn) thành 2-5
+    mod.addAction('nang_cap', (ctx, _args, h) => {
       const d = chuan(h.data());
-      ranh(ctx);
-      can(d.hon[args?.id]?.thu, 'Chưa thu hồn phách người này');
-      ctx.run.chains ??= {};
-      can(!ctx.run.chains[CHUOI], 'Đang nặn nhục thân cho một người khác, xong mới làm tiếp được');
-      const slot = ganNhat(ctx, VAT.moc.noi);
-      can(slot, 'Không tìm được khu rừng nào trong tầm đi lại');
-      ctx.run.chains[CHUOI] = { buoc: '1', namMo: ctx.run.nam + 0.01, daSinh: false, vars: { doi_tuong: args.id }, slot };
-      h.setData({ ...d, dangNan: args.id });
-      ghi(ctx, `Ngươi quyết nặn lại nhục thân cho ${ctx.run.npc[args.id]?.ten ?? 'đạo lữ'}. Việc đầu tiên: tìm Thiên Niên Dưỡng Hồn Mộc ở ${tenNoi(ctx.world, slot)}.`);
+      if (d.phienBan === PHIEN_BAN) return 'khong_tick';
+      const c = ctx.run.chains?.[CHUOI];
+      if (c && Number(c.buoc) >= 1 && Number(c.buoc) <= 4) c.buoc = String(Number(c.buoc) + 1);
+      delete d.dangNan;
+      d.phienBan = PHIEN_BAN;
+      h.setData(d);
+      return 'khong_tick';
+    });
+    // Mỗi hồn đã thu có một chiếc Dưỡng Hồn Giới trong túi (lỡ bán / vứt thì trả lại)
+    mod.addAction('bu_nhan', (ctx, _args, h) => {
+      const canCo = Object.values(chuan(h.data()).hon).filter((x) => x.thu).length;
+      const co = ctx.run.nhanVat.tuiDo?.[NHAN.id] ?? 0;
+      if (co < canCo) tt.core['character/tui_do'].nhanVaoTui(ctx, NHAN.id, canCo - co, 'mod');
+      return 'khong_tick';
+    });
+    // Không có chuỗi đang chạy mà còn hồn chờ: tự mở chuỗi cho người đầu tiên
+    mod.addAction('tu_mo', (ctx, _args, h) => {
+      if (ctx.run.chains?.[CHUOI]) return 'khong_tick';
+      const d = chuan(h.data());
+      const [id] = honCho(d, ctx.run.nam)[0] ?? [];
+      if (id) moChuoi(ctx, d, id);
       return 'khong_tick';
     });
     // Game chỉ sinh điểm sự kiện của chuỗi ở nhịp thế giới (5 năm một lần). Bước tới hạn thì mod tự đặt điểm cho riêng chuỗi này,
@@ -180,23 +249,29 @@
       const st = c && ctx.content.chains.get(CHUOI)?.steps[c.buoc];
       if (!st || ctx.run.nam < c.namMo || ctx.run.active || ctx.run.tran) return 'khong_tick';
       if (Object.values(ctx.run.nodes ?? {}).some((n) => n?.encounter === st.encounter)) { c.daSinh = true; return 'khong_tick'; }
-      const k = tt.core['encounter/karma'];
-      let slot = k.slotCuaBuoc(ctx, st, c);
-      const vl = VAT[BUOC_VAT[c.buoc]];
-      if (!slot) {
-        // bước tìm vật liệu: ô gần nhất cùng địa hình; bước nặn thân: ngay chỗ người chơi đang đứng
+      let slot = ham('slotCuaBuoc')(ctx, st, c);
+      if (!slot && c.buoc !== '1') {
+        // bước tìm vật liệu: ô gần nhất cùng địa hình; bước nặn thân / nhập hồn: ngay chỗ người chơi đang đứng
+        const vl = VAT[BUOC_VAT[c.buoc]];
         const moi = vl ? ganNhat(ctx, vl.noi) : ctx.run.viTri;
-        if (moi && moi !== c.slot) { c.slot = moi; slot = k.slotCuaBuoc(ctx, st, c); }
+        if (moi && moi !== c.slot) { c.slot = moi; slot = ham('slotCuaBuoc')(ctx, st, c); }
       }
-      if (slot && tt.core['encounter/director'].spawnNode(ctx, slot, st.encounter, c.vars ? { vars: c.vars } : {})) c.daSinh = true;
+      if (slot && ham('spawnNode')(ctx, slot, st.encounter, c.vars ? { vars: c.vars } : {})) c.daSinh = true;
       return 'khong_tick';
     });
-    mod.addAction('huy_chuoi', (ctx, _args, h) => {
+    // Từ bỏ: để hồn siêu thoát, khép chuỗi
+    mod.addAction('tu_bo', (ctx, _args, h) => {
       ranh(ctx);
-      if (ctx.run.chains) delete ctx.run.chains[CHUOI];
+      const id = nguoiChuoi(ctx.run);
       const d = chuan(h.data());
-      delete d.dangNan;
-      h.setData(d);
+      if (id && d.hon[id]) {
+        if (d.hon[id].thu) tt.core['character/tui_do'].layKhoiTui(ctx, NHAN.id, 1);
+        delete d.hon[id];
+        delete d.than[id];
+        h.setData(d);
+        ghi(ctx, `Ngươi để hồn phách ${ctx.run.npc[id]?.ten ?? 'đạo lữ'} siêu thoát.`);
+      }
+      dungChuoi(ctx);
       return 'khong_tick';
     });
 
@@ -214,7 +289,7 @@
     }, { validate: (v) => (VAT[v] ? undefined : 'cần moc / nhuong / lien') });
     mod.addEffect(`${MOD}_cuu_xong`, (_v, ctx, _e, h) => {
       const d = chuan(h.data());
-      const id = d.dangCuu;
+      const id = idSuKien(ctx, d.dangCuu);
       const n = ctx.run.npc[id];
       delete d.cauVien[id];
       delete d.dangCuu;
@@ -226,7 +301,7 @@
     });
     mod.addEffect(`${MOD}_cuu_hong`, (_v, ctx, _e, h) => {
       const d = chuan(h.data());
-      const id = d.dangCuu;
+      const id = idSuKien(ctx, d.dangCuu);
       const cv = d.cauVien[id] ?? { noi: ctx.run.viTri, cause: 'tu_nan' };
       const n = ctx.run.npc[id];
       chetThat(ctx, d, id, cv);
@@ -234,39 +309,66 @@
       h.setData(d);
       if (n) ghi(ctx, `${n.ten} ngã xuống trước mắt ngươi. Một luồng âm khí còn lởn vởn quanh chỗ đó, chưa chịu tan.`);
     });
-    mod.addEffect(`${MOD}_thu_hon`, (_v, _ctx, _e, h) => {
+    // Bước 1: hồn trú vào Dưỡng Hồn Giới, nhẫn vào túi; người của chuỗi thì sang bước 2
+    mod.addEffect(`${MOD}_thu_hon`, (_v, ctx, _e, h) => {
       const d = chuan(h.data());
-      const id = d.dangThu;
-      if (d.hon[id]) d.hon[id] = { ...d.hon[id], thu: true };
+      const id = idSuKien(ctx, d.dangThu);
+      delete d.dangThu;
+      if (d.hon[id] && !d.hon[id].thu) {
+        d.hon[id] = { ...d.hon[id], thu: true };
+        tt.core['character/tui_do'].nhanVaoTui(ctx, NHAN.id, 1, 'mod');
+      }
+      h.setData(d);
+      if (nguoiChuoi(ctx.run) === id) {
+        const slot = ganNhat(ctx, VAT.moc.noi);
+        datBuoc(ctx, id, 2, slot);
+        ghi(ctx, `Việc kế tiếp: tìm ${VAT.moc.ten} ở ${tenNoi(ctx.world, slot)}.`);
+      }
+    });
+    mod.addEffect(`${MOD}_de_hon`, (_v, ctx, _e, h) => {
+      const d = chuan(h.data());
+      const id = idSuKien(ctx, d.dangThu);
+      delete d.hon[id];
       delete d.dangThu;
       h.setData(d);
+      if (nguoiChuoi(ctx.run) === id) dungChuoi(ctx);
     });
-    mod.addEffect(`${MOD}_de_hon`, (_v, _ctx, _e, h) => {
+    // Bước 5: nặn nhục thân (người chơi Kết Đan), dùng ba vật liệu; xong thì sang bước 6 ngay tại chỗ
+    mod.addEffect(`${MOD}_nan_than`, (_v, ctx, _e, h) => {
       const d = chuan(h.data());
-      delete d.hon[d.dangThu];
-      delete d.dangThu;
-      h.setData(d);
-    });
-    mod.addEffect(`${MOD}_hoi_sinh`, (_v, ctx, _e, h) => {
-      const d = chuan(h.data());
-      const id = d.dangNan;
-      const n = ctx.run.npc[id];
+      const id = idSuKien(ctx, nguoiChuoi(ctx.run));
       const nv = ctx.run.nhanVat;
-      const du = Object.values(VAT).every((v) => (nv.tuiDo[v.id] ?? 0) >= 1);
-      // Bước cuối của chuỗi: xong (hay hỏng) đều khép chuỗi; hỏng thì bắt đầu lại từ bảng của mod
-      if (ctx.run.chains) delete ctx.run.chains[CHUOI];
-      if (!n || !d.hon[id]?.thu || !du) {
-        delete d.dangNan;
-        h.setData(d);
-        ghi(ctx, 'Nghi thức không thành: thiếu vật liệu hoặc hồn phách. Gom đủ rồi bắt đầu lại ở bảng Đạo Lữ Tái Sinh.');
+      const noi = ctx.enc?.slot ?? ctx.run.viTri;
+      const thieu = Object.values(VAT).filter((v) => (nv.tuiDo[v.id] ?? 0) < 1);
+      if (!d.hon[id]?.thu || nv.canhGioi < CG_NAN || thieu.length) {
+        datBuoc(ctx, id, 5, noi);
+        ghi(ctx, thieu.length ? `Thiếu ${thieu.map((v) => v.ten).join(', ')}: chưa nặn được nhục thân.` : 'Chưa nặn được nhục thân.');
         return;
       }
       for (const v of Object.values(VAT)) tt.core['character/tui_do'].layKhoiTui(ctx, v.id, 1);
+      d.than[id] = { nam: ctx.run.nam, noi };
+      h.setData(d);
+      datBuoc(ctx, id, 6, noi);
+      ghi(ctx, `Một năm canh lửa, nhục thân ${ctx.run.npc[id]?.ten ?? 'đạo lữ'} đã thành hình, nằm yên như đang ngủ. Muốn đưa hồn vào, tu vi ngươi phải tới Nguyên Anh.`);
+    });
+    // Bước 6: đưa hồn vào nhục thân (người chơi Nguyên Anh): sống lại, tụt một đại cảnh giới
+    mod.addEffect(`${MOD}_nhap_hon`, (_v, ctx, _e, h) => {
+      const d = chuan(h.data());
+      const id = idSuKien(ctx, nguoiChuoi(ctx.run));
+      const n = ctx.run.npc[id];
+      const noi = ctx.enc?.slot ?? ctx.run.viTri;
+      if (!n || !d.hon[id]?.thu || !d.than[id] || ctx.run.nhanVat.canhGioi < CG_NHAP) {
+        datBuoc(ctx, id, 6, noi);
+        ghi(ctx, 'Hồn phách chưa nhập được vào nhục thân.');
+        return;
+      }
+      tt.core['character/tui_do'].layKhoiTui(ctx, NHAN.id, 1);
       hoiSinh(ctx, id);
       delete d.hon[id];
-      delete d.dangNan;
+      delete d.than[id];
       h.setData(d);
-      ghi(ctx, `Một năm canh lửa, nhục thân mới thành hình. ${n.ten} mở mắt, gọi tên ngươi. Nhục thân còn non, tu vi tụt một đại cảnh giới.`);
+      if (ctx.run.chains) delete ctx.run.chains[CHUOI];
+      ghi(ctx, `Dưỡng Hồn Giới nứt một đường, luồng hồn quang chui vào giữa trán nhục thân. ${n.ten} mở mắt, gọi tên ngươi. Nhục thân còn non, tu vi tụt một đại cảnh giới.`);
       try { tt.ui.toast(`${n.ten} đã sống lại`); } catch (e) { /* bỏ qua */ }
     });
   }
@@ -277,16 +379,27 @@
     let hen = false;
     let lanCuoi = 0;
     let lanNut = 0;
+    let chuoiCu; // undefined: chưa xem lần nào (không báo chuỗi có sẵn lúc vào game)
     const goi = (ten, args) => { try { tt.game.modAction(MOD, ten, args); } catch (e) { mod.log(ten, e); } };
 
-    // Theo dõi: báo cầu viện mới, hết hạn, tới nơi thì mở trận cứu / thu hồn. Nghỉ 1,5 giây giữa các lần gọi để không gọi dồn.
+    // Theo dõi: báo cầu viện mới, hết hạn, tới nơi thì mở trận cứu / thu hồn, tự mở chuỗi, đặt điểm sự kiện.
+    // Nghỉ 1,5 giây giữa các lần gọi để không gọi dồn.
     const xem = () => {
       if (hen) return;
       const r = tt.state().run;
-      if (!r || r.ketThuc || r.tran || r.active) return;
+      if (!r || r.ketThuc) return;
       const d = dataOf(r);
+      honTrongNhan = Object.entries(d.hon ?? {}).filter(([, x]) => x.thu).map(([id]) => r.npc?.[id]?.ten ?? id);
+      // Báo khi chuỗi mở cho người mới
+      const ai = nguoiChuoi(r) ?? null;
+      if (ai !== chuoiCu) {
+        if (ai && chuoiCu !== undefined) { try { tt.ui.toast(`Chuỗi Tái sinh ${r.npc[ai]?.ten ?? ''} đã mở, xem ở Ghi chú`); } catch (e) { /* bỏ qua */ } }
+        chuoiCu = ai;
+      }
+      if (r.tran || r.active) return;
       let viec = null;
       if (!d.daQuetCu) viec = ['quet_cu', {}];
+      else if (d.phienBan !== PHIEN_BAN) viec = ['nang_cap', {}];
       for (const [id, cv] of Object.entries(d.cauVien ?? {})) {
         if (!daBao.has(id)) {
           daBao.add(id);
@@ -300,7 +413,10 @@
         if (hon.han != null && r.nam > hon.han) viec = ['hon_tan', { id }];
         else if (hon.noi && r.viTri === hon.noi) viec = ['mo_thu_hon', { id }];
       }
+      const soHon = Object.values(d.hon ?? {}).filter((x) => x.thu).length;
+      if (!viec && (r.nhanVat?.tuiDo?.[NHAN.id] ?? 0) < soHon) viec = ['bu_nhan', {}];
       const ch = r.chains?.[CHUOI];
+      if (!viec && !ch && honCho(d, r.nam).length) viec = ['tu_mo', {}];
       const evBuoc = ch && BUOC_EV[ch.buoc];
       if (!viec && evBuoc && r.nam >= ch.namMo && !Object.values(r.nodes ?? {}).some((n) => n?.encounter === evBuoc) && Date.now() - lanNut > 10000) {
         viec = ['sinh_nut', {}]; // không đặt được (hết ô trống) thì 10 giây sau mới thử lại
@@ -326,15 +442,19 @@
         const the = () => { const x = document.createElement('div'); x.style.cssText = 'padding:6px 8px;margin-bottom:6px;border:1px solid var(--vien-hud,#c8beaa);border-radius:8px;background:rgba(244,239,228,.55)'; return x; };
         const hangNut = (...nut) => { const x = document.createElement('div'); x.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px;margin-top:4px'; x.append(...nut); return x; };
         const thang = (nam) => Math.max(0, Math.round(nam * 12));
+        const tenCG = (cg, tieu) => { try { return tt.core['kernel/realms'].tenCanhGioi(cg, tieu ?? 0); } catch (e) { return ''; } };
+        const tenDaiCG = (cg) => tenCG(cg, 0).split(' ').slice(0, 2).join(' ');
         const diToi = (slot) => { try { tt.game.travelTo(slot); } catch (e) { tt.ui.toast(String(e?.message || e)); } };
+        let xacNhan = 0; // bấm "Từ bỏ" lần 1 thì hỏi lại ngay trên nút (không dùng hộp thoại trình duyệt)
         const ve = () => {
           nd.innerHTML = '';
           const r = tt.state().run;
           if (!r) { nd.append(phu('Chưa vào kiếp.')); return; }
           const d = dataOf(r);
           const w = world();
-          const ban = Boolean(r.active || r.tran); // đang có sự kiện / trận: khóa nút mở sự kiện
-          nd.append(phu('Đạo lữ gặp nạn (tử nạn, bị giết) sẽ cầu viện ngươi: tới đúng nơi trong 6 tháng để cứu. Không cứu được thì hồn phách vương lại nơi mất 3 năm; thu hồn rồi tìm đủ ba vật liệu để nặn lại nhục thân.'));
+          const ban = Boolean(r.active || r.tran); // đang có sự kiện / trận: khóa nút
+          const cgNguoiChoi = r.nhanVat?.canhGioi ?? 0;
+          nd.append(phu(`Đạo lữ gặp nạn (tử nạn, bị giết) sẽ cầu viện ngươi: tới đúng nơi trong 6 tháng để cứu. Không cứu được thì người mất và chuỗi nhiệm vụ Tái sinh tự mở: thu hồn vào ${NHAN.ten}, tìm ba vật liệu, nặn nhục thân (cần ${tenDaiCG(CG_NAN)}), đưa hồn vào (cần ${tenDaiCG(CG_NHAP)}).`));
 
           nd.append(kit.section({ title: 'Cầu viện' }));
           const cv = Object.entries(d.cauVien ?? {});
@@ -347,57 +467,70 @@
             nd.append(t);
           }
 
-          nd.append(kit.section({ title: 'Hồn phách' }));
-          const hon = Object.entries(d.hon ?? {});
-          if (!hon.length) nd.append(phu('Chưa có hồn phách nào.'));
-          const daThu = [];
-          for (const [id, x] of hon) {
+          // Chuỗi đang chạy
+          const chuoi = r.chains?.[CHUOI];
+          const ai = chuoi?.vars?.doi_tuong;
+          nd.append(kit.section({ title: 'Chuỗi Tái sinh' }));
+          if (!chuoi) nd.append(phu('Chưa có chuỗi nào.'));
+          else {
+            const b = Number(chuoi.buoc);
+            const hon = d.hon?.[ai];
             const t = the();
-            const n = r.npc[id];
-            t.append(chu(`${n?.ten ?? id}${n?.canhGioi != null ? ' · ' + (tt.core['kernel/realms']?.tenCanhGioi?.(n.canhGioi, n.tieuCanhGioi ?? 0) ?? '') : ''}`, 'font-weight:700'));
-            if (x.thu) { t.append(phu('Hồn phách đã thu vào ngọc bội, chờ nhục thân mới.')); daThu.push(id); }
-            else {
-              t.append(phu(`Hồn vương ở ${tenNoi(w, x.noi)}, còn ${thang(x.han - r.nam)} tháng là tan. Tới nơi để thu hồn.`));
-              if (x.noi && r.viTri !== x.noi) t.append(hangNut(kit.button({ text: `Đi tới ${tenNoi(w, x.noi)}`, kind: 'chinh', onClick: () => diToi(x.noi) })));
+            t.append(chu(`${r.npc[ai]?.ten ?? 'Đạo lữ'} · bước ${b}/${SO_BUOC}`, 'font-weight:700'));
+            const ten = {
+              1: `Thu hồn phách vào ${NHAN.ten}${hon?.noi ? ` · ${tenNoi(w, hon.noi)}` : ''}`,
+              2: `Tìm ${VAT.moc.ten} · ${VAT.moc.noiTen}`,
+              3: `Tìm ${VAT.nhuong.ten} · ${VAT.nhuong.noiTen}`,
+              4: `Tìm ${VAT.lien.ten} · ${VAT.lien.noiTen}`,
+              5: `Nặn lại nhục thân · cần ${tenDaiCG(CG_NAN)}`,
+              6: `Đưa hồn phách vào nhục thân · cần ${tenDaiCG(CG_NHAP)}`,
+            };
+            for (let i = 1; i <= SO_BUOC; i++) {
+              const dau = i === b ? '▶' : i < b ? '✓' : '·';
+              t.append(chu(`${dau} ${i}. ${ten[i]}`, `font-size:12px;${i === b ? 'font-weight:700;' : ''}${i < b ? 'color:#2f6b3a' : ''}`));
             }
+            const nodeSlot = Object.entries(r.nodes ?? {}).find(([, nn]) => nn?.encounter === BUOC_EV[chuoi.buoc])?.[0];
+            const noi = nodeSlot || chuoi.slot;
+            let ghiChu;
+            if (b === 1 && hon && !hon.thu) ghiChu = `Hồn còn ${thang(hon.han - r.nam)} tháng là tan. Tới ${tenNoi(w, hon.noi)} là tự mở sự kiện thu hồn.`;
+            else if (b === 5 && cgNguoiChoi < CG_NAN) ghiChu = `Ngươi chưa tới ${tenDaiCG(CG_NAN)}: tới nơi vẫn chưa nặn được.`;
+            else if (b === 6 && cgNguoiChoi < CG_NHAP) ghiChu = `Nhục thân đã nặn xong ở ${tenNoi(w, noi)}. Ngươi chưa tới ${tenDaiCG(CG_NHAP)}: chưa đưa hồn vào được.`;
+            else ghiChu = nodeSlot ? `Điểm sự kiện ở ${tenNoi(w, nodeSlot)}.` : `Điểm sự kiện sắp hiện${noi ? ` ở ${tenNoi(w, noi)}` : ''}.`;
+            t.append(phu(ghiChu));
+            const nut = [];
+            // Có điểm sự kiện: enterNode (đi tới rồi mở, như bấm điểm trên bản đồ); chưa có: chỉ đi tới
+            if (nodeSlot) nut.push(kit.button({ text: r.viTri === nodeSlot ? 'Làm ngay' : `Tới ${tenNoi(w, nodeSlot)}`, kind: 'chinh', disabled: ban, onClick: () => { try { tt.game.enterNode(nodeSlot); } catch (e) { tt.ui.toast(String(e?.message || e)); } } }));
+            else if (noi && r.viTri !== noi) nut.push(kit.button({ text: `Đi tới ${tenNoi(w, noi)}`, kind: 'chinh', disabled: ban, onClick: () => diToi(noi) }));
+            const hoi = Date.now() < xacNhan;
+            nut.push(kit.button({
+              text: hoi ? 'Bấm lần nữa: để hồn siêu thoát' : 'Từ bỏ',
+              kind: 'phu',
+              disabled: ban,
+              onClick: () => {
+                if (Date.now() < xacNhan) { xacNhan = 0; goi('tu_bo', {}); return; }
+                xacNhan = Date.now() + 4000;
+                ve();
+                setTimeout(ve, 4100);
+              },
+            }));
+            t.append(hangNut(...nut));
             nd.append(t);
           }
 
-          if (!daThu.length) return;
-          nd.append(kit.section({ title: 'Nặn lại nhục thân' }));
-          nd.append(phu('Chuỗi nhiệm vụ 4 bước (hiện cả ở bảng Ghi chú của game, có điểm sự kiện trên bản đồ): tìm ba vật liệu, mỗi món ở rừng / núi, cốc / đầm, thác gần nhất (đánh yêu thú tinh anh canh giữ), rồi canh lửa một năm. Người sống lại tụt một đại cảnh giới.'));
-          const tui = r.nhanVat?.tuiDo ?? {};
-          const chuoi = r.chains?.[CHUOI];
-          // Vật liệu đang có
-          const vl = the();
-          for (const v of Object.values(VAT)) {
-            const co = (tui[v.id] ?? 0) >= 1;
-            vl.append(chu(`${co ? '✓' : '✗'} ${v.ten} · ${v.noiTen}`, `font-size:12px;font-weight:700;color:${co ? '#2f6b3a' : 'inherit'}`));
-          }
-          nd.append(vl);
-          if (chuoi) {
-            const BUOC = { 1: `Tìm ${VAT.moc.ten}`, 2: `Tìm ${VAT.nhuong.ten}`, 3: `Tìm ${VAT.lien.ten}`, 4: 'Canh lửa nặn nhục thân' };
-            const ai = chuoi.vars?.doi_tuong;
-            const nodeSlot = Object.entries(r.nodes ?? {}).find(([, nn]) => nn?.encounter === BUOC_EV[chuoi.buoc])?.[0];
-            const noi = nodeSlot || chuoi.slot;
-            const t = the();
-            t.append(chu(`Đang nặn nhục thân cho ${r.npc[ai]?.ten ?? 'đạo lữ'} · bước ${chuoi.buoc}/4`, 'font-weight:700'));
-            t.append(phu(`${BUOC[chuoi.buoc] ?? ''}${noi ? ` ở ${tenNoi(w, noi)}` : ''}. ${nodeSlot ? 'Điểm sự kiện đã hiện trên bản đồ, tới nơi để làm.' : 'Điểm sự kiện sẽ hiện trên bản đồ khi thời gian trôi (đi đường, bế quan…).'}`));
-            const nut = [];
-            // Có điểm sự kiện: enterNode (đi tới rồi mở, như bấm điểm trên bản đồ); chưa có: chỉ đi tới
-            if (nodeSlot) nut.push(kit.button({ text: r.viTri === nodeSlot ? 'Làm ngay' : `Tới ${tenNoi(w, nodeSlot)} làm`, kind: 'chinh', disabled: ban, onClick: () => { try { tt.game.enterNode(nodeSlot); } catch (e) { tt.ui.toast(String(e?.message || e)); } } }));
-            else if (noi && r.viTri !== noi) nut.push(kit.button({ text: `Đi tới ${tenNoi(w, noi)}`, kind: 'chinh', disabled: ban, onClick: () => diToi(noi) }));
-            nut.push(kit.button({ text: 'Bỏ chuỗi', kind: 'phu', disabled: ban, onClick: () => goi('huy_chuoi', {}) }));
-            t.append(hangNut(...nut));
-            nd.append(t);
-          } else {
-            for (const id of daThu) {
-              nd.append(hangNut(kit.button({
-                text: `Bắt đầu nặn lại nhục thân cho ${r.npc[id]?.ten ?? id}`,
-                kind: 'chinh',
-                disabled: ban,
-                onClick: () => goi('bat_dau', { id }),
-              })));
+          // Hồn phách khác đang chờ
+          const khac = Object.entries(d.hon ?? {}).filter(([id]) => id !== ai);
+          if (khac.length) {
+            nd.append(kit.section({ title: 'Hồn phách đang chờ' }));
+            for (const [id, x] of khac) {
+              const t = the();
+              const n = r.npc[id];
+              t.append(chu(`${n?.ten ?? id}${n?.canhGioi != null ? ' · ' + tenCG(n.canhGioi, n.tieuCanhGioi) : ''}`, 'font-weight:700'));
+              if (x.thu) t.append(phu(`Hồn trú trong ${NHAN.ten}${d.than?.[id] ? ', nhục thân đã nặn' : ''}. Chuỗi Tái sinh mở sau khi chuỗi hiện tại xong.`));
+              else {
+                t.append(phu(`Hồn vương ở ${tenNoi(w, x.noi)}, còn ${thang(x.han - r.nam)} tháng là tan. Tới nơi để thu hồn.`));
+                if (x.noi && r.viTri !== x.noi) t.append(hangNut(kit.button({ text: `Đi tới ${tenNoi(w, x.noi)}`, kind: 'chinh', disabled: ban, onClick: () => diToi(x.noi) })));
+              }
+              nd.append(t);
             }
           }
         };

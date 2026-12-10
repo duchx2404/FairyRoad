@@ -26,7 +26,8 @@
         - dao_lu_tai_sinh_cuu_hong: true
           if: { not: { node_flag: won } }
 
-# Đạo lữ đã mất, hồn phách còn vương ở nơi ngã xuống
+# Bước 1 của chuỗi Tái sinh: đạo lữ đã mất, hồn phách còn vương ở nơi ngã xuống. Tới nơi là main.js tự mở;
+# hồn trú vào Dưỡng Hồn Giới, nhẫn vào túi người chơi.
 - id: ev.dao_lu_tai_sinh_thu_hon
   nhan_mach: [dao_lu] # khai biến {doi_tuong}; main.js truyền id đạo lữ cụ thể khi mở
   kind: su_kien
@@ -34,13 +35,13 @@
   ten: Hồn phách còn vương
   text: >
     Chỗ {doi_tuong} ngã xuống ở {dia_danh} vẫn còn một luồng âm khí lởn vởn không tan. Ngươi nhận ra hơi thở quen thuộc:
-    hồn phách {doi_tuong.ngoi} chưa chịu đi, như còn chờ ai.
+    hồn phách {doi_tuong.ngoi} chưa chịu đi, như còn chờ ai. Không có thân xác, hồn chỉ trụ được thêm ít lâu.
   choices:
-    - text: Thu hồn phách vào ngọc bội, mang theo bên người
+    - text: Tháo nhẫn, mời hồn phách {doi_tuong.ngoi} vào trú tạm
       effects:
         - time: 0.01
         - dao_lu_tai_sinh_thu_hon: true
-        - log: Ngọc bội lạnh đi một chút rồi ấm lại. Từ nay hồn phách {doi_tuong} theo ngươi, chờ ngày có nhục thân mới.
+        - log: Luồng âm khí quấn quanh ngón tay ngươi rồi chui vào lòng nhẫn. Mặt nhẫn mờ đi một lớp sương. Từ nay Dưỡng Hồn Giới giữ hồn {doi_tuong}, chờ ngày có nhục thân mới.
     - text: Để {doi_tuong.ngoi} siêu thoát
       effects:
         - dao_lu_tai_sinh_de_hon: true
@@ -75,7 +76,7 @@
           if: won
         - dao_lu_tai_sinh_dat_noi: nhuong
           if: won
-        - advance_chain: { id: chain.dao_lu_tai_sinh_nhuc_than, buoc: "1" }
+        - advance_chain: { id: chain.dao_lu_tai_sinh_nhuc_than, buoc: "2" }
           if: { not: { node_flag: won } }
         - dao_lu_tai_sinh_dat_noi: moc
           if: { not: { node_flag: won } }
@@ -83,7 +84,7 @@
       effects:
         - time: 0.25
         - log: Ngươi rời rừng. Gốc cây vẫn đó, yêu thú vẫn canh.
-        - advance_chain: { id: chain.dao_lu_tai_sinh_nhuc_than, buoc: "1" }
+        - advance_chain: { id: chain.dao_lu_tai_sinh_nhuc_than, buoc: "2" }
         - dao_lu_tai_sinh_dat_noi: moc
 
 - id: ev.dao_lu_tai_sinh_tim_nhuong
@@ -113,7 +114,7 @@
           if: won
         - dao_lu_tai_sinh_dat_noi: lien
           if: won
-        - advance_chain: { id: chain.dao_lu_tai_sinh_nhuc_than, buoc: "2" }
+        - advance_chain: { id: chain.dao_lu_tai_sinh_nhuc_than, buoc: "3" }
           if: { not: { node_flag: won } }
         - dao_lu_tai_sinh_dat_noi: nhuong
           if: { not: { node_flag: won } }
@@ -121,7 +122,7 @@
       effects:
         - time: 0.25
         - log: Ngươi lấp hố lại. Mạch đất khép miệng như chưa từng bị đụng tới.
-        - advance_chain: { id: chain.dao_lu_tai_sinh_nhuc_than, buoc: "2" }
+        - advance_chain: { id: chain.dao_lu_tai_sinh_nhuc_than, buoc: "3" }
         - dao_lu_tai_sinh_dat_noi: nhuong
 
 - id: ev.dao_lu_tai_sinh_tim_lien
@@ -149,7 +150,7 @@
           if: won
         - advance_chain: chain.dao_lu_tai_sinh_nhuc_than
           if: won
-        - advance_chain: { id: chain.dao_lu_tai_sinh_nhuc_than, buoc: "3" }
+        - advance_chain: { id: chain.dao_lu_tai_sinh_nhuc_than, buoc: "4" }
           if: { not: { node_flag: won } }
         - dao_lu_tai_sinh_dat_noi: lien
           if: { not: { node_flag: won } }
@@ -157,35 +158,58 @@
       effects:
         - time: 0.25
         - log: Sen chìm xuống nước. Phải chờ lần trăng tròn khác.
-        - advance_chain: { id: chain.dao_lu_tai_sinh_nhuc_than, buoc: "3" }
+        - advance_chain: { id: chain.dao_lu_tai_sinh_nhuc_than, buoc: "4" }
         - dao_lu_tai_sinh_dat_noi: lien
 
-# Bước 4 của chuỗi: có hồn phách và đủ ba vật liệu
+# Bước 5: nặn nhục thân từ ba vật liệu. Người chơi phải tới Kết Đan (canh_gioi 3) mới canh lửa được.
 - id: ev.dao_lu_tai_sinh_nan_than
-  nhan_mach: [dao_lu] # khai biến {doi_tuong}; main.js truyền id đạo lữ cụ thể khi mở
+  nhan_mach: [dao_lu] # khai biến {doi_tuong}; chuỗi truyền id đạo lữ
   kind: su_kien
   weight: 0
   ten: Nặn lại nhục thân
   text: >
-    Ngươi bày Dưỡng Hồn Mộc làm cốt, đắp Tức Nhưỡng làm da thịt, đặt Tạo Hóa Thanh Liên ở ngực, rồi đặt ngọc bội chứa hồn
-    {doi_tuong} lên trên. Muốn hồn nhập được vào thân, phải canh lửa không rời một năm.
+    Ngươi bày Dưỡng Hồn Mộc làm cốt, đắp Tức Nhưỡng làm da thịt, đặt Tạo Hóa Thanh Liên ở ngực. Lửa nặn thân phải
+    giữ bằng chân nguyên một năm không tắt, tu vi dưới Kết Đan thì lửa tàn giữa chừng.
   choices:
-    - text: Canh lửa một năm, nặn lại nhục thân cho {doi_tuong.ngoi}
+    - text: Canh lửa một năm, nặn nhục thân cho {doi_tuong.ngoi}
+      requires: { canh_gioi: ">= 3" }
       effects:
         - time: 1
-        - dao_lu_tai_sinh_hoi_sinh: true
+        - dao_lu_tai_sinh_nan_than: true
     - text: Để sau
       effects:
-        - log: Ngươi cất vật liệu và ngọc bội lại.
-        - advance_chain: { id: chain.dao_lu_tai_sinh_nhuc_than, buoc: "4" }
+        - log: Ngươi cất vật liệu lại.
+        - advance_chain: { id: chain.dao_lu_tai_sinh_nhuc_than, buoc: "5" }
+
+# Bước 6: đưa hồn từ Dưỡng Hồn Giới vào nhục thân. Người chơi phải tới Nguyên Anh (canh_gioi 4).
+- id: ev.dao_lu_tai_sinh_nhap_hon
+  nhan_mach: [dao_lu] # khai biến {doi_tuong}; chuỗi truyền id đạo lữ
+  kind: su_kien
+  weight: 0
+  ten: Hồn nhập nhục thân
+  text: >
+    Nhục thân {doi_tuong} nằm yên như đang ngủ, chỉ thiếu hồn. Dẫn hồn từ Dưỡng Hồn Giới vào thân phải dùng nguyên anh
+    của chính mình làm cầu nối; chưa có nguyên anh thì hồn đi nửa đường sẽ tán.
+  choices:
+    - text: Lấy nguyên anh làm cầu, đưa hồn {doi_tuong.ngoi} vào thân
+      requires: { canh_gioi: ">= 4" }
+      effects:
+        - time: 0.5
+        - dao_lu_tai_sinh_nhap_hon: true
+    - text: Để sau
+      effects:
+        - log: Ngươi phủ lại tấm vải lên nhục thân rồi rời đi.
+        - advance_chain: { id: chain.dao_lu_tai_sinh_nhuc_than, buoc: "6" }
 
 # Chuỗi nhiệm vụ của game: hiện ở bảng Ghi chú, mỗi bước mọc một điểm sự kiện trên bản đồ.
-# main.js (hành động bat_dau) ghi run.chains[chain.dao_lu_tai_sinh_nhuc_than] với vars.doi_tuong = id đạo lữ và slot = rừng gần nhất.
-# Không khai `nguoi`: người gắn với chuỗi đã mất, khai thì game dứt chuỗi ngay.
+# main.js tự mở chuỗi khi đạo lữ mất (ghi run.chains[...] với vars.doi_tuong = id đạo lữ, slot = nơi hồn vương) và tự
+# đặt điểm cho bước tới hạn. Không khai `nguoi`: người gắn với chuỗi đã mất, khai thì game dứt chuỗi ngay.
 - id: chain.dao_lu_tai_sinh_nhuc_than
-  ten: Nặn lại nhục thân
+  ten: Tái sinh đạo lữ
   steps:
-    "1": { encounter: ev.dao_lu_tai_sinh_tim_moc, tre_nam: [0.01, 0.03], tai: truoc }
-    "2": { encounter: ev.dao_lu_tai_sinh_tim_nhuong, tre_nam: [0.01, 0.03], tai: truoc }
-    "3": { encounter: ev.dao_lu_tai_sinh_tim_lien, tre_nam: [0.01, 0.03], tai: truoc }
-    "4": { encounter: ev.dao_lu_tai_sinh_nan_than, tre_nam: [0.01, 0.03], tai: truoc } # ngay chỗ vừa hái Thanh Liên
+    "1": { encounter: ev.dao_lu_tai_sinh_thu_hon, tre_nam: [0, 0.01], tai: truoc } # nơi hồn vương
+    "2": { encounter: ev.dao_lu_tai_sinh_tim_moc, tre_nam: [0.01, 0.03], tai: truoc }
+    "3": { encounter: ev.dao_lu_tai_sinh_tim_nhuong, tre_nam: [0.01, 0.03], tai: truoc }
+    "4": { encounter: ev.dao_lu_tai_sinh_tim_lien, tre_nam: [0.01, 0.03], tai: truoc }
+    "5": { encounter: ev.dao_lu_tai_sinh_nan_than, tre_nam: [0.01, 0.03], tai: truoc } # ngay chỗ vừa hái Thanh Liên
+    "6": { encounter: ev.dao_lu_tai_sinh_nhap_hon, tre_nam: [0.01, 0.03], tai: truoc } # chỗ nhục thân nằm

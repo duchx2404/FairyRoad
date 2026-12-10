@@ -1,4 +1,4 @@
-# Ba vật liệu nặn lại nhục thân. Chỉ có từ sự kiện của mod (chi_khai_bao), không rơi ngẫu nhiên.
+# Ba vật liệu nặn lại nhục thân và nhẫn chứa hồn. Chỉ có từ sự kiện của mod (chi_khai_bao), không rơi ngẫu nhiên.
 # Hình mượn của Dưỡng Hồn Mộc, Tức Nhưỡng (pháp khí gốc) và Băng Tâm Thanh Liên (linh dược gốc), đặt ở main.js.
 - id: item.dao_lu_tai_sinh_duong_hon_moc
   ten: Thiên Niên Dưỡng Hồn Mộc
@@ -29,3 +29,14 @@
   gia: 9000
   mo_ta: Sen xanh trăm năm mới nở một lần, hương sen gọi được hồn về xác. Dẫn hồn phách nhập vào nhục thân mới.
   goi_y: Giữa đầm sâu hay dưới chân thác, nơi giao long canh một đóa sen xanh.
+
+# Nhẫn chứa hồn đạo lữ (bước 1 chuỗi Tái sinh): mỗi hồn một chiếc, main.js trả lại nếu lỡ bán / vứt.
+# Hoàng phẩm, giá 10 linh thạch (sàn khung giá Hoàng phẩm) để không bán lấy lời. Hình mượn của Nhẫn Tàn Hồn (pháp khí gốc), đặt ở main.js.
+- id: item.dao_lu_tai_sinh_duong_hon_gioi
+  ten: Dưỡng Hồn Giới
+  loai: khac
+  pham_cap: 2
+  tag: [chi_khai_bao]
+  gia: 10
+  mo_ta: Nhẫn bạc mờ sương, sờ vào lạnh như tay người đã khuất. Hồn phách đạo lữ trú tạm bên trong, chờ ngày có nhục thân mới.
+  goi_y: Thu hồn phách đạo lữ ở nơi người ngã xuống.
