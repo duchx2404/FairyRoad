@@ -1,0 +1,31 @@
+# Ba vật liệu nặn lại nhục thân. Chỉ có từ sự kiện của mod (chi_khai_bao), không rơi ngẫu nhiên.
+# Hình mượn của Dưỡng Hồn Mộc, Tức Nhưỡng (pháp khí gốc) và Băng Tâm Thanh Liên (linh dược gốc), đặt ở main.js.
+- id: item.dao_lu_tai_sinh_duong_hon_moc
+  ten: Thiên Niên Dưỡng Hồn Mộc
+  loai: nguyen_lieu
+  pham_cap: 6
+  canh_gioi: 4
+  tag: [chi_khai_bao]
+  gia: 9000
+  mo_ta: Lõi gỗ của cây cổ thụ đã nuôi hồn vạn vật ngàn năm, sờ vào ấm như da người. Làm cốt cho nhục thân mới, giữ hồn phách không tán.
+  goi_y: Trong rừng già, nơi yêu thú canh một gốc cây không bao giờ rụng lá.
+
+- id: item.dao_lu_tai_sinh_tuc_nhuong
+  ten: Cửu U Tức Nhưỡng
+  loai: nguyen_lieu
+  pham_cap: 6
+  canh_gioi: 4
+  tag: [chi_khai_bao]
+  gia: 9000
+  mo_ta: Đất tự sinh sôi lấy từ mạch núi sâu, một nắm hóa thành một gò. Đắp thịt da cho nhục thân mới.
+  goi_y: Sâu trong lòng núi hay đáy cốc, nơi đất đá tự mọc lại sau mỗi lần sạt.
+
+- id: item.dao_lu_tai_sinh_thanh_lien
+  ten: Tạo Hóa Thanh Liên
+  loai: nguyen_lieu
+  pham_cap: 6
+  canh_gioi: 4
+  tag: [chi_khai_bao]
+  gia: 9000
+  mo_ta: Sen xanh trăm năm mới nở một lần, hương sen gọi được hồn về xác. Dẫn hồn phách nhập vào nhục thân mới.
+  goi_y: Giữa đầm sâu hay dưới chân thác, nơi giao long canh một đóa sen xanh.

@@ -1,0 +1,150 @@
+# Sự kiện của mod Đạo Lữ Tái Sinh. weight 0: không tự rút, chỉ mở từ main.js (h.openEncounter) với biến
+# doi_tuong = id đạo lữ. Hiệu ứng dao_lu_tai_sinh_* khai ở main.js.
+
+# Tới đúng nơi đạo lữ gặp nạn trong hạn cầu viện
+- id: ev.dao_lu_tai_sinh_cuu_vien
+  nhan_mach: [dao_lu] # khai biến {doi_tuong}; main.js truyền id đạo lữ cụ thể khi mở
+  kind: chien_dau
+  weight: 0
+  ten: Cầu viện
+  vars:
+    ke:
+      from: enemy
+      theo_nguoi_choi: true
+      loai: tu_si
+      canh_gioi: [0, 1]
+  text: >
+    Phù cầu cứu trong tay ngươi cháy tới góc cuối thì ngươi cũng tới được {dia_danh}. {doi_tuong.ngoi_hoa} bị vây giữa
+    sát trận, áo nhuộm máu quá nửa, vẫn gượng đứng che trước người. Kẻ cầm đầu quay lại nhìn ngươi, cười lạnh.
+  choices:
+    - text: Xông vào cứu {doi_tuong.ngoi}
+      effects:
+        - combat: "{ke}"
+          kem: [{ id: "{ke}", so: 1 }]
+        - dao_lu_tai_sinh_cuu_xong: true
+          if: won
+        - dao_lu_tai_sinh_cuu_hong: true
+          if: { not: { node_flag: won } }
+
+# Đạo lữ đã mất, hồn phách còn vương ở nơi ngã xuống
+- id: ev.dao_lu_tai_sinh_thu_hon
+  nhan_mach: [dao_lu] # khai biến {doi_tuong}; main.js truyền id đạo lữ cụ thể khi mở
+  kind: su_kien
+  weight: 0
+  ten: Hồn phách còn vương
+  text: >
+    Chỗ {doi_tuong} ngã xuống ở {dia_danh} vẫn còn một luồng âm khí lởn vởn không tan. Ngươi nhận ra hơi thở quen thuộc:
+    hồn phách {doi_tuong.ngoi} chưa chịu đi, như còn chờ ai.
+  choices:
+    - text: Thu hồn phách vào ngọc bội, mang theo bên người
+      effects:
+        - time: 0.01
+        - dao_lu_tai_sinh_thu_hon: true
+        - log: Ngọc bội lạnh đi một chút rồi ấm lại. Từ nay hồn phách {doi_tuong} theo ngươi, chờ ngày có nhục thân mới.
+    - text: Để {doi_tuong.ngoi} siêu thoát
+      effects:
+        - dao_lu_tai_sinh_de_hon: true
+        - log: Ngươi chắp tay đứng lặng. Luồng âm khí lượn quanh ngươi ba vòng rồi tan vào gió.
+
+# Ba nơi tìm vật liệu. Mở từ bảng của mod khi đang đứng đúng loại địa hình.
+- id: ev.dao_lu_tai_sinh_tim_moc
+  kind: chien_dau
+  weight: 0
+  ten: Cây dưỡng hồn ngàn năm
+  vars:
+    yeu:
+      from: enemy
+      theo_nguoi_choi: true
+      loai: yeu_thu
+      canh_gioi: [0, 1]
+  text: >
+    Lần theo âm khí trong rừng {dia_danh} mấy tháng, ngươi gặp một gốc cổ thụ lá xanh giữa mùa đông, rễ quấn lấy một gò mộ
+    không bia. Dưới gốc, một con {yeu} mở mắt, rõ ràng đã canh cây này rất lâu.
+  choices:
+    - text: Hạ yêu thú, lấy lõi gỗ
+      effects:
+        - time: 0.25
+        - combat: "{yeu}"
+          muc: tinh_anh
+        - add_item: { id: item.dao_lu_tai_sinh_duong_hon_moc, so: 1 }
+          if: won
+        - log: Lõi gỗ ấm như da người nằm trong tay ngươi.
+          if: won
+    - text: Rút lui, lần sau quay lại
+      effects:
+        - time: 0.25
+        - log: Ngươi rời rừng. Gốc cây vẫn đó, yêu thú vẫn canh.
+
+- id: ev.dao_lu_tai_sinh_tim_nhuong
+  kind: chien_dau
+  weight: 0
+  ten: Mạch đất tự sinh
+  vars:
+    yeu:
+      from: enemy
+      theo_nguoi_choi: true
+      loai: yeu_thu
+      canh_gioi: [0, 1]
+  text: >
+    Đào sâu vào lòng {dia_danh} mấy tháng, ngươi gặp một vỉa đất tự đầy lại sau mỗi nhát cuốc. Đất rung lên: một con {yeu}
+    nằm ngủ trong mạch đất đã bị đánh thức.
+  choices:
+    - text: Đánh đuổi yêu thú, lấy đất
+      effects:
+        - time: 0.25
+        - combat: "{yeu}"
+          muc: tinh_anh
+        - add_item: { id: item.dao_lu_tai_sinh_tuc_nhuong, so: 1 }
+          if: won
+        - log: Nắm đất trong túi vẫn cựa mình, nở thêm một chút.
+          if: won
+    - text: Lấp hố, rút đi
+      effects:
+        - time: 0.25
+        - log: Ngươi lấp hố lại. Mạch đất khép miệng như chưa từng bị đụng tới.
+
+- id: ev.dao_lu_tai_sinh_tim_lien
+  kind: chien_dau
+  weight: 0
+  ten: Sen xanh dưới nước
+  vars:
+    yeu:
+      from: enemy
+      theo_nguoi_choi: true
+      loai: yeu_thu
+      canh_gioi: [0, 1]
+  text: >
+    Canh mấy tháng bên mặt nước ở {dia_danh}, đêm trăng tròn ngươi thấy một đóa sen xanh nhô lên rồi nở. Nước dưới sen cuộn
+    lại: con {yeu} canh sen đã ngửi thấy hơi người.
+  choices:
+    - text: Ra tay giành sen
+      effects:
+        - time: 0.25
+        - combat: "{yeu}"
+          muc: tinh_anh
+        - add_item: { id: item.dao_lu_tai_sinh_thanh_lien, so: 1 }
+          if: won
+        - log: Sen xanh khép cánh trong tay ngươi, hương thơm không tan.
+          if: won
+    - text: Thôi, chờ lần sen nở sau
+      effects:
+        - time: 0.25
+        - log: Sen chìm xuống nước. Phải chờ lần trăng tròn khác.
+
+# Có hồn phách và đủ ba vật liệu
+- id: ev.dao_lu_tai_sinh_nan_than
+  nhan_mach: [dao_lu] # khai biến {doi_tuong}; main.js truyền id đạo lữ cụ thể khi mở
+  kind: su_kien
+  weight: 0
+  ten: Nặn lại nhục thân
+  text: >
+    Ngươi bày Dưỡng Hồn Mộc làm cốt, đắp Tức Nhưỡng làm da thịt, đặt Tạo Hóa Thanh Liên ở ngực, rồi đặt ngọc bội chứa hồn
+    {doi_tuong} lên trên. Muốn hồn nhập được vào thân, phải canh lửa không rời một năm.
+  choices:
+    - text: Canh lửa một năm, nặn lại nhục thân cho {doi_tuong.ngoi}
+      effects:
+        - time: 1
+        - dao_lu_tai_sinh_hoi_sinh: true
+    - text: Để sau
+      effects:
+        - log: Ngươi cất vật liệu và ngọc bội lại.
