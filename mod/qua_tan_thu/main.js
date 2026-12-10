@@ -3,7 +3,9 @@
   const KIEM = 'item.qua_tan_thu_kiem';
   const QUYET = 'item.qua_tan_thu_kiem_quyet';
   const TAM_KINH = 'item.qua_tan_thu_tam_kinh';
-  const QUA = [KIEM, QUYET, TAM_KINH];
+  const GIOI = 'item.qua_tan_thu_gioi_chi'; // trữ vật Bất diệt, thêm ở bản quà 4
+  const QUA = [KIEM, QUYET, TAM_KINH, GIOI];
+  const LINH_NGO = [KIEM, QUYET, TAM_KINH]; // món đặt lên kinh mạch
 
   // ---- Sức thêm khi món nằm trên kinh mạch ----
   const SAT_THUONG = 10; // kiếm: nhân sát thương mọi đòn của ngươi
@@ -12,9 +14,20 @@
   const CON_NHAN = 0.4; // kiếm quyết: chỉ nhận 40% sát thương
   const THO_NGUYEN = 1000000; // mỗi kiếp một lần
   const LINH_THACH = 100000000; // mỗi kiếp một lần (thêm ở bản quà 3)
-  const BAN_QUA = 3; // tăng khi quà có thêm phần phải cấp cho kiếp đang chơi: 2 thọ nguyên, 3 linh thạch
+  const BAN_QUA = 4; // tăng khi quà có thêm phần phải cấp cho kiếp đang chơi: 2 thọ nguyên, 3 linh thạch, 4 Khởi Nguyên Giới
 
   let trangThai; // tt.state, chỉ có từ pha ready
+  // Món đã có ở túi, trang bị, kinh mạch hay bản mệnh (món theo kiếp mang sang kiếp sau): không đưa thêm
+  const coSan = (nv, id) =>
+    !!nv.tuiDo?.[id] || Object.values(nv.trangBi ?? {}).includes(id) || !!nv.kinhMach?.manh?.some((m) => m.item === id) || nv.natal?.item === id;
+  // Đeo Khởi Nguyên Giới vào ô Trữ vật nếu đang nằm trong túi (món trữ vật cũ về túi); game chỉ tự đeo khi ô trống
+  let tuiDo; // tt.core['character/tui_do'], gán ở boot
+  function deoGioi(ctx) {
+    const nv = ctx.run.nhanVat;
+    if (!nv.tuiDo?.[GIOI] || nv.trangBi?.tru_vat === GIOI) return;
+    const loi = tuiDo?.deoTrangBi?.(ctx, GIOI);
+    if (loi) console.warn('[qua_tan_thu] chưa đeo được Khởi Nguyên Giới:', loi);
+  }
   // Nằm trên kinh mạch, hoặc đã tế luyện làm bản mệnh (rời kinh mạch vào đan điền) vẫn tính là đang dùng
   const dangDeo = (id) => {
     const nv = trangThai?.().run?.nhanVat;
@@ -287,6 +300,8 @@
     boot(tt, mod) {
       // Hình kiếm: dùng lại icon gốc của Thanh Vân Tổ Kiếm trong game, không chép file vào gói
       tt.assets.set('item', KIEM, '/img/vat/phap_khi/thanh_van_to_kiem.webp');
+      tt.assets.set('item', GIOI, '/img/vat/tru_vat/can_khon_gioi.webp'); // hình Càn Khôn Giới của game
+      tuiDo = tt.core['character/tui_do'];
       if (mod.options.thien_ly_nhan) thienLyNhanBoot(tt, mod);
       if (mod.options.hoan_my) hoanMyBoot(tt, mod);
       sucManh(mod);
@@ -298,13 +313,13 @@
         if (!cu.daNhan) {
           // Nhận món phẩm cao lúc phàm nhân bị ghi "lộ của" (kẻ tham rình 5 năm); quà thì không tính
           const loCua = ctx.run.namLoCua;
-          for (const id of QUA) if (!nv.tuiDo[id]) tt.core['character/tui_do'].nhanVaoTui(ctx, id, 1, 'mod');
+          for (const id of QUA) if (!coSan(nv, id)) tt.core['character/tui_do'].nhanVaoTui(ctx, id, 1, 'mod');
           if (loCua === undefined) delete ctx.run.namLoCua;
           else ctx.run.namLoCua = loCua;
         }
         // Coi như đã lĩnh ngộ, không có bản ghi thuần thục = Đại thành (100%)
         const km = nv.kinhMach;
-        for (const id of QUA) {
+        for (const id of LINH_NGO) {
           if (!km.daLinhNgo.includes(id)) km.daLinhNgo.push(id);
           if (km.mastery) delete km.mastery[id];
         }
@@ -312,6 +327,14 @@
         const ban = cu.ban ?? 0;
         if (ban < 2) nv.thoNguyenThem = (nv.thoNguyenThem ?? 0) + THO_NGUYEN;
         if (ban < 3) nv.linhThach = (nv.linhThach ?? 0) + LINH_THACH;
+        if (ban < 4 && cu.daNhan) {
+          // Kiếp đã nhận bản cũ: chỉ đưa thêm Khởi Nguyên Giới
+          const loCua = ctx.run.namLoCua;
+          if (!coSan(nv, GIOI)) tt.core['character/tui_do'].nhanVaoTui(ctx, GIOI, 1, 'mod');
+          if (loCua === undefined) delete ctx.run.namLoCua;
+          else ctx.run.namLoCua = loCua;
+        }
+        deoGioi(ctx);
         h.setData({ ...cu, daNhan: true, ban: BAN_QUA });
         return 'khong_tick';
       });
@@ -327,7 +350,7 @@
       const nhan = () => {
         if (!tt.state().run || tt.state().run.ketThuc || daNhan()) return;
         tt.game.modAction(MOD, 'nhan');
-        if (daNhan()) tt.ui.toast(`Đã nhận quà tân thủ: ba món quà trong túi, ${LINH_THACH.toLocaleString('vi-VN')} linh thạch`);
+        if (daNhan()) tt.ui.toast(`Đã nhận quà tân thủ: Khởi Nguyên Kiếm, Kiếm Quyết, Tâm Kinh, Khởi Nguyên Giới (đã đeo), ${LINH_THACH.toLocaleString('vi-VN')} linh thạch`);
       };
 
       mod.ui.addDock({

@@ -56,3 +56,17 @@
   gia: 9000
   mo_ta: Tâm kinh mỏng ba trang, chữ nào phàm nhân cũng đọc được. Đọc xong trang cuối, hơi thở tự khắc đổi nhịp.
   goi_y: Ba trang giấy mỏng, người đọc đầu tiên chưa từng hít một ngụm linh khí.
+
+# Trữ vật Bất diệt (phẩm 8, theo kiếp như Càn Khôn Giới gốc). Game không có trần ô túi: số ô = 30 + ô luân hồi + món trữ vật
+# đang đeo. 3000 ô đủ chứa mọi loại vật của game (khoảng 2.140 loại, mỗi loại một ô) và đồ của các mod.
+- id: item.qua_tan_thu_gioi_chi
+  ten: Khởi Nguyên Giới
+  loai: tru_vat
+  pham_cap: 8
+  canh_gioi: 2
+  tru_vat: 3000
+  tag: [di_bao, chi_khai_bao]
+  theo_kiep: true
+  gia: 8000
+  mo_ta: Chiếc nhẫn trơn không hoa văn, đeo vào mới biết bên trong rộng như một phương trời, vạn vật trong thiên hạ cất vào vẫn còn chỗ. Thêm 3000 ô túi.
+  goi_y: Trong nhẫn có một thế giới chưa ai đặt chân tới, chỉ chờ người vừa bước lên đường tu.
