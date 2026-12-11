@@ -192,7 +192,8 @@
         - log: Ngươi cất vật liệu lại.
         - advance_chain: { id: chain.dao_lu_tai_sinh_nhuc_than, buoc: "5" }
 
-# Bước 6: đưa hồn từ Dưỡng Hồn Giới vào nhục thân. Người chơi phải tới Nguyên Anh (canh_gioi 4).
+# Bước 6: đưa hồn từ Dưỡng Hồn Giới vào nhục thân. Người chơi phải tới Nguyên Anh (canh_gioi 4) và có một Dẫn Hồn Hoa
+# (vật của game, item.dan_hon_hoa: đấu giá, yêu vực / di tích); main.js lấy hoa khỏi túi khi hồn nhập xong.
 - id: ev.dao_lu_tai_sinh_nhap_hon
   nhan_mach: [dao_lu] # khai biến {doi_tuong}; chuỗi truyền id đạo lữ
   kind: su_kien
@@ -200,10 +201,11 @@
   ten: Hồn nhập nhục thân
   text: >
     Nhục thân {doi_tuong} nằm yên như đang ngủ, chỉ thiếu hồn. Dẫn hồn từ Dưỡng Hồn Giới vào thân phải dùng nguyên anh
-    của chính mình làm cầu nối; chưa có nguyên anh thì hồn đi nửa đường sẽ tán.
+    của chính mình làm cầu nối; chưa có nguyên anh thì hồn đi nửa đường sẽ tán. Hồn rời nhẫn lại dễ lạc: phải cho nhục thân
+    ngậm một cánh Dẫn Hồn Hoa, hồn nhìn màu hoa mà tìm về.
   choices:
-    - text: Lấy nguyên anh làm cầu, đưa hồn {doi_tuong.ngoi} vào thân
-      requires: { canh_gioi: ">= 4" }
+    - text: Cho {doi_tuong.ngoi} ngậm cánh Dẫn Hồn Hoa, lấy nguyên anh làm cầu dẫn hồn vào thân
+      requires: { canh_gioi: ">= 4", co_item: item.dan_hon_hoa }
       effects:
         - time: 0.5
         - dao_lu_tai_sinh_nhap_hon: true

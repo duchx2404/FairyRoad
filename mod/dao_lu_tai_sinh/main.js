@@ -6,12 +6,13 @@
 // thì người mất thật (gọi npcChet gốc), hồn phách vương lại nơi đó 3 năm.
 // Tái sinh: chuỗi nhiệm vụ của game chain.dao_lu_tai_sinh_nhuc_than (bảng Ghi chú, điểm trên bản đồ), tự mở khi đạo lữ mất:
 //   1 thu hồn phách vào Dưỡng Hồn Giới (tới nơi là tự mở) · 2-4 tìm ba vật liệu ở rừng / núi, cốc / đầm, thác gần nhất
-//   5 nặn lại nhục thân (người chơi Kết Đan) · 6 đưa hồn vào nhục thân (người chơi Nguyên Anh): đạo lữ sống lại, tụt một
+//   5 nặn lại nhục thân (người chơi Kết Đan) · 6 đưa hồn vào nhục thân (người chơi Nguyên Anh, dùng 1 Dẫn Hồn Hoa): đạo lữ sống lại, tụt một
 //   đại cảnh giới (Luyện Khí thì về Luyện Khí sơ kỳ).
 // Chuỗi của game chỉ có một bản: nhiều đạo lữ cùng mất thì làm lần lượt, người sau vẫn thu hồn được trong lúc chờ.
 // Cố nhân kiếp trước (1.3.0): người đã khuất có "Ký ức kiếp trước" (chiaNhanVatChi().past) gọi hồn được từ bảng mod; hồn vương
 //   ở chỗ đóng của họ, không tan; đi cùng chuỗi 6 bước như đạo lữ.
 // Bước 5 chọn vật làm chủ (Mộc / Thổ / Thủy): người sống lại có Thiên linh căn hệ đó và Bách Thảo thể (cả đạo lữ lẫn cố nhân).
+// Người nhà (1.4.0): con cháu người chơi (run.family) đi y hệt đạo lữ: gặp nạn thì cầu viện, mất thì chuỗi Tái sinh.
 (() => {
   const MOD = 'dao_lu_tai_sinh';
   const HAN_CUU = 0.5; // năm: thời hạn tới cứu
@@ -33,6 +34,8 @@
   const heMacDinh = (id) => ['moc', 'tho', 'thuy'][[...String(id)].reduce((s, c) => s + c.charCodeAt(0), 0) % 3];
   // Nhẫn chứa hồn: mỗi hồn đã thu là một chiếc trong túi
   const NHAN = { id: 'item.dao_lu_tai_sinh_duong_hon_gioi', ten: 'Dưỡng Hồn Giới', hinh: '/img/vat/phap_khi/nhan_tan_hon.webp' };
+  // Bước 6 (1.5.0): cho nhục thân ngậm cánh Dẫn Hồn Hoa của game (linh dược Tiên phẩm, đấu giá / yêu vực / di tích) dẫn hồn vào thân
+  const HOA = { id: 'item.dan_hon_hoa', ten: 'Dẫn Hồn Hoa' };
   const CHUOI = 'chain.dao_lu_tai_sinh_nhuc_than';
   const EV_THU = 'ev.dao_lu_tai_sinh_thu_hon';
   // Sự kiện của từng bước chuỗi (khớp steps trong content/encounters/dao_lu_tai_sinh.yaml)
@@ -75,6 +78,10 @@
     return best?.id ?? null;
   };
   const nguoiChuoi = (run) => run?.chains?.[CHUOI]?.vars?.doi_tuong;
+  // Người nhà: con cháu theo huyết thống (run.family.members, game giữ cả người đã mất); save thiếu family thì theo danh phận con / cháu
+  const laNguoiNha = (run, id, n) => Boolean(run?.family?.members?.includes(id)) || n?.danhPhan === 'con' || n?.danhPhan === 'chau';
+  // Người được cầu viện và tái sinh khi gặp nạn: đạo lữ hoặc người nhà
+  const laNguoiThan = (run, id, n) => n?.danhPhan === 'dao_lu' || laNguoiNha(run, id, n);
   // Cố nhân kiếp trước: người cố định (không phải khách qua đường) đã khuất, không phải đạo lữ, có sự việc ở kiếp khác
   // trong Nhân vật chí (thẻ "Ký ức kiếp trước" của game, chiaNhanVatChi().past)
   const kyUcKiepTruoc = (meta, n) => { try { return ham('chiaNhanVatChi')(meta, n.goc)?.past ?? []; } catch (e) { return []; } };
@@ -122,11 +129,11 @@
   // Hồn chờ mở chuỗi: đã thu, hoặc còn vương và chưa tan
   const honCho = (d, nam) => Object.entries(d.hon ?? {}).filter(([, h]) => h.thu || (h.noi && (h.han == null || nam <= h.han)));
 
-  // ---- Chặn cái chết của đạo lữ, đổi thành cầu viện ----
+  // ---- Chặn cái chết của đạo lữ / người nhà, đổi thành cầu viện ----
   function chanChet(ctx, id, cause) {
     const run = ctx?.run;
     const n = run?.npc?.[id];
-    if (!n || !n.song || n.danhPhan !== 'dao_lu' || n.biGiet || !BAT_CHAN.includes(cause) || run.ketThuc) return false;
+    if (!n || !n.song || !laNguoiThan(run, id, n) || n.biGiet || !BAT_CHAN.includes(cause) || run.ketThuc) return false;
     run.modData ??= {};
     const d = chuan(run.modData[MOD]);
     if (d.cauVien[id]) return true; // đang chờ cứu: chưa chết
@@ -258,6 +265,20 @@
       }
       d.daQuetCu = true;
       d.phienBan = PHIEN_BAN;
+      h.setData(d);
+      return 'khong_tick';
+    });
+    // Người nhà đã mất trước bản 1.4.0: coi như đã thu hồn như đạo lữ, nhưng chỉ người chết vì nạn (tử nạn, bị NPC giết, save cũ
+    // không ghi lý do); hết thọ hay chết khi đột phá thì không, như luật cầu viện
+    mod.addAction('quet_nha', (ctx, _args, h) => {
+      const d = chuan(h.data());
+      if (d.daQuetNha) return 'khong_tick';
+      for (const [id, n] of Object.entries(ctx.run.npc ?? {})) {
+        if (n?.song === false && !n.biGiet && !d.hon[id] && laNguoiNha(ctx.run, id, n) && !['het_tho', 'dot_pha'].includes(n.deathCause)) {
+          d.hon[id] = { noi: null, han: null, thu: true, cu: true };
+        }
+      }
+      d.daQuetNha = true;
       h.setData(d);
       return 'khong_tick';
     });
@@ -404,11 +425,13 @@
       const id = idSuKien(ctx, nguoiChuoi(ctx.run));
       const n = ctx.run.npc[id];
       const noi = ctx.enc?.slot ?? ctx.run.viTri;
-      if (!n || !d.hon[id]?.thu || !d.than[id] || ctx.run.nhanVat.canhGioi < CG_NHAP) {
+      const coHoa = (ctx.run.nhanVat.tuiDo?.[HOA.id] ?? 0) >= 1;
+      if (!n || !d.hon[id]?.thu || !d.than[id] || ctx.run.nhanVat.canhGioi < CG_NHAP || !coHoa) {
         datBuoc(ctx, id, 6, noi);
-        ghi(ctx, 'Hồn phách chưa nhập được vào nhục thân.');
+        ghi(ctx, coHoa ? 'Hồn phách chưa nhập được vào nhục thân.' : `Thiếu ${HOA.ten}: hồn rời nhẫn sẽ lạc, chưa đưa vào thân được.`);
         return;
       }
+      tt.core['character/tui_do'].layKhoiTui(ctx, HOA.id, 1);
       tt.core['character/tui_do'].layKhoiTui(ctx, NHAN.id, 1);
       const he = d.than[id].he ?? heMacDinh(id);
       const coNhan = d.hon[id].coNhan;
@@ -451,6 +474,7 @@
       let viec = null;
       if (!d.daQuetCu) viec = ['quet_cu', {}];
       else if (d.phienBan !== PHIEN_BAN) viec = ['nang_cap', {}];
+      else if (!d.daQuetNha) viec = ['quet_nha', {}];
       for (const [id, cv] of Object.entries(d.cauVien ?? {})) {
         if (!daBao.has(id)) {
           daBao.add(id);
@@ -505,7 +529,7 @@
           const w = world();
           const ban = Boolean(r.active || r.tran); // đang có sự kiện / trận: khóa nút
           const cgNguoiChoi = r.nhanVat?.canhGioi ?? 0;
-          nd.append(phu(`Đạo lữ gặp nạn (tử nạn, bị giết) sẽ cầu viện ngươi: tới đúng nơi trong 6 tháng để cứu. Không cứu được thì người mất và chuỗi nhiệm vụ Tái sinh tự mở: thu hồn vào ${NHAN.ten}, tìm ba vật liệu, nặn nhục thân (cần ${tenDaiCG(CG_NAN)}), đưa hồn vào (cần ${tenDaiCG(CG_NHAP)}). Cố nhân kiếp trước đã khuất cũng gọi hồn về được. Người sống lại có Thiên linh căn (hệ theo vật làm chủ khi nặn thân) và Bách Thảo thể.`));
+          nd.append(phu(`Đạo lữ hay người nhà (con cháu) gặp nạn (tử nạn, bị giết) sẽ cầu viện ngươi: tới đúng nơi trong 6 tháng để cứu. Không cứu được thì người mất và chuỗi nhiệm vụ Tái sinh tự mở: thu hồn vào ${NHAN.ten}, tìm ba vật liệu, nặn nhục thân (cần ${tenDaiCG(CG_NAN)}), đưa hồn vào (cần ${tenDaiCG(CG_NHAP)} và 1 ${HOA.ten}). Cố nhân kiếp trước đã khuất cũng gọi hồn về được. Người sống lại có Thiên linh căn (hệ theo vật làm chủ khi nặn thân) và Bách Thảo thể.`));
 
           nd.append(kit.section({ title: 'Cầu viện' }));
           const cv = Object.entries(d.cauVien ?? {});
@@ -534,7 +558,7 @@
               3: `Tìm ${VAT.nhuong.ten} · ${VAT.nhuong.noiTen}`,
               4: `Tìm ${VAT.lien.ten} · ${VAT.lien.noiTen}`,
               5: `Nặn lại nhục thân, chọn hệ linh căn · cần ${tenDaiCG(CG_NAN)}`,
-              6: `Đưa hồn phách vào nhục thân · cần ${tenDaiCG(CG_NHAP)}`,
+              6: `Đưa hồn phách vào nhục thân · cần ${tenDaiCG(CG_NHAP)}, 1 ${HOA.ten}`,
             };
             for (let i = 1; i <= SO_BUOC; i++) {
               const dau = i === b ? '▶' : i < b ? '✓' : '·';
@@ -546,6 +570,7 @@
             if (b === 1 && hon && !hon.thu) ghiChu = `${hon.han != null ? `Hồn còn ${thang(hon.han - r.nam)} tháng là tan. ` : ''}Tới ${tenNoi(w, hon.noi)} là tự mở sự kiện thu hồn.`;
             else if (b === 5 && cgNguoiChoi < CG_NAN) ghiChu = `Ngươi chưa tới ${tenDaiCG(CG_NAN)}: tới nơi vẫn chưa nặn được.`;
             else if (b === 6 && cgNguoiChoi < CG_NHAP) ghiChu = `Nhục thân đã nặn xong ở ${tenNoi(w, noi)}. Ngươi chưa tới ${tenDaiCG(CG_NHAP)}: chưa đưa hồn vào được.`;
+            else if (b === 6 && !((r.nhanVat?.tuiDo?.[HOA.id] ?? 0) >= 1)) ghiChu = `Nhục thân đã nặn xong ở ${tenNoi(w, noi)}. Còn thiếu 1 ${HOA.ten} (mua ở đấu giá, hái ở yêu vực / di tích).`;
             else ghiChu = nodeSlot ? `Điểm sự kiện ở ${tenNoi(w, nodeSlot)}.` : `Điểm sự kiện sắp hiện${noi ? ` ở ${tenNoi(w, noi)}` : ''}.`;
             t.append(phu(ghiChu));
             const nut = [];
