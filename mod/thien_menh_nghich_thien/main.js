@@ -889,8 +889,8 @@ function showSeed(){const r=state()?.run;if(seedOpening||!tmHas(r?.modData?.[ID]
      {log:'"Ngày cưới với Mộ Dung Triệt đã định, sính lễ nhà họ đã khiêng tới chân núi. Ta phải đi trước đêm ấy."',if:{not:{[NP+'da_cuoi']:true}}},
      {log:'Dòng cuối viết: cần một người ngoài tông, chưa ai mua chuộc được, đưa nàng qua cổng sau. Lối vào hậu viện có ba cách: phù che hơi thở ở chợ đen, lệnh bài của đệ tử gác cổng, hoặc đường mòn sau núi không ai canh nhưng phải tự dò.'},
      {npc_gap:'{doi_tuong}'},{nhan_vat_chi:{npc:'{doi_tuong}',muc:'bi_mat'}},{repeat_choices:true}]},
-    {text:'Nhận lời, mua Ẩn Tức Phù ở chợ đen (300 linh thạch)',requires:{[NP+'du_lt']:300},effects:[{time:0.05},{[NP+'tra_lt']:300},{npc_gap:'{doi_tuong}'},{npc_relation:{npc:'{doi_tuong}',gia_tri:5}},{[NP+'buoc']:{buoc:'chuan_bi',prep:'phu'}},{log:'Lá phù dán lên ngực thì hơi thở nhẹ như tơ, đứng sát người cũng khó nghe. Tới Thanh Vân Kiếm Tông, chờ đêm xuống.'}]},
-    {text:'Nhận lời, mua chuộc đệ tử gác cổng sau lấy lệnh bài (600 linh thạch)',requires:{[NP+'du_lt']:600},effects:[{time:0.05},{[NP+'tra_lt']:600},{npc_gap:'{doi_tuong}'},{npc_relation:{npc:'{doi_tuong}',gia_tri:5}},{[NP+'buoc']:{buoc:'chuan_bi',prep:'lenh'}},{log:'Đệ tử gác cổng sau đếm đủ linh thạch mới chịu nhả tấm lệnh bài gỗ đào, dặn chỉ dùng được một đêm. Tới Thanh Vân Kiếm Tông, chờ đêm xuống.'}]},
+    {text:'Nhận lời, mua Ẩn Tức Phù ở chợ đen (50 linh thạch)',requires:{[NP+'du_lt']:50},effects:[{time:0.05},{[NP+'tra_lt']:50},{npc_gap:'{doi_tuong}'},{npc_relation:{npc:'{doi_tuong}',gia_tri:5}},{[NP+'buoc']:{buoc:'chuan_bi',prep:'phu'}},{log:'Lá phù dán lên ngực thì hơi thở nhẹ như tơ, đứng sát người cũng khó nghe. Tới Thanh Vân Kiếm Tông, chờ đêm xuống.'}]},
+    {text:'Nhận lời, mua chuộc đệ tử gác cổng sau lấy lệnh bài (100 linh thạch)',requires:{[NP+'du_lt']:100},effects:[{time:0.05},{[NP+'tra_lt']:100},{npc_gap:'{doi_tuong}'},{npc_relation:{npc:'{doi_tuong}',gia_tri:5}},{[NP+'buoc']:{buoc:'chuan_bi',prep:'lenh'}},{log:'Đệ tử gác cổng sau đếm đủ linh thạch mới chịu nhả tấm lệnh bài gỗ đào, dặn chỉ dùng được một đêm. Tới Thanh Vân Kiếm Tông, chờ đêm xuống.'}]},
     {text:'Nhận lời, tự dò đường mòn sau núi',effects:[{time:0.3},{npc_gap:'{doi_tuong}'},{npc_relation:{npc:'{doi_tuong}',gia_tri:5}},{[NP+'buoc']:{buoc:'chuan_bi',prep:'mon'}},{log:'Mấy tháng lần theo khe suối sau núi Thanh Vân, ngươi vẽ được lối mòn tới rừng trúc sau dãy viện nữ đệ tử. Tới Thanh Vân Kiếm Tông, chờ đêm xuống.'}]},
     {text:'Đốt thư',effects:[{[NP+'buoc']:{buoc:'tu_choi'}},{log:'Lá thư cháy cong trong lòng bàn tay. Chuyện nhà Nam Cung không phải chuyện của ngươi.'}]}]},
   {id:NCL_EV.dem,nhan_mach:['ban'],kind:'su_kien',weight:0,ten:'Đêm trốn',
@@ -937,10 +937,10 @@ function showSeed(){const r=state()?.run;if(seedOpening||!tmHas(r?.modData?.[ID]
     {text:'Về tông của ta, làm đệ tử',requires:{[NP+'co_tong']:true},effects:[{npc_relation:{npc:'{doi_tuong}',gia_tri:30}},{[NP+'xong']:'vao_tong'},{log:'{doi_tuong} cầm lấy lệnh bài tông ngươi, xoay qua xoay lại một lúc rồi buộc vào thắt lưng.'}]},
     {text:'Trời đất rộng, nàng tự chọn đường',effects:[{npc_relation:{npc:'{doi_tuong}',gia_tri:30}},{[NP+'xong']:'tan_tu'},{log:'{doi_tuong} cười, lần đầu ngươi thấy nàng cười. Nàng chắp tay chào rồi đi về phía biển, không ngoảnh lại.'}]}]}
  ]});
- api.addCondition(NP+'du_lt',(v,env)=>(env.run?.nhanVat?.linhThach??0)>=Number(v));
- api.addCondition(NP+'da_cuoi',(v,env)=>nclDaCuoi(env.run)===(v!==false));
- api.addCondition(NP+'prep',(v,env)=>nclData(env.run).prep===v);
- api.addCondition(NP+'co_tong',(v,env)=>!!Object.values(env.run?.admin||{}).find(st=>st?.kind==='sect'&&st.role==='head')===(v!==false));
+ api.addCondition(NP+'du_lt',(v,env)=>(env.run?.nhanVat?.linhThach??0)>=Number(v),{describe:v=>'cần '+v+' linh thạch'});
+ api.addCondition(NP+'da_cuoi',(v,env)=>nclDaCuoi(env.run)===(v!==false),{describe:v=>v===false?'chưa cưới':'đã cưới'});
+ api.addCondition(NP+'prep',(v,env)=>nclData(env.run).prep===v,{describe:v=>({phu:'cần Ẩn Tức Phù',lenh:'cần lệnh bài cổng sau',mon:'cần đã dò đường mòn'})[v]||'chưa chuẩn bị'});
+ api.addCondition(NP+'co_tong',(v,env)=>!!Object.values(env.run?.admin||{}).find(st=>st?.kind==='sect'&&st.role==='head')===(v!==false),{describe:v=>v===false?'không đứng đầu tông nào':'cần làm Chưởng môn một tông'});
  api.addEffect(NP+'tra_lt',(v,env)=>{const n=env.run.nhanVat;n.linhThach=Math.max(0,(n.linhThach||0)-Number(v));});
  api.addEffect(NP+'buoc',(v,env,_e,ctx)=>nclSet(ctx,{...(typeof v==='string'?{buoc:v}:v),nam:env.run.nam}));
  api.addEffect(NP+'bat_lai',(_v,env,_e,ctx)=>{nclSet(ctx,{buoc:'that_bai',nam:env.run.nam});});

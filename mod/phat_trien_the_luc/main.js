@@ -8,7 +8,7 @@
 //   gốc; mọi đặc trưng phố thị của bậc đó (phường thị, lò rèn, trạm dịch...) nên đủ tiện ích như thôn trấn gốc.
 // Vương Thành: thêm bậc thế gia → hoàng tộc riêng cho nhà này, có Hoàng cung; chức danh hoàng tộc gốc của game.
 (() => {
-const ID = 'phat_trien_the_luc', VERSION = '1.2.0';
+const ID = 'phat_trien_the_luc', VERSION = '1.2.1';
 // Bậc Vương Thành: game không có luật thế gia → hoàng tộc, đặt theo khuôn các bậc của game.
 const VT_RULE = { to: 'hoang_toc', min: { power: 80, prestige: 70, defense: 60 }, hold: 3 };
 const VT_CANH = 5, VT_CANH_TEN = 'Hóa Thần';
@@ -202,7 +202,7 @@ const hangCho = (env) => {
       if (v === 'vuong') return tw.tier === 'hoang_toc';
       if (v === 'chua_vuong') return tw.tier !== 'hoang_toc';
       return true;
-    });
+    }, { describe: (v) => v === false ? 'không phải thành của ngươi' : v === 'vuong' ? 'cần ở Vương Thành của ngươi' : 'cần ở thành của ngươi' });
 
     api.addAction('lap_thon', (env, arg, ctx) => {
       const r = env.run;
