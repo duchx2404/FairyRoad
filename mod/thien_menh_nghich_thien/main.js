@@ -889,10 +889,14 @@ function showSeed(){const r=state()?.run;if(seedOpening||!tmHas(r?.modData?.[ID]
      {log:'"Ngày cưới với Mộ Dung Triệt đã định, sính lễ nhà họ đã khiêng tới chân núi. Ta phải đi trước đêm ấy."',if:{not:{[NP+'da_cuoi']:true}}},
      {log:'Dòng cuối viết: cần một người ngoài tông, chưa ai mua chuộc được, đưa nàng qua cổng sau. Lối vào hậu viện có ba cách: phù che hơi thở ở chợ đen, lệnh bài của đệ tử gác cổng, hoặc đường mòn sau núi không ai canh nhưng phải tự dò.'},
      {npc_gap:'{doi_tuong}'},{nhan_vat_chi:{npc:'{doi_tuong}',muc:'bi_mat'}},{repeat_choices:true}]},
-    {text:'Nhận lời, mua Ẩn Tức Phù ở chợ đen (50 linh thạch)',requires:{[NP+'du_lt']:50},effects:[{time:0.05},{[NP+'tra_lt']:50},{npc_gap:'{doi_tuong}'},{npc_relation:{npc:'{doi_tuong}',gia_tri:5}},{[NP+'buoc']:{buoc:'chuan_bi',prep:'phu'}},{log:'Lá phù dán lên ngực thì hơi thở nhẹ như tơ, đứng sát người cũng khó nghe. Tới Thanh Vân Kiếm Tông, chờ đêm xuống (nơi này đã ghim trên Ghi chú bản đồ, phím G).'}]},
-    {text:'Nhận lời, mua chuộc đệ tử gác cổng sau lấy lệnh bài (100 linh thạch)',requires:{[NP+'du_lt']:100},effects:[{time:0.05},{[NP+'tra_lt']:100},{npc_gap:'{doi_tuong}'},{npc_relation:{npc:'{doi_tuong}',gia_tri:5}},{[NP+'buoc']:{buoc:'chuan_bi',prep:'lenh'}},{log:'Đệ tử gác cổng sau đếm đủ linh thạch mới chịu nhả tấm lệnh bài gỗ đào, dặn chỉ dùng được một đêm. Tới Thanh Vân Kiếm Tông, chờ đêm xuống (nơi này đã ghim trên Ghi chú bản đồ, phím G).'}]},
-    {text:'Nhận lời, tự dò đường mòn sau núi',effects:[{time:0.3},{npc_gap:'{doi_tuong}'},{npc_relation:{npc:'{doi_tuong}',gia_tri:5}},{[NP+'buoc']:{buoc:'chuan_bi',prep:'mon'}},{log:'Mấy tháng lần theo khe suối sau núi Thanh Vân, ngươi vẽ được lối mòn tới rừng trúc sau dãy viện nữ đệ tử. Tới Thanh Vân Kiếm Tông, chờ đêm xuống (nơi này đã ghim trên Ghi chú bản đồ, phím G).'}]},
+    {text:'Nhận lời, mua Ẩn Tức Phù ở chợ đen (50 linh thạch)',requires:{[NP+'du_lt']:50},effects:[{time:0.05},{[NP+'tra_lt']:50},{npc_gap:'{doi_tuong}'},{npc_relation:{npc:'{doi_tuong}',gia_tri:5}},{[NP+'buoc']:{buoc:'chuan_bi',prep:'phu'}},{log:'Lá phù dán lên ngực thì hơi thở nhẹ như tơ, đứng sát người cũng khó nghe. Tới Thanh Vân Kiếm Tông, vào tiện ích Hậu viện khi muốn đưa nàng đi (nơi này đã ghim trên Ghi chú bản đồ, phím G).'}]},
+    {text:'Nhận lời, mua chuộc đệ tử gác cổng sau lấy lệnh bài (100 linh thạch)',requires:{[NP+'du_lt']:100},effects:[{time:0.05},{[NP+'tra_lt']:100},{npc_gap:'{doi_tuong}'},{npc_relation:{npc:'{doi_tuong}',gia_tri:5}},{[NP+'buoc']:{buoc:'chuan_bi',prep:'lenh'}},{log:'Đệ tử gác cổng sau đếm đủ linh thạch mới chịu nhả tấm lệnh bài gỗ đào, dặn chỉ dùng được một đêm. Tới Thanh Vân Kiếm Tông, vào tiện ích Hậu viện khi muốn đưa nàng đi (nơi này đã ghim trên Ghi chú bản đồ, phím G).'}]},
+    {text:'Nhận lời, tự dò đường mòn sau núi',effects:[{time:0.3},{npc_gap:'{doi_tuong}'},{npc_relation:{npc:'{doi_tuong}',gia_tri:5}},{[NP+'buoc']:{buoc:'chuan_bi',prep:'mon'}},{log:'Mấy tháng lần theo khe suối sau núi Thanh Vân, ngươi vẽ được lối mòn tới rừng trúc sau dãy viện nữ đệ tử. Tới Thanh Vân Kiếm Tông, vào tiện ích Hậu viện khi muốn đưa nàng đi (nơi này đã ghim trên Ghi chú bản đồ, phím G).'}]},
     {text:'Đốt thư',effects:[{[NP+'buoc']:{buoc:'tu_choi'}},{log:'Lá thư cháy cong trong lòng bàn tay. Chuyện nhà Nam Cung không phải chuyện của ngươi.'}]}]},
+  // 1.6.27: không tự mở đêm trốn khi đứng ở Thanh Vân (chắn mọi tiện ích của sơn môn); người chơi tự vào qua tiện ích này.
+  {id:'ev.'+NP+'hau_vien',kind:'su_kien',tien_ich:true,nhom:'khac',ten:'Hậu viện',tags:{noi:['tong_mon']},requires:{[NP+'cho_dem']:true},
+   text:'Lối đá sau dãy viện nữ đệ tử dẫn ra rừng trúc. Nam Cung Linh đang chờ ngươi đưa đi.',
+   choices:[{text:'Đợi đêm xuống, vào hậu viện',effects:[{[NP+'vao_dem']:true}]},{text:'Để sau',effects:[]}]},
   {id:NCL_EV.dem,nhan_mach:['ban'],kind:'su_kien',weight:0,ten:'Đêm trốn',
    vars:{tin:{from:'item',loai:'phap_khi',canh_gioi:[0,0]}},
    text:'Canh ba ở {dia_danh}. Đèn các viện đã tắt gần hết, chỉ còn dãy đèn lồng treo dọc đường lên chính điện. Viện của {doi_tuong} nằm cuối dãy, sát vách núi; bọc hành lý nhỏ đã để sẵn sau cửa sổ.',
@@ -916,9 +920,16 @@ function showSeed(){const r=state()?.run;if(seedOpening||!tmHas(r?.modData?.[ID]
   {id:NCL_EV.cong,nhan_mach:['ban'],kind:'chien_dau',weight:0,ten:'Cổng sau',
    text:'Còn một bước tới cổng sau thì có tiếng kiếm rời vỏ. {doi_tuong} đứng dưới gốc tùng, áo trắng, kiếm dài chống đất. Hắn nhìn Nam Cung Linh sau lưng ngươi rất lâu, rồi mới nhìn tới ngươi.',
    choices:[
-    {text:'Nói thẳng: cuộc hôn nhân này hắn cũng không muốn',requires:{any:[{npc:{id:'{doi_tuong}',hao_cam:'>= 30'}},{nhan_vat_chi:{npc:'{doi_tuong}',muc:'bi_mat'}}]},effects:[{time:0.01},
-     {say:{ai:'{doi_tuong}',text:'Đi đi. Sáng mai ta nói với hai nhà là ta đuổi theo không kịp.'}},{npc_gap:'{doi_tuong}'},{npc_relation:{npc:'{doi_tuong}',gia_tri:15}},
-     {log:'Hắn tra kiếm vào vỏ, quay lưng đi về phía chính điện. Nam Cung Linh cúi đầu chào hắn một lần.'},{[NP+'buoc']:{buoc:'truy_binh',md:'giup'}}]},
+    // 1.6.27: nói lúc nào cũng được; thành bại tính lúc nói (hảo cảm ≥ 30 hoặc biết bí mật của hắn: chắc chắn; còn lại
+    // 35% + hảo cảm/100, tối đa 65%). Hỏng thì hắn rút kiếm, đánh như "Rút kiếm".
+    {text:'Nói thẳng: cuộc hôn nhân này hắn cũng không muốn',effects:[{time:0.01},{npc_gap:'{doi_tuong}'},{[NP+'thuyet']:'{doi_tuong}'},
+     {say:{ai:'{doi_tuong}',text:'Đi đi. Sáng mai ta nói với hai nhà là ta đuổi theo không kịp.'},if:{[NP+'thuyet_ok']:true}},{npc_relation:{npc:'{doi_tuong}',gia_tri:15},if:{[NP+'thuyet_ok']:true}},
+     {log:'Hắn tra kiếm vào vỏ, quay lưng đi về phía chính điện. Nam Cung Linh cúi đầu chào hắn một lần.',if:{[NP+'thuyet_ok']:true}},{[NP+'buoc']:{buoc:'truy_binh',md:'giup'},if:{[NP+'thuyet_ok']:true}},
+     {say:{ai:'{doi_tuong}',text:'Muốn hay không là chuyện của ta. Người của Thanh Vân, ta không để ai dắt đi giữa đêm.'},if:{[NP+'thuyet_ok']:false}},
+     {combat:'{doi_tuong}',co_luat:true,xu_tri:false,if:{[NP+'thuyet_ok']:false}},
+     {log:'Kiếm hắn văng khỏi tay. Hắn không nhặt lại, chỉ đứng nhìn hai người đi qua cổng.',if:'won'},{npc_relation:{npc:'{doi_tuong}',gia_tri:-20},if:'won'},{[NP+'buoc']:{buoc:'truy_binh',md:'danh'},if:'won'},
+     {log:'Mũi kiếm hắn dừng ở cổ họng ngươi. Đệ tử tuần đêm kéo tới, Nam Cung Linh bị đưa về viện. Ngươi bị đuổi xuống núi.',if:'lost'},{[NP+'buoc']:{buoc:'chuan_bi'},if:'lost'}]},
+    {text:'Lui về, đợi đêm khác',effects:[{npc_gap:'{doi_tuong}'},{log:'Ngươi kéo Nam Cung Linh lùi vào bóng trúc. Hắn không đuổi, chỉ đứng nguyên dưới gốc tùng. Nàng quay về viện, chờ đêm khác.'},{[NP+'buoc']:{buoc:'chuan_bi'}}]},
     {text:'Rút kiếm',effects:[{npc_gap:'{doi_tuong}'},{combat:'{doi_tuong}',co_luat:true,xu_tri:false},
      {log:'Kiếm hắn văng khỏi tay. Hắn không nhặt lại, chỉ đứng nhìn hai người đi qua cổng.',if:'won'},{npc_relation:{npc:'{doi_tuong}',gia_tri:-40},if:'won'},{[NP+'buoc']:{buoc:'truy_binh',md:'danh'},if:'won'},
      {log:'Mũi kiếm hắn dừng ở cổ họng ngươi. Đệ tử tuần đêm kéo tới, Nam Cung Linh bị đưa về viện. Ngươi bị đuổi xuống núi.',if:'lost'},{[NP+'buoc']:{buoc:'chuan_bi'},if:'lost'}]}]},
@@ -941,6 +952,14 @@ function showSeed(){const r=state()?.run;if(seedOpening||!tmHas(r?.modData?.[ID]
  api.addCondition(NP+'da_cuoi',(v,env)=>nclDaCuoi(env.run)===(v!==false),{describe:v=>v===false?'chưa cưới':'đã cưới'});
  api.addCondition(NP+'prep',(v,env)=>nclData(env.run).prep===v,{describe:v=>({phu:'cần Ẩn Tức Phù',lenh:'cần lệnh bài cổng sau',mon:'cần đã dò đường mòn'})[v]||'chưa chuẩn bị'});
  api.addCondition(NP+'co_tong',(v,env)=>!!Object.values(env.run?.admin||{}).find(st=>st?.kind==='sect'&&st.role==='head')===(v!==false),{describe:v=>v===false?'không đứng đầu tông nào':'cần làm Chưởng môn một tông'});
+ // Thuyết phục Mộ Dung Triệt ở cổng sau: tung lúc nói, ghi vào modData để các hiệu ứng sau (if) đọc.
+ api.addEffect(NP+'thuyet',(_v,env,_e,ctx)=>{const r=env.run,n=r.npc?.[MDT],hc=Number(n?.haoCam)||0;
+  const biet=[...(env.meta?.nhanVatChi?.[MDT]||[]),...(r.nhanVatChi?.[MDT]||[])].includes('bi_mat');
+  const ti=(hc>=30||biet)?1:Math.min(0.65,0.35+Math.max(0,hc)/100);
+  nclSet(ctx,{thuyet:ctx.random()<ti,thuyetTi:ti});});
+ api.addCondition(NP+'thuyet_ok',(v,env)=>(nclData(env.run).thuyet===true)===(v!==false),{describe:v=>v===false?'thuyết phục hỏng':'thuyết phục được'});
+ api.addCondition(NP+'cho_dem',(v,env)=>{const r=env.run;const ok=nclData(r).buoc==='chuan_bi'&&nclConO(r)&&r.viTri===nclTvSlot(env);return ok===(v!==false);},{describe:()=>'chưa tới lúc'});
+ api.addEffect(NP+'vao_dem',(_v,_env,_e,ctx)=>nclSet(ctx,{vao:true}));
  api.addEffect(NP+'tra_lt',(v,env)=>{const n=env.run.nhanVat;n.linhThach=Math.max(0,(n.linhThach||0)-Number(v));});
  api.addEffect(NP+'buoc',(v,env,_e,ctx)=>nclSet(ctx,{...(typeof v==='string'?{buoc:v}:v),nam:env.run.nam}));
  api.addEffect(NP+'bat_lai',(_v,env,_e,ctx)=>{nclSet(ctx,{buoc:'that_bai',nam:env.run.nam});});
@@ -955,6 +974,9 @@ function showSeed(){const r=state()?.run;if(seedOpening||!tmHas(r?.modData?.[ID]
   if(v==='tan_tu'){try{const w=env.world,quoc=w.info(r.viTri)?.quocGia;const xa=w.slots.filter(s=>{const i=w.info(s.id);return i?.diaDanh&&['thanh','tran'].includes(i.diaDanh.loai)&&i.quocGia&&i.quocGia!==quoc;});const s=xa[Math.floor(ctx.random()*xa.length)];if(s)n.home=s.id;}catch(e){note('nclTanTu',e);}}
   nclSet(ctx,{buoc:'xong',ket:v,nam:r.nam});
  });
+ // Nút "Vào hậu viện" ở ô việc: đứng ở Thanh Vân (ngoài cổng hay trong sơn môn) là vào đêm trốn.
+ api.addAction('ncl_vao',(env,_arg,ctx)=>{const r=env.run;if(env.readOnly||r.ketThuc||r.active||r.tran)return 'khong_tick';
+  if(nclData(r).buoc!=='chuan_bi'||!nclConO(r)||r.viTri!==nclTvSlot(env))return 'khong_tick';nclSet(ctx,{vao:false});ctx.openEncounter(NCL_EV.dem,{doi_tuong:NCL});return 'khong_tick';});
  api.addAction('ncl_mo',(env,_arg,ctx)=>{
   const r=env.run;if(env.readOnly||r.ketThuc||r.active||r.tran)return 'khong_tick';
   const d=nclData(r),b=d.buoc;if(['xong','tu_choi','that_bai'].includes(b))return 'khong_tick';
@@ -962,7 +984,7 @@ function showSeed(){const r=state()?.run;if(seedOpening||!tmHas(r?.modData?.[ID]
   if((r.nhanVat?.canhGioi??0)<1)return 'khong_tick';
   const tv=nclTvSlot(env);
   if(!b){const k=t.core['world/noi']?.placeKind?.(env,r,r.viTri)?.id;if(!['noi.thon','noi.tran','noi.thanh','noi.kinh_do'].includes(k))return 'khong_tick';ctx.openEncounter(NCL_EV.thu,{doi_tuong:NCL});return 'khong_tick';}
-  if(b==='chuan_bi'){if(r.viTri!==tv)return 'khong_tick';ctx.openEncounter(NCL_EV.dem,{doi_tuong:NCL});return 'khong_tick';}
+  if(b==='chuan_bi'){if(r.viTri!==tv||!d.vao)return 'khong_tick';nclSet(ctx,{vao:false});ctx.openEncounter(NCL_EV.dem,{doi_tuong:NCL});return 'khong_tick';}
   if(b==='cong_sau'){const md=r.npc[MDT];if(md?.song&&md.theLuc===TVK){ctx.openEncounter(NCL_EV.cong,{doi_tuong:MDT});return 'khong_tick';}nclSet(ctx,{buoc:'truy_binh',md:'vang'});ctx.openEncounter(NCL_EV.truy,{doi_tuong:NCL});return 'khong_tick';}
   if(b==='truy_binh'){ctx.openEncounter(NCL_EV.truy,{doi_tuong:NCL});return 'khong_tick';}
   if(b==='chon_duong'){ctx.openEncounter(NCL_EV.chon,{doi_tuong:NCL});return 'khong_tick';}
@@ -970,13 +992,13 @@ function showSeed(){const r=state()?.run;if(seedOpening||!tmHas(r?.modData?.[ID]
  });
  let nclKhoa='';
  function installNamCungLinh(){t.subscribe(st=>{try{const r=st?.run;if(!r||r.active||r.tran||r.ketThuc)return;const d=nclData(r);if(['xong','tu_choi','that_bai'].includes(d.buoc))return;
-  if(!d.buoc&&!nclConO(r))return;const k=[r.viTri,d.buoc||'',Math.floor((r.nam||0)*100)].join('|');if(k===nclKhoa)return;nclKhoa=k;
+  if(!d.buoc&&!nclConO(r))return;const k=[r.viTri,d.buoc||'',d.vao?'v':'',Math.floor((r.nam||0)*100)].join('|');if(k===nclKhoa)return;nclKhoa=k;
   setTimeout(()=>{try{t.game.modAction(ID,'ncl_mo',{});}catch(e){note('nclMo',e);}},0);}catch(e){note('nclWatch',e);}});
   // Dẫn đường (1.6.26): ghim Thanh Vân Kiếm Tông vào Ghi chú bản đồ của game khi đang chờ đêm trốn (gỡ khi qua bước),
   // ô việc trong nút Mod nổi (ghim ra màn hình được) ghi bước đang làm + nút đi tới Thanh Vân.
   const GHIM='Đêm trước ngày cưới';
   const nclViec=r=>{const d=nclData(r),b=d.buoc||'';if(!b)return nclConO(r)?{ngan:'Chờ thư',dai:'Chưa mở: tới một thôn / trấn / thành bất kỳ (từ Luyện Khí) sẽ nhận thư của Nam Cung Linh.'}:null;
-   return ({chuan_bi:{ngan:'Tới Thanh Vân',dai:'Đã nhận lời ('+({phu:'Ẩn Tức Phù',lenh:'lệnh bài cổng sau',mon:'đường mòn sau núi'}[d.prep]||'')+'). Tới Thanh Vân Kiếm Tông, tới nơi là vào đêm trốn. Nơi này đã ghim trên Ghi chú bản đồ.',di:true},
+   return ({chuan_bi:{ngan:'Tới Thanh Vân',dai:'Đã nhận lời ('+({phu:'Ẩn Tức Phù',lenh:'lệnh bài cổng sau',mon:'đường mòn sau núi'}[d.prep]||'')+'). Tới Thanh Vân Kiếm Tông (đã ghim trên Ghi chú bản đồ), lúc nào muốn đưa nàng đi thì bấm Vào hậu viện ở ô này hoặc tiện ích Hậu viện trong sơn môn.',di:true},
     cong_sau:{ngan:'Cổng sau',dai:'Đang ở cổng sau Thanh Vân.'},truy_binh:{ngan:'Truy binh',dai:'Đang chạy khỏi truy binh nhà Nam Cung.'},chon_duong:{ngan:'Chọn đường',dai:'Đã thoát, chờ nàng chọn đường.'},
     xong:{ngan:'Xong',dai:'Đã giúp nàng bỏ trốn ('+({dong_hanh:'đi cùng ngươi',vao_tong:'vào tông của ngươi',tan_tu:'làm tán tu'}[d.ket]||'')+').'},tu_choi:{ngan:'Đã bỏ',dai:'Ngươi đã đốt thư.'},that_bai:{ngan:'Thất bại',dai:'Nàng bị truy binh bắt về, chuỗi đóng.'}})[b]||null;};
   let ghimKhoa='';
@@ -986,7 +1008,9 @@ function showSeed(){const r=state()?.run;if(seedOpening||!tmHas(r?.modData?.[ID]
    if(!can&&cua&&String(cua.text||'').startsWith(GHIM))setTimeout(()=>{try{t.game.removeMapNote(tv);}catch(e){note('nclGo',e);}},0);}catch(e){note('nclGhim',e);}};
   t.subscribe(st=>{const r=st?.run;if(r&&!r.ketThuc)capNhatGhim(r);});
   try{const dk=api.ui.addDock({id:'ncl_viec',title:'Đêm trước ngày cưới',mount(el){const ve=()=>{el.replaceChildren();const r=state()?.run,v=r&&nclViec(r);const p=document.createElement('div');p.style.cssText='font-size:13px;line-height:1.4;max-width:260px';p.textContent=v?v.dai:'Không có việc.';el.append(p);
-    if(v?.di){const tv=nclTvSlot({...t.game.env,run:r});if(tv&&tv!==r.viTri){const b=document.createElement('button');b.type='button';b.textContent='Đi tới Thanh Vân Kiếm Tông';b.style.cssText='margin-top:6px';b.onclick=()=>{try{t.game.travelTo(tv);}catch(e){t.ui?.toast?.(String(e?.message||e));}};el.append(b);}}};ve();return t.subscribe(ve);}});
+    if(v?.di){const tv=nclTvSlot({...t.game.env,run:r});const b=document.createElement('button');b.type='button';b.style.cssText='margin-top:6px';
+     if(tv&&tv!==r.viTri){b.textContent='Đi tới Thanh Vân Kiếm Tông';b.onclick=()=>{try{t.game.travelTo(tv);}catch(e){t.ui?.toast?.(String(e?.message||e));}};el.append(b);}
+     else if(tv){b.textContent='Vào hậu viện (đêm trốn)';b.disabled=!!(r.active||r.tran);b.onclick=()=>{try{t.game.modAction(ID,'ncl_vao',{});}catch(e){t.ui?.toast?.(String(e?.message||e));}};el.append(b);}}};ve();return t.subscribe(ve);}});
    let cuGT='';t.subscribe(st=>{const r=st?.run,v=r&&!r.ketThuc?nclViec(r):null,g=v&&!['xong','tu_choi','that_bai'].includes(nclData(r).buoc)?v.ngan:'';if(g!==cuGT){cuGT=g;dk?.setValue?.(g);}});}catch(e){note('nclDock',e);}
   if(typeof api.ui?.addSlot==='function')api.ui.addSlot('npcCard',{id:'ncl',title:'Đêm trước ngày cưới',mount(el,_tt,npcId){const box=el.closest?.('.mod-khoi-npc > div');const ve=()=>{el.replaceChildren();const r=state()?.run;const show=npcId===NCL&&!!r;if(box)box.style.display=show?'':'none';if(!show)return;const d=nclData(r);
    const T={'':nclConO(r)?'Chưa mở: tới một thôn / trấn / thành bất kỳ (từ Luyện Khí) sẽ nhận thư của nàng.':'Nàng không còn ở Thanh Vân Kiếm Tông, chuỗi không mở.',chuan_bi:'Đã nhận lời ('+({phu:'Ẩn Tức Phù',lenh:'lệnh bài cổng sau',mon:'đường mòn sau núi'}[d.prep]||'')+'): tới Thanh Vân Kiếm Tông để vào đêm trốn.',cong_sau:'Đang ở cổng sau.',truy_binh:'Đang chạy khỏi truy binh.',chon_duong:'Đã thoát, chờ chọn đường.',xong:'Đã giúp nàng bỏ trốn ('+({dong_hanh:'đi cùng ngươi',vao_tong:'vào tông của ngươi',tan_tu:'làm tán tu'}[d.ket]||'')+').',tu_choi:'Ngươi đã đốt thư.',that_bai:'Bị truy binh bắt về, chuỗi đóng.'};
