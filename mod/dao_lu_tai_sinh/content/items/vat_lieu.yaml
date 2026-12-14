@@ -30,13 +30,26 @@
   mo_ta: Sen xanh trăm năm mới nở một lần, hương sen gọi được hồn về xác. Dẫn hồn phách nhập vào nhục thân mới.
   goi_y: Giữa đầm sâu hay dưới chân thác, nơi giao long canh một đóa sen xanh.
 
-# Nhẫn chứa hồn đạo lữ (bước 1 chuỗi Tái sinh): mỗi hồn một chiếc, main.js trả lại nếu lỡ bán / vứt.
-# Hoàng phẩm, giá 10 linh thạch (sàn khung giá Hoàng phẩm) để không bán lấy lời. Hình mượn của Nhẫn Tàn Hồn (pháp khí gốc), đặt ở main.js.
+# Lá phiên chứa tàn hồn (bước 1 chuỗi Tái sinh, 1.6.0): một lá chứa mọi hồn đã thu, chỉ dùng cho nhiệm vụ phục sinh.
+# Loại khac: không trang bị, không chỉ số. Không khai gia: game không cho bán ("không ai định được giá"), không vào bảng rơi /
+# cửa hàng (như item.nhan_cu của game). pham_cap 7 để xếp hạng cao; thẻ vật ghi phẩm "Bất diệt" (móc itemCard ở main.js),
+# lỡ mất thì main.js trả lại. Hình mượn của Vạn Hồn Phiên (pháp khí gốc), đặt ở main.js.
+# main.js còn khóa vĩnh viễn (không vứt / bán / nộp), chặn cất kho, giữ ở ô đầu hành trang, khung chi tiết chỉ mô tả + tàn hồn.
+# Không ghi goi_y: khung chi tiết chỉ còn mô tả và tàn hồn.
+- id: item.dao_lu_tai_sinh_duong_hon_phien
+  ten: Dưỡng Hồn Phiên
+  loai: khac
+  pham_cap: 7
+  tag: [chi_khai_bao]
+  mo_ta: Lá phiên vải đen thêu chỉ bạc, phất lên là âm khí tụ lại thành sương. Bao nhiêu tàn hồn cũng trú được bên trong, chờ ngày có nhục thân mới. Không dùng để đánh, không tăng tu vi, chỉ giữ hồn; không vứt, bán, nộp hay cất đi được.
+
+# Nhẫn chứa hồn bản cũ (trước 1.6.0, mỗi hồn một chiếc): giữ định nghĩa để save cũ còn đọc được; main.js đổi hết sang
+# một Dưỡng Hồn Phiên rồi bỏ nhẫn khỏi túi.
 - id: item.dao_lu_tai_sinh_duong_hon_gioi
-  ten: Dưỡng Hồn Giới
+  ten: Dưỡng Hồn Giới (cũ)
   loai: khac
   pham_cap: 2
   tag: [chi_khai_bao]
   gia: 10
-  mo_ta: Nhẫn bạc mờ sương, sờ vào lạnh như tay người đã khuất. Hồn phách cố nhân trú tạm bên trong, chờ ngày có nhục thân mới.
-  goi_y: Thu hồn phách đạo lữ ở nơi người ngã xuống, hay hồn cố nhân kiếp trước đã gọi về.
+  mo_ta: Nhẫn chứa hồn bản cũ, đã thay bằng Dưỡng Hồn Phiên. Hồn bên trong tự chuyển sang lá phiên.
+  goi_y: Không còn dùng.

@@ -1,0 +1,352 @@
+# Sự kiện của mod Hôn Ước Nam Cung. weight 0: không tự rút, chỉ mở từ main.js (h.openEncounter) hoặc từ điểm của chuỗi.
+# doi_tuong = Nam Cung Linh (npc.nam_cung_linh, khai qua nhan_mach). dich = Mộ Dung Triệt, chong = phu quân hiện tại:
+# khai `from: ten` cho trình kiểm nội dung, main.js / chuỗi truyền id người thật đè lên (biến có sẵn thì game không rút lại).
+# Hiệu ứng, điều kiện hon_uoc_nam_cung_* khai ở main.js.
+
+# ---------- Trốn hôn ước (nàng chưa kết hôn) ----------
+
+- id: ev.hon_uoc_nam_cung_nho_tron
+  nhan_mach: [quen_biet]
+  kind: su_kien
+  weight: 0
+  ten: Lời nhờ trong góc khuất
+  vars:
+    dich: { from: ten }
+  text: >
+    {doi_tuong} kéo ngươi vào góc khuất, giọng hạ thật thấp: "Ngày cưới với {dich} đã định. Hai nhà gả con như đổi quân
+    cờ, ta không muốn làm quân cờ. Ta đã tính đường trốn khỏi tông, chỉ còn thiếu một người không ai mua chuộc được. Ta cần
+    một chỗ trú ngoài tầm tay hai nhà, và một người đưa ta qua hộ sơn đại trận đêm trước ngày cưới."
+  choices:
+    - text: Nhận lời giúp {doi_tuong.ngoi}
+      effects:
+        - time: 0.01
+        - say: { ai: "{doi_tuong}", text: "Ta biết không nhìn lầm người. Lo chỗ trú trước, ở thành trấn gần đây có thuyền buôn đi xa." }
+        - hon_uoc_nam_cung_mo_chuoi: tron_hon
+    - text: Khuyên {doi_tuong.ngoi} nghĩ lại
+      effects:
+        - hon_uoc_nam_cung_hen_lai: true
+        - log: "{doi_tuong} cười nhạt, buông tay áo ngươi ra. Nàng không nói thêm câu nào."
+
+# Bước 1: thành trấn gần nhất (tai_noi), lo thuyền và chỗ trú
+- id: ev.hon_uoc_nam_cung_duong_lui
+  nhan_mach: [quen_biet]
+  kind: su_kien
+  weight: 0
+  ten: Thuyền buôn đi xa
+  cap_viec: 1 # giá theo bậc tính ở cấp này, không theo cảnh giới Mộ Dung Triệt trong biến
+  vars:
+    dich: { from: ten }
+    chu_thuyen: { from: ten }
+  text: >
+    Ở bến {dia_danh} có thuyền buôn của {chu_thuyen} chạy hàng ra tận ngoài biên, mỗi chuyến đi nửa năm không ghé bờ. Một
+    tiểu thư bỏ trốn muốn biến mất, không chỗ nào hợp hơn khoang hàng của chiếc thuyền này.
+  choices:
+    - text: Đưa {chu_thuyen} một túi linh thạch để giữ kín miệng ({lt.8} linh thạch)
+      requires: { linh_thach: { bac: 8 } }
+      effects:
+        - time: 0.05
+        - linh_thach: { bac: -8 }
+        - log: "{chu_thuyen} đếm đủ linh thạch, gật đầu: khoang cuối để trống, đêm nào có người tới là nhổ neo."
+        - advance_chain: chain.hon_uoc_nam_cung_tron_hon
+        - hon_uoc_nam_cung_dat_noi: tong
+    - text: Mặc cả với {chu_thuyen}
+      check: { chi_so: ngo_tinh, do_kho: "+4" }
+      success:
+        - time: 0.05
+        - log: "Ngươi kể khéo chuyện đường biên nhiều trạm thuế. {chu_thuyen} cười, nhận chở người coi như trả ơn chỉ đường."
+        - advance_chain: chain.hon_uoc_nam_cung_tron_hon
+        - hon_uoc_nam_cung_dat_noi: tong
+      failure:
+        - time: 0.05
+        - log: "{chu_thuyen} lắc đầu: chở người của tông môn, lộ ra thì mất cả thuyền. Phải tìm dịp khác."
+        - advance_chain: { id: chain.hon_uoc_nam_cung_tron_hon, buoc: "1" }
+    - text: Để sau
+      effects:
+        - advance_chain: { id: chain.hon_uoc_nam_cung_tron_hon, buoc: "1" }
+
+# Bước 2: về tông của nàng (main.js đặt chỗ), đêm trước ngày cưới đưa nàng qua hộ sơn đại trận
+- id: ev.hon_uoc_nam_cung_dem_tron
+  nhan_mach: [quen_biet]
+  kind: chien_dau
+  weight: 0
+  ten: Đêm trốn núi
+  vars:
+    dich: { from: ten }
+    tuan:
+      from: enemy
+      theo_nguoi_choi: true
+      loai: tu_si
+      canh_gioi: [0, 0]
+  text: >
+    Đêm trước ngày cưới, đèn đỏ đã treo kín {dia_danh}. {doi_tuong} khoác áo đen đứng chờ dưới chân tường phía tây, tay
+    nắm một túi nhỏ. Hộ sơn đại trận sáng mờ trên đầu; một toán {tuan} tuần núi vừa đi qua, sắp tới lượt đổi ca.
+  choices:
+    - text: Dẫn {doi_tuong.ngoi} lách qua khe trận lúc đổi ca
+      check: { chi_so: than_phap, do_kho: "+4" }
+      success:
+        - time: 0.05
+        - log: "Hai bóng người lướt qua khe trận đúng lúc đèn đổi ca chập chờn. Khi chuông canh vang lên, các ngươi đã ở ngoài núi."
+        - advance_chain: chain.hon_uoc_nam_cung_tron_hon
+        - hon_uoc_nam_cung_dat_noi: hoang_da
+      failure:
+        - log: "Một đệ tử tuần núi quay đầu đúng lúc, tiếng hô vang lên. Không còn đường lách, phải đánh."
+        - combat: "{tuan}"
+          kem: [{ id: "{tuan}", so: 1 }]
+        - log: Toán tuần núi nằm la liệt. Ngươi kéo tay nàng chạy qua khe trận trước khi chuông báo động kịp vang.
+          if: won
+        - advance_chain: chain.hon_uoc_nam_cung_tron_hon
+          if: won
+        - hon_uoc_nam_cung_dat_noi: hoang_da
+          if: won
+        - log: Ngươi bị đánh bật khỏi tường núi. Nàng bị giữ lại, đành chờ một đêm khác.
+          if: { not: { node_flag: won } }
+        - advance_chain: { id: chain.hon_uoc_nam_cung_tron_hon, buoc: "2" }
+          if: { not: { node_flag: won } }
+        - hon_uoc_nam_cung_dat_noi: tong
+          if: { not: { node_flag: won } }
+    - text: Đánh ngất toán tuần núi, mở đường
+      effects:
+        - time: 0.05
+        - combat: "{tuan}"
+          muc: tinh_anh
+          kem: [{ id: "{tuan}", so: 2 }]
+        - log: Toán tuần núi ngã gục không kịp kêu một tiếng. Ngươi đưa nàng xuyên qua hộ sơn đại trận ra ngoài núi.
+          if: won
+        - advance_chain: chain.hon_uoc_nam_cung_tron_hon
+          if: won
+        - hon_uoc_nam_cung_dat_noi: hoang_da
+          if: won
+        - log: Ngươi bị đánh bật khỏi tường núi. Nàng bị giữ lại, đành chờ một đêm khác.
+          if: { not: { node_flag: won } }
+        - advance_chain: { id: chain.hon_uoc_nam_cung_tron_hon, buoc: "2" }
+          if: { not: { node_flag: won } }
+        - hon_uoc_nam_cung_dat_noi: tong
+          if: { not: { node_flag: won } }
+    - text: Để đêm khác
+      effects:
+        - log: Ngươi ra hiệu cho nàng quay về phòng. Còn đêm khác.
+        - advance_chain: { id: chain.hon_uoc_nam_cung_tron_hon, buoc: "2" }
+        - hon_uoc_nam_cung_dat_noi: tong
+
+# Bước 3a: Mộ Dung Triệt còn sống thì đuổi theo, chặn ở chốn hoang dã gần nhất
+- id: ev.hon_uoc_nam_cung_kiem_duoi
+  nhan_mach: [quen_biet]
+  kind: chien_dau
+  weight: 0
+  ten: Kiếm đuổi sau lưng
+  vars:
+    dich: { from: ten }
+  text: >
+    Tới {dia_danh}, một luồng kiếm quang đáp xuống chắn ngang đường. {dich} áo trắng đẫm sương đêm, kiếm dài chưa rút:
+    "Nam Cung Linh. Ngươi định để Mộ Dung gia thành trò cười cho cả Đại Ung?" {doi_tuong} lùi nửa bước, nắm chặt tay áo ngươi.
+  choices:
+    - text: "Nói thẳng: chính {dich} cũng không muốn cuộc hôn này"
+      check: { chi_so: dao_tam, do_kho: "+4" }
+      success:
+        - time: 0.05
+        - say: { ai: "{dich}", text: "...Phải. Ta cũng không muốn. Về tông, ta tự đi nói với phụ thân: hôn ước này do ta hủy, không ai trách được nàng." }
+        - npc_relation: { npc: "{dich}", gia_tri: 10 }
+        - npc_relation: { npc: "{doi_tuong}", gia_tri: 25 }
+        - add_item: item.nam_cung_chi_thuy_kinh
+        - log: "{doi_tuong} chép lại gia huấn Nam Cung tặng ngươi: «Biết dừng thì không nguy». Từ nay nàng không còn hôn ước."
+        - hon_uoc_nam_cung_xong: tron_hon
+        - advance_chain: chain.hon_uoc_nam_cung_tron_hon
+      failure:
+        - log: "{dich} không nghe, kiếm đã ra khỏi vỏ: \"Nói nhiều vô ích, thắng được kiếm của ta rồi hãy nói.\""
+        - combat: "{dich}"
+          xu_tri: false
+        - npc_relation: { npc: "{doi_tuong}", gia_tri: 25 }
+          if: won
+        - add_item: item.nam_cung_chi_thuy_kinh
+          if: won
+        - log: "{dich} chống kiếm đứng dậy, nhìn nàng rất lâu rồi quay đi: \"Kiếm không bằng người, ta không có tư cách giữ nàng.\" {doi_tuong} chép lại gia huấn Nam Cung tặng ngươi."
+          if: won
+        - hon_uoc_nam_cung_xong: tron_hon
+          if: won
+        - advance_chain: chain.hon_uoc_nam_cung_tron_hon
+          if: won
+        - log: "Ngươi ngã xuống. {dich} đưa {doi_tuong} về núi; lúc đi nàng còn ngoái lại nhìn ngươi."
+          if: { not: { node_flag: won } }
+        - hon_uoc_nam_cung_that_bai: true
+          if: { not: { node_flag: won } }
+        - fail_chain: chain.hon_uoc_nam_cung_tron_hon
+          if: { not: { node_flag: won } }
+    - text: Rút kiếm chặn {dich}
+      effects:
+        - time: 0.05
+        - combat: "{dich}"
+          xu_tri: false
+        - npc_relation: { npc: "{dich}", gia_tri: -10 }
+          if: won
+        - npc_relation: { npc: "{doi_tuong}", gia_tri: 25 }
+          if: won
+        - add_item: item.nam_cung_chi_thuy_kinh
+          if: won
+        - log: "{dich} chống kiếm đứng dậy, nhìn nàng rất lâu rồi quay đi: \"Kiếm không bằng người, ta không có tư cách giữ nàng.\" {doi_tuong} chép lại gia huấn Nam Cung tặng ngươi."
+          if: won
+        - hon_uoc_nam_cung_xong: tron_hon
+          if: won
+        - advance_chain: chain.hon_uoc_nam_cung_tron_hon
+          if: won
+        - log: "Ngươi ngã xuống. {dich} đưa {doi_tuong} về núi; lúc đi nàng còn ngoái lại nhìn ngươi."
+          if: { not: { node_flag: won } }
+        - hon_uoc_nam_cung_that_bai: true
+          if: { not: { node_flag: won } }
+        - fail_chain: chain.hon_uoc_nam_cung_tron_hon
+          if: { not: { node_flag: won } }
+
+# Bước 3b: Mộ Dung Triệt đã mất thì không ai đuổi theo
+- id: ev.hon_uoc_nam_cung_ra_nui
+  nhan_mach: [quen_biet]
+  kind: su_kien
+  weight: 0
+  ten: Ra khỏi núi
+  text: >
+    Tới {dia_danh}, sau lưng không có ai đuổi theo. Người từng mang hôn ước với nàng đã không còn trên đời, Nam Cung gia
+    cũng chẳng còn cớ gì giữ nàng. {doi_tuong} đứng nhìn về phía núi rất lâu rồi cúi đầu chào ngươi.
+  choices:
+    - text: Đưa {doi_tuong.ngoi} tới chỗ trú
+      effects:
+        - time: 0.05
+        - npc_relation: { npc: "{doi_tuong}", gia_tri: 25 }
+        - add_item: item.nam_cung_chi_thuy_kinh
+        - log: "{doi_tuong} chép lại gia huấn Nam Cung tặng ngươi: «Biết dừng thì không nguy». Từ nay nàng không còn hôn ước."
+        - hon_uoc_nam_cung_xong: tron_hon
+        - advance_chain: chain.hon_uoc_nam_cung_tron_hon
+
+# ---------- Hòa ly (nàng đã kết hôn) ----------
+
+- id: ev.hon_uoc_nam_cung_nho_ly
+  nhan_mach: [quen_biet]
+  kind: su_kien
+  weight: 0
+  ten: Tờ hòa ly chưa ký
+  vars:
+    chong: { from: ten }
+  text: >
+    {doi_tuong} rót trà mà không uống. "Ta và {chong} thành đạo lữ đã lâu, chưa ngày nào cùng chung một ý. Ta muốn hòa ly.
+    {chong} không chịu ký, Nam Cung gia sợ mất mặt cũng không chịu nhận ta về. Ngươi giúp ta một lần được không?"
+  choices:
+    - text: Nhận lời giúp {doi_tuong.ngoi}
+      effects:
+        - time: 0.01
+        - say: { ai: "{doi_tuong}", text: "Đa tạ. Phải qua được cửa nhà ta trước, gia chủ không gật đầu thì tờ hòa ly cũng vô dụng." }
+        - hon_uoc_nam_cung_mo_chuoi: ly_hon
+    - text: Khuyên {doi_tuong.ngoi} nhẫn thêm
+      effects:
+        - hon_uoc_nam_cung_hen_lai: true
+        - log: "{doi_tuong} cúi đầu nhìn chén trà đã nguội. Nàng không nhắc lại chuyện ấy nữa."
+
+# Bước 1: Nam Cung gia (main.js đặt chỗ), thuyết phục gia chủ nhận nàng về
+- id: ev.hon_uoc_nam_cung_gia_toc
+  nhan_mach: [quen_biet]
+  kind: su_kien
+  weight: 0
+  ten: Thiên sảnh Nam Cung gia
+  cap_viec: 2 # sính lễ theo cấp của Nam Cung gia, không theo cảnh giới phu quân trong biến
+  vars:
+    chong: { from: ten }
+  text: >
+    Tới phủ Nam Cung ở {dia_danh}, gia chủ tiếp ngươi ở thiên sảnh. Nghe xong chuyện của {doi_tuong}, ông đặt chén trà xuống:
+    "Con gái gả đi như bát nước hắt đi. Hòa ly với {chong}, mặt mũi Nam Cung gia để đâu?"
+  choices:
+    - text: "Lấy gia huấn «Biết dừng thì không nguy» ra mà nói lý"
+      check: { chi_so: ngo_tinh, do_kho: "+4" }
+      success:
+        - time: 0.05
+        - log: Gia chủ im lặng hồi lâu rồi thở dài, viết một phong thư nhận con gái về nhà, đóng ấn Nam Cung gia.
+        - advance_chain: chain.hon_uoc_nam_cung_ly_hon
+        - hon_uoc_nam_cung_dat_noi: chong
+      failure:
+        - time: 0.02
+        - log: Gia chủ phất tay áo tiễn khách. Phải chờ dịp khác mới nói lại được.
+        - advance_chain: { id: chain.hon_uoc_nam_cung_ly_hon, buoc: "1" }
+    - text: Đền lại sính lễ thay nàng ({lt.10} linh thạch)
+      requires: { linh_thach: { bac: 10 } }
+      effects:
+        - time: 0.05
+        - linh_thach: { bac: -10 }
+        - log: Sính lễ trả đủ, Nam Cung gia không còn nợ ai. Gia chủ viết một phong thư nhận con gái về nhà, đóng ấn Nam Cung gia.
+        - advance_chain: chain.hon_uoc_nam_cung_ly_hon
+        - hon_uoc_nam_cung_dat_noi: chong
+    - text: Để sau
+      effects:
+        - advance_chain: { id: chain.hon_uoc_nam_cung_ly_hon, buoc: "1" }
+
+# Bước 2: chỗ phu quân đang ở (main.js đặt chỗ), đưa tờ hòa ly
+- id: ev.hon_uoc_nam_cung_hoa_ly
+  nhan_mach: [quen_biet]
+  kind: chien_dau
+  weight: 0
+  ten: Tờ hòa ly
+  vars:
+    chong: { from: ten }
+  text: >
+    Ngươi tìm được {chong} ở {dia_danh}, đặt tờ hòa ly cùng phong thư của Nam Cung gia lên bàn. Hắn liếc qua ấn son,
+    mặt sầm lại: "Đạo lữ của ta, cần gì người ngoài nhúng tay?"
+  choices:
+    - text: Khuyên {chong} buông tay cho cả hai cùng nhẹ
+      check: { chi_so: dao_tam, do_kho: "+4" }
+      success:
+        - time: 0.05
+        - log: "{chong} nhìn tờ hòa ly rất lâu, cuối cùng cầm bút ký tên. Hắn không nói thêm câu nào."
+        - npc_relation: { npc: "{chong}", gia_tri: -5 }
+        - npc_relation: { npc: "{doi_tuong}", gia_tri: 25 }
+        - add_item: item.nam_cung_chi_thuy_kinh
+        - log: "{doi_tuong} chép lại gia huấn Nam Cung tặng ngươi: «Biết dừng thì không nguy»."
+        - hon_uoc_nam_cung_xong: ly_hon
+        - advance_chain: chain.hon_uoc_nam_cung_ly_hon
+      failure:
+        - time: 0.02
+        - log: "{chong} xé đôi tờ hòa ly, đuổi ngươi ra cửa. Phải viết lại tờ khác, chờ dịp khác."
+        - advance_chain: { id: chain.hon_uoc_nam_cung_ly_hon, buoc: "2" }
+        - hon_uoc_nam_cung_dat_noi: chong
+    - text: "Thách {chong} tỉ thí: thua thì ký"
+      effects:
+        - time: 0.05
+        - combat: "{chong}"
+          xu_tri: false
+        - log: "{chong} thua tâm phục, ký tên vào tờ hòa ly rồi quay mặt đi."
+          if: won
+        - npc_relation: { npc: "{chong}", gia_tri: -20 }
+          if: won
+        - npc_relation: { npc: "{doi_tuong}", gia_tri: 25 }
+          if: won
+        - add_item: item.nam_cung_chi_thuy_kinh
+          if: won
+        - log: "{doi_tuong} chép lại gia huấn Nam Cung tặng ngươi: «Biết dừng thì không nguy»."
+          if: won
+        - hon_uoc_nam_cung_xong: ly_hon
+          if: won
+        - advance_chain: chain.hon_uoc_nam_cung_ly_hon
+          if: won
+        - log: "{chong} cười lạnh, cất tờ hòa ly đi. Phải chờ dịp khác."
+          if: { not: { node_flag: won } }
+        - advance_chain: { id: chain.hon_uoc_nam_cung_ly_hon, buoc: "2" }
+          if: { not: { node_flag: won } }
+        - hon_uoc_nam_cung_dat_noi: chong
+          if: { not: { node_flag: won } }
+    - text: Để sau
+      effects:
+        - advance_chain: { id: chain.hon_uoc_nam_cung_ly_hon, buoc: "2" }
+        - hon_uoc_nam_cung_dat_noi: chong
+
+# ---------- Chuỗi nhiệm vụ của game (bảng Ghi chú, mỗi bước một điểm trên bản đồ) ----------
+# main.js mở chuỗi (ghi run.chains[...]) khi người chơi nhận lời; nguoi: doi_tuong nên nàng mất thì chuỗi tự dứt.
+# tai: truoc = ô main.js đặt (hon_uoc_nam_cung_dat_noi); tai_noi = ô gần nhất đúng loại nơi. Bước 3 không dùng
+# tai_noi: noi.hoang_da vì ô hoang dã mang loại địa hình (rừng, núi…), noi.hoang_da không khớp ô nào.
+- id: chain.hon_uoc_nam_cung_tron_hon
+  ten: Trốn hôn ước
+  nguoi: doi_tuong
+  steps:
+    "1": { encounter: ev.hon_uoc_nam_cung_duong_lui, tre_nam: [0.01, 0.03], tai_noi: noi.thanh_tri }
+    "2": { encounter: ev.hon_uoc_nam_cung_dem_tron, tre_nam: [0.03, 0.08], tai: truoc }
+    "3a": { encounter: ev.hon_uoc_nam_cung_kiem_duoi, tre_nam: [0.01, 0.03], tai: truoc, requires: { hon_uoc_nam_cung_mdt_song: true } }
+    "3b": { encounter: ev.hon_uoc_nam_cung_ra_nui, tre_nam: [0.01, 0.03], tai: truoc }
+
+- id: chain.hon_uoc_nam_cung_ly_hon
+  ten: Hòa ly
+  nguoi: doi_tuong
+  steps:
+    "1": { encounter: ev.hon_uoc_nam_cung_gia_toc, tre_nam: [0.01, 0.03], tai: truoc }
+    "2": { encounter: ev.hon_uoc_nam_cung_hoa_ly, tre_nam: [0.01, 0.03], tai: truoc }

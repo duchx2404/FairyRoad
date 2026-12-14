@@ -27,7 +27,7 @@
           if: { not: { node_flag: won } }
 
 # Bước 1 của chuỗi Tái sinh: đạo lữ đã mất, hồn phách còn vương ở nơi ngã xuống. Tới nơi là main.js tự mở;
-# hồn trú vào Dưỡng Hồn Giới, nhẫn vào túi người chơi.
+# hồn trú vào Dưỡng Hồn Phiên (một lá chứa mọi hồn; chưa có thì lá phiên vào túi người chơi).
 - id: ev.dao_lu_tai_sinh_thu_hon
   nhan_mach: [dao_lu] # khai biến {doi_tuong}; main.js truyền id đạo lữ cụ thể khi mở
   kind: su_kien
@@ -37,11 +37,11 @@
     Ở {dia_danh} vẫn còn một luồng âm khí lởn vởn không tan. Ngươi nhận ra hơi thở quen thuộc: hồn phách {doi_tuong}
     chưa chịu đi, như còn chờ ai. Không có thân xác, hồn không trụ được mãi.
   choices:
-    - text: Tháo nhẫn, mời hồn phách {doi_tuong.ngoi} vào trú tạm
+    - text: Giương Dưỡng Hồn Phiên, mời hồn phách {doi_tuong.ngoi} vào trú tạm
       effects:
         - time: 0.01
         - dao_lu_tai_sinh_thu_hon: true
-        - log: Luồng âm khí quấn quanh ngón tay ngươi rồi chui vào lòng nhẫn. Mặt nhẫn mờ đi một lớp sương. Từ nay Dưỡng Hồn Giới giữ hồn {doi_tuong}, chờ ngày có nhục thân mới.
+        - log: Lá phiên phất một vòng, luồng âm khí cuộn theo rồi chìm vào lớp vải đen, chỉ bạc trên phiên sáng lên một nét. Từ nay Dưỡng Hồn Phiên giữ hồn {doi_tuong}, chờ ngày có nhục thân mới.
     - text: Để {doi_tuong.ngoi} siêu thoát
       effects:
         - dao_lu_tai_sinh_de_hon: true
@@ -192,7 +192,7 @@
         - log: Ngươi cất vật liệu lại.
         - advance_chain: { id: chain.dao_lu_tai_sinh_nhuc_than, buoc: "5" }
 
-# Bước 6: đưa hồn từ Dưỡng Hồn Giới vào nhục thân. Người chơi phải tới Nguyên Anh (canh_gioi 4) và có một Dẫn Hồn Hoa
+# Bước 6: đưa hồn từ Dưỡng Hồn Phiên vào nhục thân. Người chơi phải tới Nguyên Anh (canh_gioi 4) và có một Dẫn Hồn Hoa
 # (vật của game, item.dan_hon_hoa: đấu giá, yêu vực / di tích); main.js lấy hoa khỏi túi khi hồn nhập xong.
 - id: ev.dao_lu_tai_sinh_nhap_hon
   nhan_mach: [dao_lu] # khai biến {doi_tuong}; chuỗi truyền id đạo lữ
@@ -200,8 +200,8 @@
   weight: 0
   ten: Hồn nhập nhục thân
   text: >
-    Nhục thân {doi_tuong} nằm yên như đang ngủ, chỉ thiếu hồn. Dẫn hồn từ Dưỡng Hồn Giới vào thân phải dùng nguyên anh
-    của chính mình làm cầu nối; chưa có nguyên anh thì hồn đi nửa đường sẽ tán. Hồn rời nhẫn lại dễ lạc: phải cho nhục thân
+    Nhục thân {doi_tuong} nằm yên như đang ngủ, chỉ thiếu hồn. Dẫn hồn từ Dưỡng Hồn Phiên vào thân phải dùng nguyên anh
+    của chính mình làm cầu nối; chưa có nguyên anh thì hồn đi nửa đường sẽ tán. Hồn rời lá phiên lại dễ lạc: phải cho nhục thân
     ngậm một cánh Dẫn Hồn Hoa, hồn nhìn màu hoa mà tìm về.
   choices:
     - text: Cho {doi_tuong.ngoi} ngậm cánh Dẫn Hồn Hoa, lấy nguyên anh làm cầu dẫn hồn vào thân
@@ -213,6 +213,24 @@
       effects:
         - log: Ngươi phủ lại tấm vải lên nhục thân rồi rời đi.
         - advance_chain: { id: chain.dao_lu_tai_sinh_nhuc_than, buoc: "6" }
+
+# Sau khi hồi sinh (1.6.0): người sống lại khác giới với người chơi, chưa là đạo lữ, không phải con cháu thì ngỏ lời kết
+# đạo lữ để báo đáp. main.js mở sự kiện này ngay sau "Hồn nhập nhục thân" (biến doi_tuong = người vừa sống lại).
+- id: ev.dao_lu_tai_sinh_ngo_loi
+  nhan_mach: [dao_lu] # khai biến {doi_tuong}; main.js truyền id người vừa sống lại
+  kind: su_kien
+  weight: 0
+  ten: Ơn tái sinh
+  text: >
+    {doi_tuong} ngồi dậy, cúi đầu thật lâu trước ngươi. "Mạng này là ngươi nhặt từ chỗ chết về, thân này là ngươi nặn
+    lại từng tấc. Ơn ấy trả cả đời cũng không hết. Nếu ngươi không chê, xin cho ta được ở bên, kết làm đạo lữ."
+  choices:
+    - text: Nhận lời, kết làm đạo lữ với {doi_tuong.ngoi}
+      effects:
+        - dao_lu_tai_sinh_ket_dao_lu: true
+    - text: Từ chối khéo, chỉ mong {doi_tuong.ngoi} sống tốt
+      effects:
+        - log: Ngươi đỡ người dậy, lắc đầu. Ánh mắt kia thoáng buồn rồi dịu lại, như đã hiểu.
 
 # Chuỗi nhiệm vụ của game: hiện ở bảng Ghi chú, mỗi bước mọc một điểm sự kiện trên bản đồ.
 # main.js tự mở chuỗi khi đạo lữ mất (ghi run.chains[...] với vars.doi_tuong = id đạo lữ, slot = nơi hồn vương) và tự
