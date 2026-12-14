@@ -1,34 +1,42 @@
-// Phát triển thế lực — lập tông, lập thành theo luật game.
-// Tông môn: đường gốc của game (khai sơn ở động phủ / đất hoang / phế tích, nâng tầng môn phái → tông môn → đại tông môn).
-// Thành: thôn lập trong động phủ của người chơi = một Nhà của game đặt tại đó (điều kiện như mua phủ đệ ở thôn);
-//   bậc thôn đi theo hạng nhà: hào tộc = Thôn, tiểu gia tộc = Trấn, gia tộc / thế gia = Thành, hoàng tộc = Vương Thành.
-// Vương Thành: thêm bậc thế gia → hoàng tộc cho riêng nhà này (game chỉ có hoàng tộc của các nước), có Hoàng cung;
-//   chức danh Hoàng thất là chức danh hoàng tộc gốc của game.
+// Phát triển thế lực — lập tông, lập thành.
+// Lập ngay tại chỗ đứng (đất trống, động phủ của mình hoặc phế tích tông cũ), không cần mở động phủ trước;
+// nơi lập đổi theo tên người chơi đặt. Trúc Cơ khai sơn lập tông được, Luyện Khí lập thôn được.
+// Tông môn: tông của game (Tông vụ, Tàng Kinh Các, Bảo khố... gốc), nâng tầng môn phái → tông môn → đại tông môn
+//   theo luật game. Mod xếp sẵn người thật vào các chức cần để mở đủ điện, gán hệ theo linh căn tổ sư.
+// Thành: thôn = một Nhà của game đặt tại đó; bậc đi theo hạng nhà: hào tộc = Thôn, tiểu gia tộc = Trấn,
+//   gia tộc / thế gia = Thành, hoàng tộc = Vương Thành (là kinh đô). Game coi đây là thôn trấn thật: vào phủ, Gia vụ
+//   gốc; mọi đặc trưng phố thị của bậc đó (phường thị, lò rèn, trạm dịch...) nên đủ tiện ích như thôn trấn gốc.
+// Vương Thành: thêm bậc thế gia → hoàng tộc riêng cho nhà này, có Hoàng cung; chức danh hoàng tộc gốc của game.
 (() => {
-const ID = 'phat_trien_the_luc', VERSION = '1.0.0';
-// Bậc Vương Thành: game không có luật thế gia → hoàng tộc, đặt theo khuôn các bậc nhà / tông của game
-// (bậc cao nhất của tông, đại tông môn, đòi Hóa Thần).
+const ID = 'phat_trien_the_luc', VERSION = '1.1.0';
+// Bậc Vương Thành: game không có luật thế gia → hoàng tộc, đặt theo khuôn các bậc của game.
 const VT_RULE = { to: 'hoang_toc', min: { power: 80, prestige: 70, defense: 60 }, hold: 3 };
 const VT_CANH = 5, VT_CANH_TEN = 'Hóa Thần';
+const TONG_CANH = 2, TONG_CANH_TEN = 'Trúc Cơ';   // khai sơn lập tông
+const THON_CANH = 1, THON_CANH_TEN = 'Luyện Khí'; // lập thôn
 const BAC_TONG = [['mon_phai', 'Môn phái'], ['tong_mon', 'Tông môn'], ['dai_tong_mon', 'Đại tông môn']];
 const BAC_THANH = [['Thôn', ['hao_toc']], ['Trấn', ['tieu_gia_toc']], ['Thành', ['gia_toc', 'the_gia']], ['Vương Thành', ['hoang_toc']]];
-const NOI_BAC = { hao_toc: 'noi.thon', tieu_gia_toc: 'noi.tran', gia_toc: 'noi.thanh', the_gia: 'noi.thanh', hoang_toc: 'noi.thanh' };
+const KIND_BAC = { hao_toc: 'thon', tieu_gia_toc: 'tran', gia_toc: 'thanh', the_gia: 'thanh', hoang_toc: 'kinh_do' };
 const TANG_TEN = { mon_phai: 'môn phái', tong_mon: 'tông môn', dai_tong_mon: 'đại tông môn', hao_toc: 'hào tộc', tieu_gia_toc: 'tiểu gia tộc', gia_toc: 'gia tộc', the_gia: 'thế gia', hoang_toc: 'hoàng tộc' };
+const HE_OK = ['kim', 'moc', 'thuy', 'hoa', 'tho'];
+// Địa danh không lập đè lên được.
+const DD_CHAN = { thon: 'thôn', tran: 'trấn', thanh: 'thành', kinh_do: 'kinh đô', tong_mon: 'sơn môn', gia_toc: 'phủ đệ' };
 const thanhTen = (tier) => (BAC_THANH.find(([, ts]) => ts.includes(tier)) || ['Thôn'])[0];
 
-// Thế lực mà người chơi đứng đầu (kind: 'sect' | 'clan'), bỏ qua thế lực đã diệt.
 const headOf = (run, kind) => {
   for (const [key, st] of Object.entries(run?.admin || {}))
     if (st?.kind === kind && st.role === 'head' && run.factionLive?.[key]?.fallen === undefined) return key;
   return null;
 };
 const tierOf = (run, key) => run?.factionLive?.[key]?.tier || run?.factionOverlay?.[key]?.tier;
-// Thành của người chơi: Nhà người chơi đứng đầu, đặt ở ô có động phủ của người chơi.
+// Thành của người chơi: Nhà người chơi đứng đầu, lập bằng mod (modData.thon) hoặc đặt trong động phủ của mình
+// (thôn khai từ động phủ của mod Tiên Duyên).
 const myTown = (run) => {
   const key = headOf(run, 'clan');
   if (!key) return null;
   const slot = run.factionOverlay?.[key]?.slot;
-  if (!slot || run.noiChon?.[slot]?.chuNhan !== 'nguoi_choi') return null;
+  if (!slot) return null;
+  if (run.modData?.[ID]?.thon?.[key] !== slot && run.noiChon?.[slot]?.chuNhan !== 'nguoi_choi') return null;
   return { key, slot, tier: tierOf(run, key) || 'hao_toc' };
 };
 
@@ -43,8 +51,8 @@ const nameOf = (env, key) => {
   try { return T.core['world/faction'].sectInfo(env, key)?.place?.ten || env.run.factionOverlay?.[key]?.name || key; }
   catch (_) { return env.run.factionOverlay?.[key]?.name || key; }
 };
+const datTenNoi = (run, slot, ten) => { const n = run.noiChon || (run.noiChon = {}); n[slot] = { ...(n[slot] || {}), tenMoi: ten }; };
 
-// Thay tạm hàm của game trong lúc chạy fn (bản game gộp một khối: đổi qua __tuTienPatch là đổi cho cả game).
 const smSwap = (list, fn) => {
   const P = globalThis.__tuTienPatch || {}, undo = [];
   try {
@@ -56,38 +64,91 @@ const smSwap = (list, fn) => {
     return fn();
   } finally { undo.reverse().forEach((u) => u()); }
 };
-// Thay hẳn (bọc) một hàm của game; trả false nếu bản game không có hàm đó.
 const wrapGame = (mod, name, make) => {
   const e = globalThis.__tuTienPatch?.[mod]; const i = e ? e[0].split(',').indexOf(name) : -1;
   if (i < 0) return false;
   const goc = e[1]()[i]; e[2][i](make(goc)); return true;
 };
+// Gọi hàm game với cảnh giới nhân vật tạm nâng (để bỏ điều kiện cảnh giới của game, giữ các điều kiện khác).
+const voiCanh = (e, c, fn) => { const nv = e.run.nhanVat, c0 = nv.canhGioi; nv.canhGioi = Math.max(c0, c); try { return fn(); } finally { nv.canhGioi = c0; } };
 
-// Lập thôn = lập Nhà của game tại động phủ. Giá như mua phủ đệ ở một thôn; bỏ hai điều kiện chỉ đúng với phủ trong
-// thôn trấn có sẵn (ô phải là thôn trấn, thôn trấn còn chỗ). Cảnh giới, linh thạch, chưa đứng đầu nhà nào: giữ của game.
+// Chỗ đứng có lập được không (chung cho tông và thôn).
+const choBlock = (env) => {
+  const r = env?.run;
+  if (!r || r.ketThuc) return 'Chưa vào kiếp';
+  if (r.tran) return 'Đang giao chiến';
+  const s = r.viTri, w = env.world;
+  let sl, info;
+  try { sl = w.slot(s); info = w.info(s); } catch (_) { return 'Không rõ chỗ này'; }
+  if (!sl || sl.an) return 'Chỗ này không lập được';
+  const dd = info?.diaDanh;
+  if (dd && DD_CHAN[dd.loai]) return 'Đây là ' + DD_CHAN[dd.loai] + ' ' + (dd.ten || '') + ', không lập đè lên được';
+  if (Object.entries(r.factionOverlay || {}).some(([k, o]) => o?.slot === s && r.factionLive?.[k]?.fallen === undefined)) return 'Nơi này đã có thế lực';
+  const nc = r.noiChon?.[s];
+  if (nc?.chuNhan && nc.chuNhan !== 'nguoi_choi') return 'Nơi này đã có chủ';
+  return null;
+};
+
+// ---- Lập thôn: lập Nhà của game tại chỗ đứng, giá như mua phủ đệ ở một thôn ----
 const thonGia = (e, goc) => {
   const w = e.world; const s = w.slots.find((x) => w.info(x.id)?.diaDanh?.loai === 'thon');
   return s ? goc.call(null, e, s.id) : undefined;
 };
-const LOOSE = (slot) => [
+const LOOSE_THON = (slot) => [
   ['core/admin/manor', 'manorCost', (goc) => function (e, s) { return s === slot ? thonGia(e, goc) : goc.apply(this, arguments); }],
   ['core/world/faction_new', 'townHasRoom', (goc) => function (e, s) { return s === slot ? true : goc.apply(this, arguments); }],
+  ['core/admin/manor', 'manorBlock', (goc) => function (e, s, ...rest) {
+    if ((s ?? e.run.viTri) !== slot) return goc.call(this, e, s, ...rest);
+    if ((e.run.nhanVat?.canhGioi ?? 0) < THON_CANH) return 'Cần ' + THON_CANH_TEN;
+    return voiCanh(e, 4, () => goc.call(this, e, s, ...rest));
+  }],
 ];
 const lapThonBlock = (env) => {
-  const r = env?.run;
-  if (!r || r.ketThuc) return 'Chưa vào kiếp';
-  const s = r.viTri, nc = r.noiChon?.[s];
-  if (nc?.chuNhan !== 'nguoi_choi' || !nc.dongPhu) return 'Cần đứng trong động phủ của ngươi';
-  if (Object.entries(r.factionOverlay || {}).some(([k, o]) => o?.slot === s && r.factionLive?.[k]?.fallen === undefined)) return 'Nơi này đã có thế lực';
+  const why = choBlock(env);
+  if (why) return why;
   const M = T.core['admin/manor'];
   if (typeof M?.manorBlock !== 'function' || typeof M.foundPlayerClan !== 'function') return 'Bản game này chưa có lập nhà';
-  return smSwap(LOOSE(s), () => M.manorBlock(env, s)) || null;
+  const s = env.run.viTri;
+  return smSwap(LOOSE_THON(s), () => M.manorBlock(env, s)) || null;
 };
-const thonPhi = (env) => {
+const thonPhi = (env) => { try { return smSwap(LOOSE_THON(env.run.viTri), () => T.core['admin/manor'].manorCost(env, env.run.viTri)); } catch (_) { return undefined; } };
+
+// ---- Khai sơn: đường lập tông của game, ngay tại chỗ đứng ----
+const tongRoute = (env) => {
+  const r = env.run, nc = r.noiChon?.[r.viTri];
+  if (nc?.chuNhan === 'nguoi_choi' && nc.dongPhu) return 'cave';
+  try { if (T.core['admin/found'].ruinAt?.(env, r.viTri)) return 'ruin'; } catch (_) {}
+  return 'wild';
+};
+const LOOSE_TONG = (slot) => [
+  ['core/admin/found', 'isMountain', (goc) => function (e, s) { return s === slot ? true : goc.apply(this, arguments); }],
+  ['core/admin/found', 'isOpenGround', (goc) => function (e, s) { return s === slot ? true : goc.apply(this, arguments); }],
+  ['core/world/noi', 'isWild', (goc) => function (e, s) { return s === slot ? true : goc.apply(this, arguments); }],
+  ['core/world/noi', 'basePlaceKind', (goc) => function (e, s) { return s === slot ? undefined : goc.apply(this, arguments); }],
+  ['core/world/faction_new', 'nearestSectGap', () => () => undefined],
+];
+const lapTongBlock = (env) => {
+  const why = choBlock(env);
+  if (why) return why;
+  const F = T.core['admin/found'];
+  if (typeof F?.foundBlock !== 'function' || typeof F.foundPlayerSect !== 'function') return 'Bản game này chưa có lập tông';
+  try { return smSwap(LOOSE_TONG(env.run.viTri), () => F.foundBlock(env, tongRoute(env))) || null; } catch (e) { return String(e?.message || e); }
+};
+const schoolsOf = (env) => {
   try {
-    const M = T.core['admin/manor'];
-    return smSwap(LOOSE(env.run.viTri), () => M.manorCost(env, env.run.viTri));
-  } catch (_) { return undefined; }
+    const ds = T.core['admin/found'].foundSchools(env) || [];
+    return ds.map((x) => { const id = typeof x === 'string' ? x : x?.id; const sc = T.content?.schools?.get?.('school.' + id) || T.content?.schools?.get?.(id); return id && { id, ten: sc?.ten || id }; }).filter(Boolean);
+  } catch (_) { return []; }
+};
+// Đặc trưng phố thị cho thành của người chơi: mọi đặc trưng game cho loại nơi đó; Vương Thành (kinh đô) có cả
+// đặc trưng của thành lẫn của kinh đô.
+const dacTrungCho = (content, kind) => {
+  const loai = kind === 'kinh_do' ? ['thanh', 'kinh_do'] : [kind];
+  const out = [];
+  for (const y of content?.dacTrung?.values?.() || []) {
+    if ((y.noi || []).some((k) => loai.includes(k)) || (kind === 'kinh_do' && y.kinh_do)) out.push(String(y.id).replace(/^dac_trung\./, ''));
+  }
+  return out;
 };
 
 (window.tuTienMods = window.tuTienMods || []).push({
@@ -96,16 +157,11 @@ const thonPhi = (env) => {
     T = t;
     const O = ID + '_o_thanh';
     api.addContent({ '/content/encounters/phat_trien_the_luc.yaml': [
-      { id: 'ev.' + ID + '_phu', kind: 'su_kien', tien_ich: true, mo_thang: true, nhom: 'su_vu', ten: 'Gia vụ',
-        tags: { noi: ['thon', 'tran', 'thanh'] }, requires: { dung_dau: 'gia', [O]: 'chua_vuong' },
-        text: 'Sổ sách, người trong nhà và việc chờ xử.',
-        choices: [{ text: 'Mở sổ gia vụ', effects: [{ mo_quan_ly: 'gia' }] }, { text: 'Cáo lui', effects: [] }] },
       { id: 'ev.' + ID + '_hoang_cung', kind: 'su_kien', tien_ich: true, mo_thang: true, nhom: 'su_vu', ten: 'Hoàng cung',
-        tags: { noi: ['thanh'] }, requires: { dung_dau: 'gia', [O]: 'vuong' },
+        tags: { noi: ['kinh_do'] }, requires: { dung_dau: 'gia', [O]: 'vuong' },
         text: 'Qua ba lớp cửa son là chính điện {dia_danh}. Cấm vệ đứng dọc hành lang, tấu chương các phủ chất thành chồng trên án.',
         choices: [{ text: 'Lên điện nghị sự', effects: [{ mo_quan_ly: 'gia' }] }, { text: 'Lui ra', effects: [] }] },
     ] });
-    // true: đang ở thành của mình · false: không ở đó · 'vuong' / 'chua_vuong': ở đó và đã / chưa lên Vương Thành.
     api.addCondition(O, (v, env) => {
       const r = env.run, tw = myTown(r), at = !!tw && r.viTri === tw.slot;
       if (v === false) return !at;
@@ -115,7 +171,7 @@ const thonPhi = (env) => {
       return true;
     });
 
-    api.addAction('lap_thon', (env, arg) => {
+    api.addAction('lap_thon', (env, arg, ctx) => {
       const r = env.run;
       if (env.readOnly) return;
       const why = lapThonBlock(env);
@@ -123,16 +179,75 @@ const thonPhi = (env) => {
       const ten = cutName(arg?.name);
       if (!ten) fail('Chưa đặt tên thôn');
       const slot = r.viTri;
-      const out = smSwap(LOOSE(slot), () => T.core['admin/manor'].foundPlayerClan(env, {}));
+      const out = smSwap(LOOSE_THON(slot), () => T.core['admin/manor'].foundPlayerClan(env, {}));
       if (!out?.key) fail(out?.why || 'Không lập được thôn');
-      r.noiChon[slot].tenMoi = ten;
+      datTenNoi(r, slot, ten);
+      const d = ctx.data() || {};
+      ctx.setData({ ...d, thon: { ...(d.thon || {}), [out.key]: slot } });
+    });
+    api.addAction('lap_tong', (env, arg, ctx) => {
+      const r = env.run;
+      if (env.readOnly) return;
+      const why = lapTongBlock(env);
+      if (why) fail(why);
+      const ten = cutName(arg?.name);
+      if (!ten) fail('Chưa đặt tên tông');
+      const slot = r.viTri, F = T.core['admin/found'];
+      const school = schoolsOf(env).some((s) => s.id === arg?.school) ? arg.school : undefined;
+      const out = smSwap(LOOSE_TONG(slot), () => F.foundPlayerSect(env, tongRoute(env), { name: ten, ...(school ? { school } : {}) }));
+      if (!out?.key) fail(out?.why || 'Không lập được tông');
+      hoanTatTong(env, ctx, out.key);
+    });
+    // Tông của người chơi (lập ở bảng hay bằng tiện ích gốc): đổi tên nơi theo tên tông, gán hệ, xếp người thật.
+    const hoanTatTong = (env, ctx, key) => {
+      const r = env.run, ov = r.factionOverlay?.[key];
+      const xong = () => { const d = ctx.data() || {}; ctx.setData({ ...d, tong: { ...(d.tong || {}), [key]: r.nam } }); };
+      if (!ov || ov.origin !== 'player') { xong(); return; } // tông kế vị của game: để nguyên
+      if (ov.slot && ov.name) datTenNoi(r, ov.slot, ov.name);
+      if (!ov.he?.length) {
+        const he = ((r.nhanVat?.linhCan || r.nhanVat?.spiritRoot)?.he || []).filter((h) => HE_OK.includes(h)).slice(0, 2);
+        if (he.length) r.factionOverlay[key] = { ...ov, he };
+      }
+      try { xepNguoi(env, key); } catch (e) { api.log('xếp người', e); }
+      xong();
+    };
+    // Tông tự lập chỉ có trưởng lão / đệ tử là người ảo: Bảo khố cần đệ tử nội môn giữ kho, Chấp sự đường / Đan phòng /
+    // Chấp pháp đường cần trưởng lão. Xếp sẵn mỗi chức một người thật (tên không trùng người đang sống).
+    const xepNguoi = (env, key) => {
+      const FA = T.core['world/faction'], st = T.core['admin/core']?.adminOf?.(env, key);
+      const term = st ? T.core['admin/policy']?.termStartOf?.(st) : undefined;
+      let n = 0;
+      for (const rank of ['elder', 'inner_disciple']) {
+        const seats = FA.seatList(env, key);
+        if (seats.some((x) => x.rank === rank && FA.seatHolder(env, key, x.seat))) continue;
+        const seat = seats.find((x) => x.rank === rank && !FA.isPlayerSeat(env, key, x.seat))?.seat;
+        if (!seat) continue;
+        const daCo = new Set(Object.values(env.run.npc || {}).filter((x) => x?.song).map((x) => x.ten));
+        let cand;
+        for (let k = 0; k < 8; k++) { cand = FA.seatCandidate(env, key, seat, term ?? Math.floor(env.run.nam), n + k); if (cand && !daCo.has(cand.name)) break; }
+        if (cand && FA.recruitVirtual(env, key, seat, cand)) n++;
+      }
+    };
+    api.addAction('hoan_tat_tong', (env, _arg, ctx) => {
+      if (env.readOnly) return;
+      const key = headOf(env.run, 'sect');
+      if (key && ctx.data()?.tong?.[key] === undefined) hoanTatTong(env, ctx, key);
     });
     api.addAction('doi_ten', (env, arg) => {
-      const r = env.run, tw = myTown(r);
-      if (env.readOnly || !tw) return;
+      const r = env.run;
+      if (env.readOnly) return;
       const ten = cutName(arg?.name);
       if (!ten) fail('Chưa đặt tên');
-      r.noiChon[tw.slot].tenMoi = ten;
+      if (arg?.kind === 'sect') {
+        const key = headOf(r, 'sect'), ov = key && r.factionOverlay?.[key];
+        if (!ov) fail('Ngươi chưa đứng đầu tông nào');
+        r.factionOverlay[key] = { ...ov, name: ten };
+        if (ov.slot) datTenNoi(r, ov.slot, ten);
+        return;
+      }
+      const tw = myTown(r);
+      if (!tw) fail('Ngươi chưa có thành');
+      datTenNoi(r, tw.slot, ten);
     });
     api.addAction('thang_tang', (env, arg) => {
       const r = env.run;
@@ -143,7 +258,6 @@ const thonPhi = (env) => {
       const why = T.core['admin/ascend'].ascendTier(env, key, r.admin[key]);
       if (typeof why === 'string' && why) fail(why);
     });
-    // Nhà vừa lên hoàng tộc: đổi tên thành Hoàng thất <họ> (một lần cho mỗi nhà).
     api.addAction('len_vuong', (env, _arg, ctx) => {
       const r = env.run, tw = myTown(r);
       if (env.readOnly || !tw || tw.tier !== 'hoang_toc') return;
@@ -185,6 +299,7 @@ const thonPhi = (env) => {
         const b = el('section', ''); b.style.cssText = 'border:1px solid #b9a78a;border-radius:8px;padding:8px 10px;margin:0 0 10px;background:#fbf6ea';
         el('h3', title, b).style.cssText = 'margin:0 0 4px;font-size:15px;color:#7a4a1c'; return b;
       };
+      const ghi = (p, txt, mau = '#85745e') => { const s = el('small', txt, p); s.style.cssText = 'display:block;color:' + mau; return s; };
       const thang = (p, names, cur) => {
         const d = el('div', '', p); d.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:4px 0 6px';
         names.forEach((n, i) => {
@@ -204,7 +319,7 @@ const thonPhi = (env) => {
         return true;
       };
       const chan = (key) => { try { return A.ascendTierBlock(env, key, r.admin[key]) || ''; } catch (e) { return String(e?.message || e); } };
-      const nhapTen = (p, val) => { const i = el('input', null, p); i.value = val || ''; i.maxLength = 24; i.placeholder = 'Tên'; i.style.cssText = 'margin:4px 6px 0 0;padding:3px 6px;border:1px solid #b9a78a;border-radius:5px;background:#fffaf0;color:#493a2a;width:11em'; return i; };
+      const nhapTen = (p, val, goi = 'Tên') => { const i = el('input', null, p); i.value = val || ''; i.maxLength = 24; i.placeholder = goi; i.style.cssText = 'margin:4px 6px 0 0;padding:3px 6px;border:1px solid #b9a78a;border-radius:5px;background:#fffaf0;color:#493a2a;width:11em'; return i; };
 
       // Tông môn
       {
@@ -214,17 +329,19 @@ const thonPhi = (env) => {
           el('div', nameOf(env, key) + ' · ' + (TANG_TEN[tier] || tier) + ' · Chưởng môn: ngươi', b);
           thang(b, BAC_TONG.map((x) => x[1]), BAC_TONG.findIndex((x) => x[0] === tier));
           if (dieuKien(b, key)) { const why = chan(key); bam(b, 'Nâng tầng', () => t.game.modAction(ID, 'thang_tang', { kind: 'sect' }), !!why); if (why) el('small', why, b); }
+          const row = el('div', '', b); const i = nhapTen(row, nameOf(env, key));
+          bam(row, 'Đổi tên tông', () => t.game.modAction(ID, 'doi_ten', { kind: 'sect', name: i.value }), false);
+          ghi(b, 'Tông vụ, Tàng Kinh Các, Bảo khố... là tiện ích gốc của game ở sơn môn.');
         } else {
           thang(b, BAC_TONG.map((x) => x[1]), -1);
-          const F = t.core['admin/found'], nc = r.noiChon?.[r.viTri];
-          let route = 'wild';
-          try { if (nc?.chuNhan === 'nguoi_choi' && nc.dongPhu) route = 'cave'; else if (F.ruinAt?.(env, r.viTri)) route = 'ruin'; } catch (_) {}
-          let why = '';
-          try { why = F.foundBlock(env, route) || ''; } catch (e) { why = String(e?.message || e); }
-          if (route === 'cave' && myTown(r)?.slot === r.viTri) why = 'động phủ này đã là thành của ngươi';
-          const noi = { cave: 'trong động phủ này', ruin: 'ở phế tích này', wild: 'ở đây' }[route];
-          el('div', why ? 'Khai sơn ' + noi + ': chưa được — ' + why + '.' : 'Khai sơn ' + noi + ': được.', b);
-          el('small', 'Khai sơn bằng tiện ích của game: "Khai sơn tại đây" trong Động phủ của ngươi, tiện ích Khai sơn ở đất hoang có núi / cốc linh mạch, hoặc dựng lại ở phế tích tông cũ. Lên Tông môn cần Nguyên Anh, lên Đại tông môn cần Hóa Thần.', b).style.color = '#85745e';
+          const why = lapTongBlock(env);
+          el('div', why ? 'Khai sơn ở đây: chưa được — ' + why + '.' : 'Khai sơn ở đây: được.', b);
+          const row = el('div', '', b); const i = nhapTen(row, '', 'Tên tông');
+          const sel = el('select', null, row); sel.style.cssText = 'margin:4px 6px 0 0;padding:3px 4px;border:1px solid #b9a78a;border-radius:5px;background:#fffaf0;color:#493a2a;max-width:12em';
+          const o0 = el('option', 'Phái: game chọn', sel); o0.value = '';
+          for (const s of schoolsOf(env)) { const o = el('option', 'Phái ' + s.ten, sel); o.value = s.id; }
+          bam(row, 'Khai sơn', () => t.game.modAction(ID, 'lap_tong', { name: i.value, school: sel.value }), !!why);
+          ghi(b, 'Khai sơn ngay chỗ đang đứng (đất trống, động phủ của ngươi hoặc phế tích tông cũ), từ ' + TONG_CANH_TEN + '; tốn linh thạch và thời gian dựng như game. Nơi đó mang tên tông. Lên Tông môn cần Nguyên Anh, lên Đại tông môn cần Hóa Thần.');
         }
       }
       // Thành
@@ -234,32 +351,31 @@ const thonPhi = (env) => {
           const ten = r.noiChon?.[tw.slot]?.tenMoi || '';
           el('div', ten + ' · ' + thanhTen(tw.tier) + ' · nhà ' + nameOf(env, tw.key) + ' (' + (TANG_TEN[tw.tier] || tw.tier) + ')', b);
           thang(b, names, BAC_THANH.findIndex((x) => x[1].includes(tw.tier)));
-          if (tw.tier === 'gia_toc') el('small', 'Thành lên Vương Thành phải qua hai bậc nhà: thế gia, rồi hoàng tộc.', b).style.cssText = 'display:block;color:#85745e';
+          if (tw.tier === 'gia_toc') ghi(b, 'Thành lên Vương Thành phải qua hai bậc nhà: thế gia, rồi hoàng tộc.');
           if (dieuKien(b, tw.key)) { const why = chan(tw.key); bam(b, 'Nâng tầng', () => t.game.modAction(ID, 'thang_tang', { kind: 'clan' }), !!why); if (why) el('small', why, b); }
           const row = el('div', '', b); const i = nhapTen(row, ten);
-          bam(row, 'Đổi tên', () => t.game.modAction(ID, 'doi_ten', { name: i.value }), false);
+          bam(row, 'Đổi tên thành', () => t.game.modAction(ID, 'doi_ten', { kind: 'town', name: i.value }), false);
+          ghi(b, 'Gia vụ gốc: vào phủ nhà ngươi trong mục phủ đệ của nơi này.');
         } else {
           thang(b, names, -1);
           const why = lapThonBlock(env), phi = thonPhi(env);
           el('div', why ? 'Lập thôn ở đây: chưa được — ' + why + '.' : 'Lập thôn ở đây: được' + (phi ? ' (' + phi + ' linh thạch)' : '') + '.', b);
-          const row = el('div', '', b); const i = nhapTen(row, '');
+          const row = el('div', '', b); const i = nhapTen(row, '', 'Tên thôn');
           bam(row, 'Lập thôn', () => t.game.modAction(ID, 'lap_thon', { name: i.value }), !!why);
-          el('small', 'Lập trong động phủ của ngươi, điều kiện như mua phủ đệ ở thôn. Động phủ vẫn giữ bế quan, kho, linh điền. Nhà lớn thì thôn lớn: tiểu gia tộc = Trấn, gia tộc = Thành, hoàng tộc = Vương Thành.', b).style.cssText = 'display:block;color:#85745e';
-          if (headOf(r, 'clan')) el('small', 'Nhà ngươi đang đứng đầu không đặt trong động phủ nên không có thôn riêng.', b).style.cssText = 'display:block;color:#9a3a2a';
+          ghi(b, 'Lập ngay chỗ đang đứng, từ ' + THON_CANH_TEN + ', giá như mua phủ đệ ở thôn. Nơi đó mang tên thôn. Nhà lớn thì thôn lớn: tiểu gia tộc = Trấn, gia tộc = Thành, hoàng tộc = Vương Thành.');
+          if (headOf(r, 'clan')) ghi(b, 'Ngươi đang đứng đầu một nhà ở thôn trấn khác nên không lập thêm được.', '#9a3a2a');
         }
       }
       el('small', 'Phát triển thế lực · v' + VERSION).style.color = '#a0907a';
     }
-    // Dấu số liệu bảng dùng: chỉ vẽ lại khi dấu đổi (vẽ lại giữa lúc nhấn và nhả chuột làm mất cú bấm).
     const dau = () => {
       const r = t.state()?.run;
       if (!r) return '';
       const keys = Object.entries(r.admin || {}).filter(([, st]) => st?.role === 'head');
-      return JSON.stringify([r.ketThuc, r.nam, r.viTri, r.nhanVat?.canhGioi, r.nhanVat?.linhThach, r.flags?.mon_phai,
+      return JSON.stringify([r.ketThuc, !!r.tran, !!r.active, r.nam, r.viTri, r.nhanVat?.canhGioi, r.nhanVat?.linhThach, r.flags?.mon_phai,
         keys.map(([k, st]) => [k, st.kind, st.power, st.prestige, st.defense, st.treasury, st.ascendStreak, r.factionLive?.[k]?.tier, r.factionOverlay?.[k]?.name]),
-        r.noiChon?.[r.viTri]?.tenMoi, !!r.noiChon?.[r.viTri]?.dongPhu]);
+        r.noiChon?.[r.viTri]?.tenMoi]);
     };
-    // Nút trong khung mod giữ con trỏ từ lúc nhấn, để lúc nhả vẫn tính là bấm đúng nút.
     if (!window.__ptlGiuConTro) {
       window.__ptlGiuConTro = true;
       document.addEventListener('pointerdown', (e) => {
@@ -280,7 +396,7 @@ const thonPhi = (env) => {
         hen = setTimeout(() => {
           if (!host.isConnected || nhan) return;
           const a = host.ownerDocument.activeElement;
-          if (a && host.contains(a) && a.tagName === 'INPUT') return;
+          if (a && host.contains(a) && (a.tagName === 'INPUT' || a.tagName === 'SELECT')) return;
           const moi = dau();
           if (moi !== cu) { cu = moi; ve(host); }
         }, 150);
@@ -296,19 +412,40 @@ const thonPhi = (env) => {
     const O = ID + '_o_thanh';
     if (!globalThis.__ptlVa) {
       globalThis.__ptlVa = true;
-      // Ô thành của người chơi được game coi là thôn / trấn / thành theo hạng nhà (tiện ích thôn trấn hiện theo).
-      // Cài sau cùng (setTimeout) để bọc ngoài bản vá loại nơi của mod khác.
+      const kindOf = (e, tw) => e?.content?.noiChon?.get?.('noi.' + (KIND_BAC[tw.tier] || 'thon'));
+      // Loại nơi của thành người chơi theo hạng nhà. Cài sau cùng để bọc ngoài bản vá của mod khác.
       setTimeout(() => {
-        const ok = wrapGame('core/world/noi', 'placeKind', (goc) => function (e, run, slot) {
-          const out = goc.apply(this, arguments);
-          try {
-            const tw = myTown(run);
-            if (tw && tw.slot === slot) return e?.content?.noiChon?.get?.(NOI_BAC[tw.tier] || 'noi.thon') ?? out;
-          } catch (_) { /* giữ loại gốc */ }
-          return out;
-        });
-        if (!ok) api.log('Không đổi được loại nơi cho thành');
+        wrapGame('core/world/noi', 'placeKind', (goc) => function (e, run, slot) {
+          try { const tw = myTown(run); if (tw && tw.slot === slot) { const k = kindOf(e, tw); if (k) return k; } } catch (_) {}
+          return goc.apply(this, arguments);
+        }) || api.log('Không đổi được loại nơi cho thành');
       }, 0);
+      // Loại nơi "gốc" cũng là thôn trấn: tiện ích cần đặc trưng phố thị chỉ mở ở nơi mà loại nơi = loại gốc.
+      wrapGame('core/world/noi', 'basePlaceKind', (goc) => function (e, slot) {
+        try { const tw = myTown(e?.run); if (tw && tw.slot === slot) { const k = kindOf(e, tw); if (k) return k; } } catch (_) {}
+        return goc.apply(this, arguments);
+      });
+      // Đủ đặc trưng phố thị của bậc (phường thị, lò rèn, trạm dịch, sòng bạc, y quán...).
+      wrapGame('core/world/dac_trung', 'dacTrungTai', (goc) => function (e, slot) {
+        try { const tw = myTown(e?.run); if (tw && tw.slot === slot) return dacTrungCho(e.content, KIND_BAC[tw.tier] || 'thon'); } catch (_) {}
+        return goc.apply(this, arguments);
+      }) || api.log('Không gắn được đặc trưng phố thị');
+      // Game coi là thôn trấn: hiện phủ đệ các nhà ở đây, vào phủ nhà mình dùng Gia vụ gốc.
+      wrapGame('core/encounter/manor', 'isTown', (goc) => function (e, slot) {
+        try { const tw = myTown(e?.run); if (tw && tw.slot === slot) return true; } catch (_) {}
+        return goc.apply(this, arguments);
+      }) || api.log('Không mở được phủ đệ');
+      // Khai sơn từ Trúc Cơ (mọi đường khai sơn của game); các điều kiện khác giữ của game.
+      wrapGame('core/admin/found', 'foundBlock', (goc) => function (e, route, ...rest) {
+        if ((e?.run?.nhanVat?.canhGioi ?? 0) < TONG_CANH) return 'Cần ' + TONG_CANH_TEN;
+        return voiCanh(e, 4, () => goc.call(this, e, route, ...rest));
+      }) || api.log('Không hạ được cảnh giới khai sơn');
+      // Tông tự lập: game dựng thông tin nơi không có hệ; thêm hệ đã gán (Tàng Kinh Các bày theo phái + hệ).
+      wrapGame('core/world/faction_state', 'overlayPlace', (goc) => function (w, key, ov, tier) {
+        const place = goc.apply(this, arguments);
+        if (place && ov?.he?.length && !place.he) place.he = [...ov.he];
+        return place;
+      });
       // Thang nhà của thành người chơi có thêm bậc hoàng tộc.
       wrapGame('core/world/faction_life', 'tierLadder', (goc) => function (info) {
         const out = goc.apply(this, arguments);
@@ -331,7 +468,6 @@ const thonPhi = (env) => {
         if (to === 'hoang_toc') { const tw = myTown(e?.run); if (tw && tw.key === key) return (e.run.nhanVat?.canhGioi ?? 0) >= VT_CANH; }
         return goc.apply(this, arguments);
       });
-      // Game ghi cảnh giới bậc kế theo bảng của nó (hoàng tộc = phàm nhân): sửa chữ cho bậc Vương Thành.
       wrapGame('core/admin/ascend', 'ascendTierBlock', (goc) => function (e, key) {
         const out = goc.apply(this, arguments);
         try {
@@ -351,30 +487,37 @@ const thonPhi = (env) => {
         return out;
       });
     }
-    // Nội dung gốc: Động phủ vẫn hiện khi động phủ đã thành thôn / trấn / thành; không khai sơn chồng lên thành của mình.
     try {
       const m = t.content?.encounters, dp = m?.get?.('ev.dong_phu');
-      if (dp?.tags?.noi) dp.tags = { ...dp.tags, noi: [...new Set([...dp.tags.noi, 'thon', 'tran', 'thanh'])] };
+      // Thôn khai từ động phủ: Động phủ (bế quan, kho, linh điền) vẫn hiện khi đã thành thôn / trấn / thành / kinh đô.
+      if (dp?.tags?.noi) dp.tags = { ...dp.tags, noi: [...new Set([...dp.tags.noi, 'thon', 'tran', 'thanh', 'kinh_do'])] };
       for (const c of dp?.choices || []) if (c?.requires?.lap_tong_duoc) c.requires = { ...c.requires, [O]: false };
-      // Mua phủ đệ của game hiện khoá ("đã đứng đầu một nhà") ở thành của mình: ẩn đi.
+      // Điện nhiệm vụ: game ẩn với Chưởng môn / Lão tổ; mở lại để người đứng đầu tông vẫn nhận việc kiếm cống hiến.
+      const nv = m?.get?.('ev.nhiem_vu_tong_mon');
+      if (nv?.requires?.not) { const { not, ...rest } = nv.requires; nv.requires = rest; }
       const mp = m?.get?.('ev.mua_phu_de');
       if (mp) mp.requires = { ...(mp.requires || {}), [O]: false };
-      // Mod Tiên Duyên có Gia vụ riêng ở động phủ: nhường cho Gia vụ / Hoàng cung của mod này ở thành của mình.
+      // Mod Tiên Duyên có Gia vụ riêng ở động phủ: ở thành của mình dùng Gia vụ gốc trong phủ.
       const tdg = m?.get?.('ev.gia_vu_dong_phu');
       if (tdg) tdg.requires = { ...(tdg.requires || {}), [O]: false };
-    } catch (e) { api.log('Không chỉnh được tiện ích động phủ:', e); }
+    } catch (e) { api.log('Không chỉnh được tiện ích:', e); }
     let khoa = '';
     t.subscribe((st) => {
       try {
         const r = st?.run;
-        if (!r || r.ketThuc || r.tran) return;
+        if (!r || r.ketThuc || r.tran || r.active) return;
+        const d = r.modData?.[ID] || {};
+        const viec = [];
         const tw = myTown(r);
-        if (!tw || tw.tier !== 'hoang_toc' || r.modData?.[ID]?.vuong?.[tw.key] !== undefined) return;
-        const k = tw.key + '|' + r.nam;
+        if (tw && tw.tier === 'hoang_toc' && d.vuong?.[tw.key] === undefined) viec.push('len_vuong');
+        const sk = headOf(r, 'sect');
+        if (sk && d.tong?.[sk] === undefined) viec.push('hoan_tat_tong');
+        if (!viec.length) return;
+        const k = viec.join(',') + '|' + (tw?.key || '') + '|' + (sk || '') + '|' + r.nam;
         if (k === khoa) return;
         khoa = k;
-        setTimeout(() => { try { t.game.modAction(ID, 'len_vuong', {}); } catch (e) { api.log('len_vuong', e); } }, 0);
-      } catch (e) { api.log('theo dõi Vương Thành', e); }
+        setTimeout(() => { for (const v of viec) { try { t.game.modAction(ID, v, {}); } catch (e) { api.log(v, e); } } }, 0);
+      } catch (e) { api.log('theo dõi thế lực', e); }
     });
     api.log('Phát triển thế lực ' + VERSION + '; game ' + t.gameVersion);
   },

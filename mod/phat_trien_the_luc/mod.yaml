@@ -1,14 +1,13 @@
 id: phat_trien_the_luc
 name: Phát triển thế lực
-version: 1.0.0
+version: 1.1.0
 api_version: 1
 game_version: "0.3.3"
 author: duchx
 description: |
-  Hai con đường lập thế lực, điều kiện theo luật game.
-  Tông môn: Môn phái → Tông môn → Đại tông môn. Khai sơn bằng đường của game (động phủ, đất hoang, phế tích); bảng Thế lực hiện bậc hiện tại, điều kiện bậc kế và nút Nâng tầng.
-  Thành: lập thôn trong động phủ của ngươi (điều kiện như mua phủ đệ), nhà của ngươi lớn thì thôn lớn theo: hào tộc = Thôn, tiểu gia tộc = Trấn, gia tộc / thế gia = Thành, hoàng tộc = Vương Thành.
-  Vương Thành: thế gia lên hoàng tộc (Thế lực 80, Uy danh 70, Phòng thủ 60, giữ 3 kỳ, người đứng đầu Hóa Thần, kho linh thạch như các bậc nhà), có Hoàng cung; Hoàng thất mang chức Hoàng đế, Thái tử, Hoàng tử / Công chúa, Quốc sư, Cung phụng, Cấm vệ.
-  Thôn có tiện ích như thôn trấn của game (tạp hóa, làm thuê...), trấn thêm trà lâu, khách điếm, thành thêm đấu giá hành.
+  Lập tông, lập thôn ngay chỗ đang đứng (đất trống, động phủ của mình hoặc phế tích tông cũ), không cần mở động phủ; nơi đó đổi theo tên người chơi đặt. Trúc Cơ khai sơn được, Luyện Khí lập thôn được.
+  Tông môn: Môn phái → Tông môn → Đại tông môn theo luật game. Tông vụ, Tàng Kinh Các, Bảo khố, Chấp sự đường, Đan phòng, Điện nhiệm vụ... là tiện ích gốc; mod xếp sẵn trưởng lão, đệ tử nội môn là người thật và gán hệ theo linh căn tổ sư.
+  Thành: thôn là một Nhà của game; nhà lớn thì thôn lớn: hào tộc = Thôn, tiểu gia tộc = Trấn, gia tộc / thế gia = Thành, hoàng tộc = Vương Thành (kinh đô). Có đủ đặc trưng phố thị của bậc nên đủ tiện ích như thôn trấn gốc (phường thị, Phân hội Vạn Bảo, đấu giá, lò rèn, trạm dịch, y quán...). Vào phủ nhà mình để dùng Gia vụ gốc.
+  Vương Thành: thế gia lên hoàng tộc (Thế lực 80, Uy danh 70, Phòng thủ 60, giữ 3 kỳ, người đứng đầu Hóa Thần), có Hoàng cung; Hoàng thất mang chức Hoàng đế, Thái tử, Hoàng tử / Công chúa, Quốc sư, Cung phụng, Cấm vệ.
 
 script: main.js
