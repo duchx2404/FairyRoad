@@ -1,0 +1,14 @@
+id: phat_trien_the_luc
+name: Phát triển thế lực
+version: 1.0.0
+api_version: 1
+game_version: "0.3.3"
+author: duchx
+description: |
+  Hai con đường lập thế lực, điều kiện theo luật game.
+  Tông môn: Môn phái → Tông môn → Đại tông môn. Khai sơn bằng đường của game (động phủ, đất hoang, phế tích); bảng Thế lực hiện bậc hiện tại, điều kiện bậc kế và nút Nâng tầng.
+  Thành: lập thôn trong động phủ của ngươi (điều kiện như mua phủ đệ), nhà của ngươi lớn thì thôn lớn theo: hào tộc = Thôn, tiểu gia tộc = Trấn, gia tộc / thế gia = Thành, hoàng tộc = Vương Thành.
+  Vương Thành: thế gia lên hoàng tộc (Thế lực 80, Uy danh 70, Phòng thủ 60, giữ 3 kỳ, người đứng đầu Hóa Thần, kho linh thạch như các bậc nhà), có Hoàng cung; Hoàng thất mang chức Hoàng đế, Thái tử, Hoàng tử / Công chúa, Quốc sư, Cung phụng, Cấm vệ.
+  Thôn có tiện ích như thôn trấn của game (tạp hóa, làm thuê...), trấn thêm trà lâu, khách điếm, thành thêm đấu giá hành.
+
+script: main.js
