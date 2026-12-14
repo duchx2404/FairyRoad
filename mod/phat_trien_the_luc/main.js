@@ -8,7 +8,7 @@
 //   gốc; mọi đặc trưng phố thị của bậc đó (phường thị, lò rèn, trạm dịch...) nên đủ tiện ích như thôn trấn gốc.
 // Vương Thành: thêm bậc thế gia → hoàng tộc riêng cho nhà này, có Hoàng cung; chức danh hoàng tộc gốc của game.
 (() => {
-const ID = 'phat_trien_the_luc', VERSION = '1.2.1';
+const ID = 'phat_trien_the_luc', VERSION = '1.3.0';
 // Bậc Vương Thành: game không có luật thế gia → hoàng tộc, đặt theo khuôn các bậc của game.
 const VT_RULE = { to: 'hoang_toc', min: { power: 80, prestige: 70, defense: 60 }, hold: 3 };
 const VT_CANH = 5, VT_CANH_TEN = 'Hóa Thần';
@@ -189,6 +189,11 @@ const hangCho = (env) => {
         tags: { noi: ['kinh_do'] }, requires: { dung_dau: 'gia', [O]: 'vuong' },
         text: 'Qua ba lớp cửa son là chính điện {dia_danh}. Cấm vệ đứng dọc hành lang, tấu chương các phủ chất thành chồng trên án.',
         choices: [{ text: 'Lên điện nghị sự', effects: [{ mo_quan_ly: 'gia' }] }, { text: 'Lui ra', effects: [] }] },
+      { id: 'ev.' + ID + '_noi_vu', kind: 'su_kien', tien_ich: true, nhom: 'su_vu', ten: 'Nội vụ phủ',
+        tags: { noi: ['kinh_do'] }, requires: { [ID + '_hoang_than']: true },
+        text: 'Quan nội vụ lật sổ bổng của hoàng tộc, dò tên ngươi bằng đầu bút lông rồi gọi người mở kho.',
+        choices: [{ text: 'Lĩnh bổng hoàng thất', requires: { [ID + '_co_bong']: true }, effects: [{ [ID + '_linh_bong']: true }, { repeat_choices: true }] },
+          { text: 'Lui ra', effects: [] }] },
       // Hàng bày đổi theo năm: main.js dựng lại lựa chọn (ready → capNhatCho).
       { id: EV_CHO, kind: 'su_kien', tien_ich: true, nhom: 'mua_ban', ten: 'Chợ linh thú',
         tags: { noi: ['kinh_do'] }, requires: { [O]: 'vuong' },
@@ -300,6 +305,39 @@ const hangCho = (env) => {
       const ho = ov?.surname || String(r.nhanVat?.ten || '').trim().split(/\s+/)[0] || '';
       if (ov && ho) r.factionOverlay[tw.key] = { ...ov, name: 'Hoàng thất ' + ho };
       ctx.setData({ ...d, vuong: { ...(d.vuong || {}), [tw.key]: r.nam } });
+    });
+
+    // ---- Bổng lộc hoàng thất (1.3.0): hoàng tử / công chúa sinh trong cung (run.royalBirth) không có tên trong sổ bổng
+    // của game (rể, dâu, nghĩa tử nhập nhà thì có). Sổ riêng: tích theo tháng, lĩnh ở Nội vụ phủ tại kinh đô của hoàng tộc.
+    // Mức: bổng khách khanh game tính cho hoàng tộc đó (mỗi kỳ 2 năm) quy ra tháng, Thái tử ×8, Hoàng tử / Công chúa ×5;
+    // Cộng dồn không giới hạn từ năm sinh trong cung: chưa lĩnh thì còn nguyên.
+    const hoangThan = (env) => {
+      const r = env.run, rb = r?.royalBirth;
+      if (!rb?.faction || r.factionLive?.[rb.faction]?.fallen !== undefined) return null;
+      let home; try { home = T.core['world/faction'].sectInfo(env, rb.faction)?.home; } catch (_) {}
+      return home ? { key: rb.faction, home, rank: String(rb.seat || '').split('.')[0] || 'core_disciple', tu: rb.year } : null;
+    };
+    const bongThang = (env, hb) => {
+      let ky = 0; try { ky = Number(T.core['character/guest'].payAmount(env, hb.key)) || 0; } catch (_) {}
+      return Math.max(1, (ky / 24) * (hb.rank === 'vice_leader' ? 8 : 5));
+    };
+    const bongCho = (env, hb, d) => {
+      const r = env.run, moc = d?.bong?.[hb.key] ?? (hb.tu ?? r.nam);
+      const thang = Math.max(0, Math.floor((r.nam - moc) * 12 + 1e-6));
+      return { thang, lt: Math.round(thang * bongThang(env, hb)) };
+    };
+    api.addCondition(ID + '_hoang_than', (v, env) => { const hb = hoangThan(env); return (!!hb && env.run.viTri === hb.home) === (v !== false); }, { describe: () => 'chỉ người trong hoàng tộc nơi này' });
+    api.addCondition(ID + '_co_bong', (v, env, h) => { const hb = hoangThan(env); const ok = !!hb && bongCho(env, hb, h?.data?.() ?? env.run.modData?.[ID]).thang >= 1; return ok === (v !== false); }, { describe: () => 'chưa tới kỳ lĩnh bổng' });
+    api.addEffect(ID + '_linh_bong', (_v, env, _e, ctx) => {
+      const r = env.run, hb = hoangThan(env);
+      if (!hb) return;
+      const d = ctx.data() || {}, c = bongCho(env, hb, d);
+      const bao = (s) => { try { T.core['kernel/context'].baoNguoiChoi(env, s); } catch (_) {} };
+      if (c.thang < 1) { bao('Chưa tới kỳ lĩnh bổng.'); return; }
+      const moc = d.bong?.[hb.key] ?? (hb.tu ?? r.nam);
+      r.nhanVat.linhThach = (r.nhanVat.linhThach || 0) + c.lt;
+      ctx.setData({ ...d, bong: { ...(d.bong || {}), [hb.key]: moc + c.thang / 12 } });
+      bao('Lĩnh bổng hoàng thất ' + c.thang + ' tháng: +' + c.lt + ' linh thạch.');
     });
 
     // Mua linh thú non ở Chợ linh thú (game giữ một linh thú bên người).
