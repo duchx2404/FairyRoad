@@ -8,7 +8,7 @@
 //   gốc; mọi đặc trưng phố thị của bậc đó (phường thị, lò rèn, trạm dịch...) nên đủ tiện ích như thôn trấn gốc.
 // Vương Thành: thêm bậc thế gia → hoàng tộc riêng cho nhà này, có Hoàng cung; chức danh hoàng tộc gốc của game.
 (() => {
-const ID = 'phat_trien_the_luc', VERSION = '1.1.0';
+const ID = 'phat_trien_the_luc', VERSION = '1.2.0';
 // Bậc Vương Thành: game không có luật thế gia → hoàng tộc, đặt theo khuôn các bậc của game.
 const VT_RULE = { to: 'hoang_toc', min: { power: 80, prestige: 70, defense: 60 }, hold: 3 };
 const VT_CANH = 5, VT_CANH_TEN = 'Hóa Thần';
@@ -151,6 +151,34 @@ const dacTrungCho = (content, kind) => {
   return out;
 };
 
+// ---- Vương Thành: Đại hội đấu giá định kỳ, Chợ linh thú ----
+const DAU_GIA = 'world.dai_hoi_dau_gia';
+const EV_CHO = 'ev.' + ID + '_cho_linh_thu';
+// Ngẫu nhiên theo chuỗi (hàng chợ mỗi năm cố định theo kiếp): FNV-1a + trộn fmix32 + mulberry32.
+const rngOf = (s) => {
+  let h = 2166136261 >>> 0;
+  for (const ch of String(s)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; }
+  h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16;
+  let a = h >>> 0;
+  return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+};
+const chonN = (ds, n, rnd) => { const a = [...ds], out = []; while (a.length && out.length < n) out.push(a.splice(Math.floor(rnd() * a.length), 1)[0]); return out; };
+const GIA_LT_CANH = [150, 600, 2500, 8000, 25000, 80000, 200000];
+const giaMua = (env, id) => { try { return T.core['world/phong_tho'].giaMuaLo(env, id, 1); } catch (_) { return env.content.items.get(id)?.gia; } };
+const giaLinhThu = (env, tpl) => {
+  const trung = [...env.content.items.values()].find((i) => i.loai === 'trung_thu' && i.khuon === tpl.id);
+  const theoTrung = trung ? (giaMua(env, trung.id) || 0) * 5 : 0;
+  return Math.max(theoTrung, GIA_LT_CANH[Math.min(GIA_LT_CANH.length - 1, Math.max(0, tpl.canh_gioi ?? 0))]);
+};
+// Hàng chợ năm nay: 8 trứng ngự thú (tới Thiên phẩm), 3 linh thú non hợp cảnh giới người chơi.
+const hangCho = (env) => {
+  const r = env.run, rnd = rngOf(r.seed + '|' + ID + '|cho|' + Math.floor(r.nam));
+  const trung = [...env.content.items.values()].filter((i) => i.loai === 'trung_thu' && (i.pham_cap ?? 1) <= 6 && !(i.tag || []).includes('chi_khai_bao')).sort((a, b) => String(a.id).localeCompare(String(b.id)));
+  const cg = r.nhanVat?.canhGioi ?? 0;
+  const thu = [...env.content.enemies.values()].filter((e) => [].concat(e.ngu_linh?.loai ?? []).includes('linh_thu') && (e.canh_gioi ?? 0) <= Math.max(1, cg)).sort((a, b) => String(a.id).localeCompare(String(b.id)));
+  return { trung: chonN(trung, 8, rnd).sort((a, b) => (a.pham_cap ?? 0) - (b.pham_cap ?? 0)), thu: chonN(thu, 3, rnd) };
+};
+
 (window.tuTienMods = window.tuTienMods || []).push({
   id: ID, name: 'Phát triển thế lực', version: VERSION, apiVersion: 1,
   boot(t, api) {
@@ -161,6 +189,11 @@ const dacTrungCho = (content, kind) => {
         tags: { noi: ['kinh_do'] }, requires: { dung_dau: 'gia', [O]: 'vuong' },
         text: 'Qua ba lớp cửa son là chính điện {dia_danh}. Cấm vệ đứng dọc hành lang, tấu chương các phủ chất thành chồng trên án.',
         choices: [{ text: 'Lên điện nghị sự', effects: [{ mo_quan_ly: 'gia' }] }, { text: 'Lui ra', effects: [] }] },
+      // Hàng bày đổi theo năm: main.js dựng lại lựa chọn (ready → capNhatCho).
+      { id: EV_CHO, kind: 'su_kien', tien_ich: true, nhom: 'mua_ban', ten: 'Chợ linh thú',
+        tags: { noi: ['kinh_do'] }, requires: { [O]: 'vuong' },
+        text: 'Dãy sạp sau phố chính {dia_danh}. Trứng thú ủ trong thúng trấu ấm, linh thú non buộc dây bạc dưới mái hiên. Hàng mỗi năm mỗi khác.',
+        choices: [{ text: 'Rời chợ', effects: [] }] },
     ] });
     api.addCondition(O, (v, env) => {
       const r = env.run, tw = myTown(r), at = !!tw && r.viTri === tw.slot;
@@ -267,6 +300,35 @@ const dacTrungCho = (content, kind) => {
       const ho = ov?.surname || String(r.nhanVat?.ten || '').trim().split(/\s+/)[0] || '';
       if (ov && ho) r.factionOverlay[tw.key] = { ...ov, name: 'Hoàng thất ' + ho };
       ctx.setData({ ...d, vuong: { ...(d.vuong || {}), [tw.key]: r.nam } });
+    });
+
+    // Mua linh thú non ở Chợ linh thú (game giữ một linh thú bên người).
+    api.addEffect(ID + '_linh_thu', (v, env) => {
+      const r = env.run, n = r.nhanVat, tpl = env.content.enemies.get(String(v));
+      const bao = (s) => { try { T.core['kernel/context'].baoNguoiChoi(env, s); } catch (_) {} };
+      if (!tpl) return;
+      if ((n.familiars || []).some((f) => f.kind === 'linh_thu')) { bao('Ngươi đã có linh thú theo bên người, không nuôi thêm được.'); return; }
+      const gia = giaLinhThu(env, tpl);
+      if ((n.linhThach ?? 0) < gia) { bao('Không đủ linh thạch mua ' + tpl.ten + ' (cần ' + gia + ').'); return; }
+      T.core['familiar/familiar'].createFamiliar(env, { template: tpl.id, kind: 'linh_thu' });
+      n.linhThach -= gia;
+      bao('Mua linh thú ' + tpl.ten + ': −' + gia + ' linh thạch.');
+    });
+    // Đại hội đấu giá ở Vương Thành: thế cục gốc của game (đấu giá, tin đồn, Đấu giá lâu tạm đóng), mở tại Vương Thành
+    // theo chu kỳ của thế cục (15–30 năm); lần đầu 2–5 năm sau khi lên Vương Thành.
+    api.addAction('dau_gia_hoi', (env, _arg, ctx) => {
+      const r = env.run, tw = myTown(r);
+      if (env.readOnly || !tw || tw.tier !== 'hoang_toc') return;
+      const d = ctx.data() || {}, lich = d.dauGia?.[tw.key];
+      const hen = (nam) => ctx.setData({ ...d, dauGia: { ...(d.dauGia || {}), [tw.key]: nam } });
+      if (lich === undefined) { hen(r.nam + 2 + ctx.random() * 3); return; }
+      if (r.nam < lich) return;
+      const def = env.content.theCuc?.get?.(DAU_GIA), TG = T.core['world/the_gioi'];
+      if (!def || typeof TG?.startFactionInstance !== 'function') return;
+      const dangCo = (r.theGioi?.dangDien || []).some((x) => x.slot === tw.slot && x.id === DAU_GIA && x.denNam > r.nam);
+      if (!dangCo) { const [a, b] = def.keo_dai_nam || [0.3, 0.8]; TG.startFactionInstance(env, def, tw.slot, {}, a + ctx.random() * (b - a)); }
+      const [c1, c2] = def.chu_ky_nam || [15, 30];
+      hen(r.nam + c1 + ctx.random() * (c2 - c1));
     });
 
     api.modify('mapTooltip', ({ slot, value }) => {
@@ -501,6 +563,23 @@ const dacTrungCho = (content, kind) => {
       const tdg = m?.get?.('ev.gia_vu_dong_phu');
       if (tdg) tdg.requires = { ...(tdg.requires || {}), [O]: false };
     } catch (e) { api.log('Không chỉnh được tiện ích:', e); }
+    // Chợ linh thú: dựng lại lựa chọn theo hàng năm nay (giá theo game) khi đứng ở Vương Thành.
+    let khoaCho = '';
+    const capNhatCho = (r) => {
+      const env = envOf(), ev = t.content?.encounters?.get?.(EV_CHO);
+      if (!env || !ev) return;
+      const k = r.seed + '|' + Math.floor(r.nam) + '|' + (r.nhanVat?.canhGioi ?? 0) + '|' + (r.difficulty || '');
+      if (k === khoaCho) return;
+      khoaCho = k;
+      const h = hangCho(env);
+      const lai = ev.choices?.at?.(-1) || { text: 'Rời chợ', effects: [] };
+      ev.choices = [
+        // Giá trứng game tự hiện cạnh lựa chọn mua.
+        ...h.trung.map((i) => ({ text: 'Mua ' + i.ten, effects: [{ mua: { id: i.id } }, { repeat_choices: true }] })),
+        ...h.thu.map((e) => ({ text: 'Mua linh thú ' + e.ten + ' · ' + giaLinhThu(env, e) + ' linh thạch', effects: [{ [ID + '_linh_thu']: e.id }, { repeat_choices: true }] })),
+        lai,
+      ];
+    };
     let khoa = '';
     t.subscribe((st) => {
       try {
@@ -510,6 +589,11 @@ const dacTrungCho = (content, kind) => {
         const viec = [];
         const tw = myTown(r);
         if (tw && tw.tier === 'hoang_toc' && d.vuong?.[tw.key] === undefined) viec.push('len_vuong');
+        if (tw && tw.tier === 'hoang_toc') {
+          if (r.viTri === tw.slot) { try { capNhatCho(r); } catch (e) { api.log('chợ linh thú', e); } }
+          const lich = d.dauGia?.[tw.key];
+          if (lich === undefined || r.nam >= lich) viec.push('dau_gia_hoi');
+        }
         const sk = headOf(r, 'sect');
         if (sk && d.tong?.[sk] === undefined) viec.push('hoan_tat_tong');
         if (!viec.length) return;
