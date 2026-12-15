@@ -1,6 +1,6 @@
 id: phat_trien_the_luc
 name: Phát triển thế lực
-version: 1.4.1
+version: 1.4.2
 api_version: 1
 game_version: "0.3.3"
 author: duchx
@@ -10,6 +10,6 @@ description: |
   Thành: thôn là một Nhà của game; nhà lớn thì thôn lớn: hào tộc = Thôn, tiểu gia tộc = Trấn, gia tộc / thế gia = Thành, hoàng tộc = Vương Thành (kinh đô). Có đủ đặc trưng phố thị của bậc nên đủ tiện ích như thôn trấn gốc (phường thị, Phân hội Vạn Bảo, đấu giá, lò rèn, trạm dịch, y quán...). Vào phủ nhà mình để dùng Gia vụ gốc.
   Vương Thành: thế gia lên hoàng tộc (Thế lực 80, Uy danh 70, Phòng thủ 60, giữ 3 kỳ, người đứng đầu Hóa Thần), có Hoàng cung, Đấu giá lâu, Đại hội đấu giá theo chu kỳ của game (15–30 năm một lần, lần đầu 2–5 năm sau khi lên Vương Thành) và Chợ linh thú (mỗi năm 8 trứng ngự thú, 3 linh thú non); Hoàng thất mang chức Hoàng đế, Thái tử, Hoàng tử / Công chúa, Quốc sư, Cung phụng, Cấm vệ.
   Bổng lộc hoàng thất: hoàng tử / công chúa sinh trong cung tích bổng theo tháng (Hoàng tử / Công chúa mỗi tháng theo cảnh giới: Phàm nhân 20, Luyện Khí 30, Trúc Cơ 60, Kết Đan 150, Nguyên Anh 400, Hóa Thần trở lên 1.000 linh thạch; Thái tử gấp đôi; cộng dồn không giới hạn từ năm sinh, chưa lĩnh thì còn nguyên), lĩnh ở tiện ích Nội vụ phủ tại kinh đô. Các tháng đã lĩnh theo mức cũ (bản 1.3.0) được nhận bù phần chênh một lần ở Nội vụ phủ.
-  Hoàng thất (tiện ích Triều đình ở kinh đô): dâng lễ lên Hoàng đế; xin lập trữ (chưa có Thái tử thì xin được mỗi năm, có rồi thì 10 năm một kỳ): điểm = cảnh giới + hảo cảm Hoàng đế / 5, hơn các hoàng tử 5 điểm thì được phong, sát nút thì Tranh trữ (luận võ hoặc kết bè cánh); Thái tử cảnh giới cao hơn Hoàng đế thì thỉnh nhường ngôi (Hoàng đế hảo cảm từ 60 thì nhường); cung biến (thắng lên ngôi, thua bị phế); vua băng hà thì Thái tử (người chơi) kế vị. Làm Hoàng đế dùng bảng quản lý nhà của game qua Hoàng cung. Hoàng thân không mua phủ lập nhà mà Lập vương phủ (giữ thân phận và quyền kế vị).
+  Hoàng thất (tiện ích Triều đình ở kinh đô): dâng lễ lên Hoàng đế; xin lập trữ (chưa có Thái tử thì xin được mỗi năm, có rồi thì 10 năm một kỳ): điểm = cảnh giới + hảo cảm Hoàng đế / 5, hơn các hoàng tử 5 điểm thì được phong, sát nút thì Tranh trữ (luận võ hoặc kết bè cánh); Thái tử cảnh giới cao hơn Hoàng đế thì thỉnh nhường ngôi (Hoàng đế hảo cảm từ 60 thì nhường); cung biến (thắng lên ngôi, thua bị phế); vua băng hà thì Thái tử (người chơi) kế vị. Làm Hoàng đế dùng bảng quản lý nhà của game qua Hoàng cung. Hoàng thân không mua phủ lập nhà mà Lập vương phủ (giữ thân phận và quyền kế vị); con cháu đủ đông thì game lập Vương phủ ở kinh đô thay cho gia trang, gia trang đã lập trước đó được đổi thành Vương phủ và dời về kinh đô. Màn Hoàng thành nhà mình không còn "Xin làm cung phụng", "Đánh vào hoàng thành".
 
 script: main.js
