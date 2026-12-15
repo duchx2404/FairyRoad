@@ -8,7 +8,7 @@
 //   gốc; mọi đặc trưng phố thị của bậc đó (phường thị, lò rèn, trạm dịch...) nên đủ tiện ích như thôn trấn gốc.
 // Vương Thành: thêm bậc thế gia → hoàng tộc riêng cho nhà này, có Hoàng cung; chức danh hoàng tộc gốc của game.
 (() => {
-const ID = 'phat_trien_the_luc', VERSION = '1.4.0';
+const ID = 'phat_trien_the_luc', VERSION = '1.4.1';
 // Bậc Vương Thành: game không có luật thế gia → hoàng tộc, đặt theo khuôn các bậc của game.
 const VT_RULE = { to: 'hoang_toc', min: { power: 80, prestige: 70, defense: 60 }, hold: 3 };
 const VT_CANH = 5, VT_CANH_TEN = 'Hóa Thần';
@@ -758,6 +758,16 @@ const giaiNgoi = (env, f) => {
         } catch (err) { api.log('kế vị', err); }
         return goc.apply(this, arguments);
       }) || api.log('Không vá được kế vị');
+      // Hoàng thân trong màn Hoàng thành: game không coi xuất thân hoàng thất là người trong phủ nên vẫn bày
+      // "Xin làm cung phụng" và "Đánh vào hoàng thành". Bỏ hai dòng đó (đoạt ngôi thì dùng Cung biến ở Triều đình).
+      wrapGame('core/encounter/manor', 'actionsOf', (goc) => function (e, f) {
+        const out = goc.apply(this, arguments);
+        try {
+          const rb = hoangTocTa(e?.run);
+          if (rb && rb.faction === f && Array.isArray(out)) return out.filter((a) => a.id !== 'guest:apply' && a.id !== 'siege');
+        } catch (_) {}
+        return out;
+      }) || api.log('Không ẩn được việc cung phụng của hoàng thân');
       // Thang nhà của thành người chơi có thêm bậc hoàng tộc.
       wrapGame('core/world/faction_life', 'tierLadder', (goc) => function (info) {
         const out = goc.apply(this, arguments);
