@@ -27,8 +27,10 @@
       id: 'chain.hon_uoc_nam_cung_tron_hon', ten: 'Trốn hôn ước', ev: 'ev.hon_uoc_nam_cung_nho_tron',
       buoc: { 1: 'ev.hon_uoc_nam_cung_duong_lui', 2: 'ev.hon_uoc_nam_cung_dem_tron', '3a': 'ev.hon_uoc_nam_cung_kiem_duoi', '3b': 'ev.hon_uoc_nam_cung_ra_nui' },
       taiNoi: { 1: 'thanh_tri' }, // bước tai_noi của game: game tự chọn ô gần nhất (mod chỉ dự phòng khi ngoài tầm)
-      dia: { '3a': true, '3b': true }, // bước ở ô hoang dã: mod chọn ô rừng / núi / cốc / đầm / thác gần nhất
-      goiY: { 1: 'tới thành trấn gần nhất lo thuyền và chỗ trú', 2: 'về tông của nàng, đêm trước ngày cưới đưa nàng qua hộ sơn đại trận', '3a': 'chặn Mộ Dung Triệt đuổi theo ở chốn hoang dã gần đó', '3b': 'đưa nàng tới chỗ trú' },
+      // bước ở ô hoang dã: mod chọn ô rừng / núi / cốc / đầm / thác gần nhất. Bước 2 ở chân núi gần tông (1.0.1): đặt trong
+      // tông thì sự kiện nằm sau cổng sơn môn (lệ phí, hay phải Kết Đan), người chơi bị chặn ngoài cổng
+      dia: { 2: true, '3a': true, '3b': true },
+      goiY: { 1: 'tới thành trấn gần nhất lo thuyền và chỗ trú', 2: 'tới chân núi gần tông của nàng, đêm trước ngày cưới đưa nàng qua hộ sơn đại trận', '3a': 'chặn Mộ Dung Triệt đuổi theo ở chốn hoang dã gần đó', '3b': 'đưa nàng tới chỗ trú' },
       soBuoc: 3,
     },
     ly_hon: {
@@ -137,6 +139,12 @@
     if (m?.menhDo) m.menhDo = m.menhDo.filter((x) => x.moc !== 'thanh_hon');
   };
   // Ô gần `goc` nhất chưa có điểm sự kiện (và không phải chỗ đang mở sự kiện), lọc theo `hop`
+  // Chân núi gần tông của nàng: ô hoang dã gần tông nhất (ngoài cổng sơn môn), không phải chỗ đang đứng
+  const oChanNui = (ctx) => {
+    const nang = ctx.run.npc[NCL];
+    const tong = (nang?.theLuc && oCua(ctx.world, nang.theLuc)) || oCua(ctx.world, TONG) || noiCuaNguoi(ctx, nang);
+    return oTrongGan(ctx, tong, (id) => id !== tong && id !== ctx.run.viTri && laHoangDa(ctx.world, id)) ?? tong;
+  };
   const oTrongGan = (ctx, goc, hop = () => true) => {
     const w = ctx.world;
     const g = w.slots.find((s) => s.id === goc) ?? w.slots.find((s) => s.id === ctx.run.viTri);
@@ -187,6 +195,19 @@
       return 'khong_tick';
     });
 
+    // Save từ 1.0.0: bước 2 đặt ngay trong tông (sau cổng sơn môn). Dời ra chân núi, gỡ điểm cũ, mọc lại ngay
+    mod.addAction('doi_chan_nui', (ctx) => {
+      const c = ctx.run.chains?.[CHUOI.tron_hon.id];
+      if (!c || c.buoc !== '2' || laHoangDa(ctx.world, c.slot) || ctx.run.active) return 'khong_tick';
+      for (const [slot, nd] of Object.entries(ctx.run.nodes ?? {})) {
+        if (nd?.encounter === CHUOI.tron_hon.buoc[2]) { try { ham('clearEncounter')(ctx, slot); } catch (e) { delete ctx.run.nodes[slot]; } }
+      }
+      c.slot = oChanNui(ctx);
+      c.daSinh = false;
+      c.namMo = Math.min(c.namMo, ctx.run.nam);
+      ghi(ctx, `Nam Cung Linh nhắn: đêm trước ngày cưới, chờ nàng ở ${tenNoi(ctx.world, c.slot)} dưới chân núi, ngoài hộ sơn đại trận.`);
+      return 'khong_tick';
+    });
     // Đang lo trốn mà nàng đã bị gả (đời NPC tự ghép, hoặc tới ngày cưới): dứt chuỗi trốn, giờ phải hòa ly
     mod.addAction('bi_ga', (ctx) => {
       const chong = phuQuan(ctx.run);
@@ -232,9 +253,8 @@
       if (!c) return;
       // advance_chain gộp biến của sự kiện vừa xong (vd. {tuan}) vào chuỗi; chỉ giữ người
       c.vars = loai === 'tron_hon' ? { doi_tuong: NCL, dich: MDT } : { doi_tuong: NCL, chong: c.vars?.chong };
-      const nang = ctx.run.npc[NCL];
       let slot;
-      if (v === 'tong') slot = (nang?.theLuc && oCua(ctx.world, nang.theLuc)) || oCua(ctx.world, TONG) || noiCuaNguoi(ctx, nang);
+      if (v === 'tong') slot = oChanNui(ctx);
       else if (v === 'hoang_da') slot = oTrongGan(ctx, ctx.run.viTri, (id) => id !== ctx.run.viTri && laHoangDa(ctx.world, id));
       else {
         const p = ctx.run.npc[c.vars.chong];
@@ -243,6 +263,14 @@
       if (slot) c.slot = slot;
     }, { validate: (v) => (['tong', 'hoang_da', 'chong'].includes(v) ? undefined : 'cần tong / hoang_da / chong') });
 
+    // Đêm trốn núi: tung một lần xem có bị toán tuần núi bắt gặp không (v = tỉ lệ bị bắt gặp), ghi cờ của sự kiện
+    // để mọi dòng sau đọc cùng một kết quả (điều kiện ngau_nhien của game rút số mới mỗi lần xét)
+    mod.addEffect(`${MOD}_tuan_nui`, (v, ctx, _e, h) => {
+      if (!ctx.enc) return;
+      ctx.enc.nodeFlags ??= {};
+      if (h.random() < v) ctx.enc.nodeFlags[`${MOD}_bi_bat`] = true;
+      else delete ctx.enc.nodeFlags[`${MOD}_bi_bat`];
+    }, { validate: (v) => (typeof v === 'number' && v >= 0 && v <= 1 ? undefined : 'cần tỉ lệ 0–1') });
     mod.addEffect(`${MOD}_hen_lai`, (_v, ctx, _e, h) => {
       h.setData({ ...(h.data() ?? {}), henLai: ctx.run.nam + HEN_LAI });
     });
@@ -296,6 +324,8 @@
       if (!r || r.ketThuc || r.tran || r.active) return;
       let viec = null;
       if (r.chains?.[CHUOI.tron_hon.id] && phuQuan(r)) viec = ['bi_ga', {}];
+      const ct = r.chains?.[CHUOI.tron_hon.id];
+      if (!viec && ct?.buoc === '2' && ct.slot && !laHoangDa(world(), ct.slot)) viec = ['doi_chan_nui', {}];
       const cl = r.chains?.[CHUOI.ly_hon.id];
       if (!viec && cl && phuQuan(r) !== cl.vars?.chong) viec = ['het_chong', {}];
       if (!viec) {

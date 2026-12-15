@@ -64,7 +64,8 @@
       effects:
         - advance_chain: { id: chain.hon_uoc_nam_cung_tron_hon, buoc: "1" }
 
-# Bước 2: về tông của nàng (main.js đặt chỗ), đêm trước ngày cưới đưa nàng qua hộ sơn đại trận
+# Bước 2: chân núi gần tông của nàng (main.js đặt ô hoang dã gần tông nhất, ngoài cổng sơn môn), đêm trước ngày cưới
+# đưa nàng qua hộ sơn đại trận
 - id: ev.hon_uoc_nam_cung_dem_tron
   nhan_mach: [quen_biet]
   kind: chien_dau
@@ -78,20 +79,26 @@
       loai: tu_si
       canh_gioi: [0, 0]
   text: >
-    Đêm trước ngày cưới, đèn đỏ đã treo kín {dia_danh}. {doi_tuong} khoác áo đen đứng chờ dưới chân tường phía tây, tay
-    nắm một túi nhỏ. Hộ sơn đại trận sáng mờ trên đầu; một toán {tuan} tuần núi vừa đi qua, sắp tới lượt đổi ca.
+    Đêm trước ngày cưới, đèn đỏ đã treo kín Thanh Vân Kiếm Tông. Ngươi nấp ở {dia_danh} dưới chân núi; bên kia hộ sơn đại
+    trận, {doi_tuong} khoác áo đen đứng chờ ở chân tường phía tây, tay nắm một túi nhỏ. Một toán {tuan} tuần núi vừa đi
+    qua, sắp tới lượt đổi ca.
   choices:
-    - text: Dẫn {doi_tuong.ngoi} lách qua khe trận lúc đổi ca
-      check: { chi_so: than_phap, do_kho: "+4" }
-      success:
+    # 70% lọt qua êm, 30% bị toán tuần núi bắt gặp thì phải đánh (main.js tung một lần, ghi cờ hon_uoc_nam_cung_bi_bat)
+    - text: Dẫn {doi_tuong.ngoi} lách qua khe trận lúc đổi ca (bảy phần lọt qua, ba phần bị bắt gặp)
+      effects:
         - time: 0.05
+        - hon_uoc_nam_cung_tuan_nui: 0.3
         - log: "Hai bóng người lướt qua khe trận đúng lúc đèn đổi ca chập chờn. Khi chuông canh vang lên, các ngươi đã ở ngoài núi."
+          if: { not_node_flag: hon_uoc_nam_cung_bi_bat }
         - advance_chain: chain.hon_uoc_nam_cung_tron_hon
+          if: { not_node_flag: hon_uoc_nam_cung_bi_bat }
         - hon_uoc_nam_cung_dat_noi: hoang_da
-      failure:
+          if: { not_node_flag: hon_uoc_nam_cung_bi_bat }
         - log: "Một đệ tử tuần núi quay đầu đúng lúc, tiếng hô vang lên. Không còn đường lách, phải đánh."
+          if: { node_flag: hon_uoc_nam_cung_bi_bat }
         - combat: "{tuan}"
           kem: [{ id: "{tuan}", so: 1 }]
+          if: { node_flag: hon_uoc_nam_cung_bi_bat }
         - log: Toán tuần núi nằm la liệt. Ngươi kéo tay nàng chạy qua khe trận trước khi chuông báo động kịp vang.
           if: won
         - advance_chain: chain.hon_uoc_nam_cung_tron_hon
@@ -99,11 +106,11 @@
         - hon_uoc_nam_cung_dat_noi: hoang_da
           if: won
         - log: Ngươi bị đánh bật khỏi tường núi. Nàng bị giữ lại, đành chờ một đêm khác.
-          if: { not: { node_flag: won } }
+          if: { all: [{ node_flag: hon_uoc_nam_cung_bi_bat }, { not: { node_flag: won } }] }
         - advance_chain: { id: chain.hon_uoc_nam_cung_tron_hon, buoc: "2" }
-          if: { not: { node_flag: won } }
+          if: { all: [{ node_flag: hon_uoc_nam_cung_bi_bat }, { not: { node_flag: won } }] }
         - hon_uoc_nam_cung_dat_noi: tong
-          if: { not: { node_flag: won } }
+          if: { all: [{ node_flag: hon_uoc_nam_cung_bi_bat }, { not: { node_flag: won } }] }
     - text: Đánh ngất toán tuần núi, mở đường
       effects:
         - time: 0.05

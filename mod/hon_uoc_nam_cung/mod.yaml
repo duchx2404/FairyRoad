@@ -1,6 +1,6 @@
 id: hon_uoc_nam_cung
 name: Hôn Ước Nam Cung
-version: 1.0.0
+version: 1.0.1
 api_version: 1
 author: duchx
 description: |
@@ -9,7 +9,9 @@ description: |
   nhờ việc (phải gặp tận mặt, hảo cảm từ 20). Nhiệm vụ là chuỗi của game: hiện ở Ghi chú, mỗi bước một điểm trên bản đồ.
   Chưa kết hôn: chuỗi "Trốn hôn ước" 3 bước:
   1. thành trấn gần nhất: lo thuyền buôn đưa nàng đi (trả linh thạch hoặc mặc cả),
-  2. Thanh Vân Kiếm Tông, đêm trước ngày cưới: đưa nàng qua hộ sơn đại trận (lách qua khe trận hoặc đánh toán tuần núi),
+  2. chân núi gần Thanh Vân Kiếm Tông (ngoài cổng sơn môn, không mất lệ phí), đêm trước ngày cưới: đưa nàng qua hộ sơn
+     đại trận (lách qua khe trận: 70% lọt qua êm,
+     30% bị toán tuần núi bắt gặp thì phải đánh; hoặc chủ động đánh toán tuần núi),
   3. chốn hoang dã gần nhất: Mộ Dung Triệt đuổi tới, thuyết phục hoặc tỉ thí (hắn đã mất thì chỉ cần đưa nàng tới chỗ trú).
   Xong thì hôn ước hủy, mốc thành hôn trong mệnh đồ của Mộ Dung Triệt bị xóa. Thua ở bước 3 thì nàng bị đưa về núi,
   ba năm sau mới nhờ lại được. Tới ngày cưới mà chưa xong, hoặc nàng bị gả cho người khác, thì chuỗi dứt.
