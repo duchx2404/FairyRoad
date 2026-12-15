@@ -8,7 +8,7 @@
 //   gốc; mọi đặc trưng phố thị của bậc đó (phường thị, lò rèn, trạm dịch...) nên đủ tiện ích như thôn trấn gốc.
 // Vương Thành: thêm bậc thế gia → hoàng tộc riêng cho nhà này, có Hoàng cung; chức danh hoàng tộc gốc của game.
 (() => {
-const ID = 'phat_trien_the_luc', VERSION = '1.3.1';
+const ID = 'phat_trien_the_luc', VERSION = '1.3.2';
 // Bậc Vương Thành: game không có luật thế gia → hoàng tộc, đặt theo khuôn các bậc của game.
 const VT_RULE = { to: 'hoang_toc', min: { power: 80, prestige: 70, defense: 60 }, hold: 3 };
 const VT_CANH = 5, VT_CANH_TEN = 'Hóa Thần';
@@ -192,7 +192,8 @@ const hangCho = (env) => {
       { id: 'ev.' + ID + '_noi_vu', kind: 'su_kien', tien_ich: true, nhom: 'su_vu', ten: 'Nội vụ phủ',
         tags: { noi: ['kinh_do'] }, requires: { [ID + '_hoang_than']: true },
         text: 'Quan nội vụ lật sổ bổng của hoàng tộc, dò tên ngươi bằng đầu bút lông rồi gọi người mở kho.',
-        choices: [{ text: 'Lĩnh bổng hoàng thất', requires: { [ID + '_co_bong']: true }, effects: [{ [ID + '_linh_bong']: true }, { repeat_choices: true }] },
+        choices: [{ text: 'Nhận bổng bù các tháng đã lĩnh', requires: { [ID + '_co_bu']: true }, effects: [{ [ID + '_bu_bong']: true }, { repeat_choices: true }] },
+          { text: 'Lĩnh bổng hoàng thất', requires: { [ID + '_co_bong']: true }, effects: [{ [ID + '_linh_bong']: true }, { repeat_choices: true }] },
           { text: 'Lui ra', effects: [] }] },
       // Hàng bày đổi theo năm: main.js dựng lại lựa chọn (ready → capNhatCho).
       { id: EV_CHO, kind: 'su_kien', tien_ich: true, nhom: 'mua_ban', ten: 'Chợ linh thú',
@@ -329,6 +330,30 @@ const hangCho = (env) => {
       const thang = Math.max(0, Math.floor((r.nam - moc) * 12 + 1e-6));
       return { thang, lt: Math.round(thang * bongThang(env, hb)) };
     };
+    // Bù bổng (1.3.2): các tháng đã lĩnh theo mức cũ (1.3.0: bổng khách khanh ×5, Thái tử ×8, quá thấp) tính lại theo
+    // bảng mới, trả phần chênh một lần. Mốc cũ = mốc lĩnh trước lần lĩnh đầu tiên ở bản mới (ghi ở bongMoc).
+    const bongCuThang = (env, hb) => {
+      let ky = 0; try { ky = Number(T.core['character/guest'].payAmount(env, hb.key)) || 0; } catch (_) {}
+      return Math.max(1, (ky / 24) * (hb.rank === 'vice_leader' ? 8 : 5));
+    };
+    const bongBu = (env, hb, d) => {
+      if (!hb || d?.buBong?.[hb.key] !== undefined) return { thang: 0, lt: 0 };
+      const tu = hb.tu ?? env.run.nam, moc = d?.bongMoc?.[hb.key] ?? d?.bong?.[hb.key];
+      if (moc === undefined) return { thang: 0, lt: 0 };
+      const thang = Math.max(0, Math.round((moc - tu) * 12));
+      const lt = Math.round(thang * bongThang(env, hb)) - Math.round(thang * bongCuThang(env, hb));
+      return { thang, lt: Math.max(0, lt) };
+    };
+    api.addCondition(ID + '_co_bu', (v, env, h) => { const hb = hoangThan(env); const ok = !!hb && bongBu(env, hb, h?.data?.() ?? env.run.modData?.[ID]).lt > 0; return ok === (v !== false); }, { describe: () => 'không còn bổng bù' });
+    api.addEffect(ID + '_bu_bong', (_v, env, _e, ctx) => {
+      const r = env.run, hb = hoangThan(env);
+      if (!hb) return;
+      const d = ctx.data() || {}, b = bongBu(env, hb, d);
+      if (b.lt <= 0) return;
+      r.nhanVat.linhThach = (r.nhanVat.linhThach || 0) + b.lt;
+      ctx.setData({ ...d, buBong: { ...(d.buBong || {}), [hb.key]: r.nam } });
+      try { T.core['kernel/context'].baoNguoiChoi(env, 'Bù bổng hoàng thất ' + b.thang + ' tháng đã lĩnh theo mức cũ: +' + b.lt + ' linh thạch.'); } catch (_) {}
+    });
     api.addCondition(ID + '_hoang_than', (v, env) => { const hb = hoangThan(env); return (!!hb && env.run.viTri === hb.home) === (v !== false); }, { describe: () => 'chỉ người trong hoàng tộc nơi này' });
     api.addCondition(ID + '_co_bong', (v, env, h) => { const hb = hoangThan(env); const ok = !!hb && bongCho(env, hb, h?.data?.() ?? env.run.modData?.[ID]).thang >= 1; return ok === (v !== false); }, { describe: () => 'chưa tới kỳ lĩnh bổng' });
     api.addEffect(ID + '_linh_bong', (_v, env, _e, ctx) => {
@@ -339,7 +364,9 @@ const hangCho = (env) => {
       if (c.thang < 1) { bao('Chưa tới kỳ lĩnh bổng.'); return; }
       const moc = d.bong?.[hb.key] ?? (hb.tu ?? r.nam);
       r.nhanVat.linhThach = (r.nhanVat.linhThach || 0) + c.lt;
-      ctx.setData({ ...d, bong: { ...(d.bong || {}), [hb.key]: moc + c.thang / 12 } });
+      // Mốc trước lần lĩnh đầu ở bảng mới: phần trước mốc này mới được bù.
+      const bongMoc = d.bongMoc?.[hb.key] !== undefined ? d.bongMoc : { ...(d.bongMoc || {}), [hb.key]: moc };
+      ctx.setData({ ...d, bongMoc, bong: { ...(d.bong || {}), [hb.key]: moc + c.thang / 12 } });
       bao('Lĩnh bổng hoàng thất ' + c.thang + ' tháng: +' + c.lt + ' linh thạch.');
     });
 
