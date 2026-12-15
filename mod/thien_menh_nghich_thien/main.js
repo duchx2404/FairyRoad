@@ -944,7 +944,7 @@ function showSeed(){const r=state()?.run;if(seedOpening||!tmHas(r?.modData?.[ID]
   {id:NCL_EV.chon,nhan_mach:['ban'],kind:'su_kien',weight:0,ten:'Đường ai nấy chọn',
    text:'Trời rạng ở một quán nước ven đường cái, cách Thanh Vân ba trăm dặm. {doi_tuong} tháo trâm ngọc nhà Nam Cung đặt lên bàn, buộc tóc lại bằng một sợi dây vải, rồi hỏi ngươi tính đi đâu.',
    choices:[
-    {text:'Đi cùng ta',effects:[{npc_relation:{npc:'{doi_tuong}',gia_tri:30}},{[NP+'xong']:'dong_hanh'},{npc_dong_hanh:{npc:'{doi_tuong}',nam:30}},{log:'{doi_tuong} gật đầu, xách bọc hành lý đi trước ra đường.'}]},
+    {text:'Đi cùng ta, kết làm đạo lữ',effects:[{npc_relation:{npc:'{doi_tuong}',gia_tri:30}},{[NP+'xong']:'dong_hanh'},{npc_dong_hanh:{npc:'{doi_tuong}',nam:30}},{log:'{doi_tuong} nhìn ngươi hồi lâu rồi gật đầu, nhận lời kết làm đạo lữ, xách bọc hành lý đi theo ngươi.'}]},
     {text:'Về tông của ta, làm đệ tử',requires:{[NP+'co_tong']:true},effects:[{npc_relation:{npc:'{doi_tuong}',gia_tri:30}},{[NP+'xong']:'vao_tong'},{log:'{doi_tuong} cầm lấy lệnh bài tông ngươi, xoay qua xoay lại một lúc rồi buộc vào thắt lưng.'}]},
     {text:'Trời đất rộng, nàng tự chọn đường',effects:[{npc_relation:{npc:'{doi_tuong}',gia_tri:30}},{[NP+'xong']:'tan_tu'},{log:'{doi_tuong} cười, lần đầu ngươi thấy nàng cười. Nàng chắp tay chào rồi đi về phía biển, không ngoảnh lại.'}]}]}
  ]});
@@ -967,10 +967,18 @@ function showSeed(){const r=state()?.run;if(seedOpening||!tmHas(r?.modData?.[ID]
   const r=env.run,n=r.npc[NCL];if(!n)return;
   nclVacate(r,NCL);
   const md=r.npc[MDT];if(md?.menhDo)md.menhDo=md.menhDo.filter(m=>m.moc!=='thanh_hon');// chưa cưới thì không còn mốc thành hôn
-  if(v==='vao_tong'){const key=Object.entries(r.admin||{}).find(([,st])=>st?.kind==='sect'&&st.role==='head')?.[0];const FA=t.core['world/faction'];
-   if(key&&FA){try{const seats=r.factionSeats?.[key]||{};const trong=s=>seats[s]==null||(typeof seats[s]==='object'&&Object.keys(seats[s]).every(k=>k==='resumeYear'));
-    let seat=FA.seatList(env,key).find(x=>x.rank==='inner_disciple'&&trong(x.seat))?.seat;if(!seat){const used=Object.keys(seats).filter(s=>FA.seatRank(s)==='inner_disciple').map(s=>Number(s.split('.').pop())||0);seat=FA.seatKey('inner_disciple',used.length?Math.max(...used)+1:0);}
-    n.theLuc=FA.sectInfo(env,key)?.place?.id;FA.seatNpc(env,key,seat,NCL);const home=r.factionOverlay?.[key]?.slot;if(home)n.home=home;}catch(e){note('nclVaoTong',e);}}}
+  const FA=t.core['world/faction'];
+  // Xếp nàng vào một ghế trống bậc `rank` của tông `key` (hết ghế thì mở thêm ghế mới cùng bậc).
+  const xepGhe=(key,rank)=>{const seats=r.factionSeats?.[key]||{};const trong=s=>seats[s]==null||(typeof seats[s]==='object'&&Object.keys(seats[s]).every(k=>k==='resumeYear'));
+    let seat=FA.seatList(env,key).find(x=>x.rank===rank&&trong(x.seat))?.seat;if(!seat){const used=Object.keys(seats).filter(s=>FA.seatRank(s)===rank).map(s=>Number(s.split('.').pop())||0);seat=FA.seatKey(rank,used.length?Math.max(...used)+1:0);}
+    n.theLuc=FA.sectInfo(env,key)?.place?.id;FA.seatNpc(env,key,seat,NCL);const home=FA.sectInfo(env,key)?.home??r.factionOverlay?.[key]?.slot;if(home)n.home=home;};
+  if(v==='vao_tong'){const key=Object.entries(r.admin||{}).find(([,st])=>st?.kind==='sect'&&st.role==='head')?.[0];
+   if(key&&FA){try{xepGhe(key,'inner_disciple');}catch(e){note('nclVaoTong',e);}}}
+  // Đi cùng ta: kết đạo lữ, rồi vào luôn tông người chơi đang ở (người chơi ngoại môn cũng được). Ngoại môn, ký danh
+  // không có ghế trong game nên nàng vào ghế đệ tử thấp nhất (nội môn); người chơi bậc cao hơn thì nàng cùng bậc.
+  if(v==='dong_hanh'){
+   try{if(!t.core['character/npc'].datDanhPhan(env,NCL,'dao_lu'))note('nclDaoLu','game chặn kết đạo lữ');else{n.chuaGap=false;n.haoCam=Math.max(n.haoCam??0,100);}}catch(e){note('nclDaoLu',e);}
+   try{const key=FA?.ownSect?.(env);if(key){const bac=r.tongMon?.capBac??0;xepGhe(key,[,,'inner_disciple','core_disciple','elder'][bac]??'inner_disciple');const ten=FA.sectInfo(env,key)?.place?.ten;try{t.core['kernel/context'].baoNguoiChoi(env,n.ten+' bái nhập '+(ten||'tông của ngươi')+', từ nay là đồng môn với ngươi.');}catch(_){}}}catch(e){note('nclVaoTongTa',e);}}
   if(v==='tan_tu'){try{const w=env.world,quoc=w.info(r.viTri)?.quocGia;const xa=w.slots.filter(s=>{const i=w.info(s.id);return i?.diaDanh&&['thanh','tran'].includes(i.diaDanh.loai)&&i.quocGia&&i.quocGia!==quoc;});const s=xa[Math.floor(ctx.random()*xa.length)];if(s)n.home=s.id;}catch(e){note('nclTanTu',e);}}
   nclSet(ctx,{buoc:'xong',ket:v,nam:r.nam});
  });
@@ -1000,7 +1008,7 @@ function showSeed(){const r=state()?.run;if(seedOpening||!tmHas(r?.modData?.[ID]
   const nclViec=r=>{const d=nclData(r),b=d.buoc||'';if(!b)return nclConO(r)?{ngan:'Chờ thư',dai:'Chưa mở: tới một thôn / trấn / thành bất kỳ (từ Luyện Khí) sẽ nhận thư của Nam Cung Linh.'}:null;
    return ({chuan_bi:{ngan:'Tới Thanh Vân',dai:'Đã nhận lời ('+({phu:'Ẩn Tức Phù',lenh:'lệnh bài cổng sau',mon:'đường mòn sau núi'}[d.prep]||'')+'). Tới Thanh Vân Kiếm Tông (đã ghim trên Ghi chú bản đồ), lúc nào muốn đưa nàng đi thì bấm Vào hậu viện ở ô này hoặc tiện ích Hậu viện trong sơn môn.',di:true},
     cong_sau:{ngan:'Cổng sau',dai:'Đang ở cổng sau Thanh Vân.'},truy_binh:{ngan:'Truy binh',dai:'Đang chạy khỏi truy binh nhà Nam Cung.'},chon_duong:{ngan:'Chọn đường',dai:'Đã thoát, chờ nàng chọn đường.'},
-    xong:{ngan:'Xong',dai:'Đã giúp nàng bỏ trốn ('+({dong_hanh:'đi cùng ngươi',vao_tong:'vào tông của ngươi',tan_tu:'làm tán tu'}[d.ket]||'')+').'},tu_choi:{ngan:'Đã bỏ',dai:'Ngươi đã đốt thư.'},that_bai:{ngan:'Thất bại',dai:'Nàng bị truy binh bắt về, chuỗi đóng.'}})[b]||null;};
+    xong:{ngan:'Xong',dai:'Đã giúp nàng bỏ trốn ('+({dong_hanh:'kết đạo lữ, theo ngươi về tông',vao_tong:'vào tông của ngươi',tan_tu:'làm tán tu'}[d.ket]||'')+').'},tu_choi:{ngan:'Đã bỏ',dai:'Ngươi đã đốt thư.'},that_bai:{ngan:'Thất bại',dai:'Nàng bị truy binh bắt về, chuỗi đóng.'}})[b]||null;};
   let ghimKhoa='';
   const capNhatGhim=r=>{try{const env={...t.game.env,run:r},tv=nclTvSlot(env);if(!tv||typeof t.game.mapNotes!=='function')return;const can=nclData(r).buoc==='chuan_bi';const cua=(t.game.mapNotes()||[]).find(n=>n.slot===tv);
    const k=can+'|'+tv+'|'+(cua?.text||'');if(k===ghimKhoa)return;ghimKhoa=k;
@@ -1013,7 +1021,7 @@ function showSeed(){const r=state()?.run;if(seedOpening||!tmHas(r?.modData?.[ID]
      else if(tv){b.textContent='Vào hậu viện (đêm trốn)';b.disabled=!!(r.active||r.tran);b.onclick=()=>{try{t.game.modAction(ID,'ncl_vao',{});}catch(e){t.ui?.toast?.(String(e?.message||e));}};el.append(b);}}};ve();return t.subscribe(ve);}});
    let cuGT='';t.subscribe(st=>{const r=st?.run,v=r&&!r.ketThuc?nclViec(r):null,g=v&&!['xong','tu_choi','that_bai'].includes(nclData(r).buoc)?v.ngan:'';if(g!==cuGT){cuGT=g;dk?.setValue?.(g);}});}catch(e){note('nclDock',e);}
   if(typeof api.ui?.addSlot==='function')api.ui.addSlot('npcCard',{id:'ncl',title:'Đêm trước ngày cưới',mount(el,_tt,npcId){const box=el.closest?.('.mod-khoi-npc > div');const ve=()=>{el.replaceChildren();const r=state()?.run;const show=npcId===NCL&&!!r;if(box)box.style.display=show?'':'none';if(!show)return;const d=nclData(r);
-   const T={'':nclConO(r)?'Chưa mở: tới một thôn / trấn / thành bất kỳ (từ Luyện Khí) sẽ nhận thư của nàng.':'Nàng không còn ở Thanh Vân Kiếm Tông, chuỗi không mở.',chuan_bi:'Đã nhận lời ('+({phu:'Ẩn Tức Phù',lenh:'lệnh bài cổng sau',mon:'đường mòn sau núi'}[d.prep]||'')+'): tới Thanh Vân Kiếm Tông để vào đêm trốn.',cong_sau:'Đang ở cổng sau.',truy_binh:'Đang chạy khỏi truy binh.',chon_duong:'Đã thoát, chờ chọn đường.',xong:'Đã giúp nàng bỏ trốn ('+({dong_hanh:'đi cùng ngươi',vao_tong:'vào tông của ngươi',tan_tu:'làm tán tu'}[d.ket]||'')+').',tu_choi:'Ngươi đã đốt thư.',that_bai:'Bị truy binh bắt về, chuỗi đóng.'};
+   const T={'':nclConO(r)?'Chưa mở: tới một thôn / trấn / thành bất kỳ (từ Luyện Khí) sẽ nhận thư của nàng.':'Nàng không còn ở Thanh Vân Kiếm Tông, chuỗi không mở.',chuan_bi:'Đã nhận lời ('+({phu:'Ẩn Tức Phù',lenh:'lệnh bài cổng sau',mon:'đường mòn sau núi'}[d.prep]||'')+'): tới Thanh Vân Kiếm Tông để vào đêm trốn.',cong_sau:'Đang ở cổng sau.',truy_binh:'Đang chạy khỏi truy binh.',chon_duong:'Đã thoát, chờ chọn đường.',xong:'Đã giúp nàng bỏ trốn ('+({dong_hanh:'kết đạo lữ, theo ngươi về tông',vao_tong:'vào tông của ngươi',tan_tu:'làm tán tu'}[d.ket]||'')+').',tu_choi:'Ngươi đã đốt thư.',that_bai:'Bị truy binh bắt về, chuỗi đóng.'};
    const p=document.createElement('div');p.textContent=T[d.buoc||'']||'';el.append(p);};ve();return t.subscribe(ve);}});}
  startSubscription=()=>{try{installNamCungLinh();}catch(e){note('nclInstall',e);}try{installArmorAuto();}catch(e){note('armorAutoInstall',e);}try{installAchievementCinematics();observeBeastEvolution();t.subscribe(observeBeastEvolution);}catch(e){note("cinematicInstall",e);}try{installDowngradeUI();}catch(e){note("downgradeUI",e);}try{installFusionUI();}catch(e){note("fusionUI",e);}try{installPuppetObserve();}catch(e){note('puppetInstall',e);}try{installSoulPairVisual();}catch(e){note('soulPairVisualInstall',e);}try{installCoUI();}catch(e){note('coUIInstall',e);}try{installSoulUI();}catch(e){note('soulUIInstall',e);}try{subscribeCleanup();}catch(e){note('subscriptionInit',e);}try{installEnhanceUI();}catch(e){note('enhanceUIInit',e);}};
 },ready(t,api){startSubscription?.();api.log('Thiên Mệnh '+VERSION+'; game '+t.gameVersion);for(const c of allItems)api.log(c.id+': '+t.content.items.has(c.id));api.log('Grant API: '+typeof t.core?.['character/tui_do']?.nhanVaoTui);}});
