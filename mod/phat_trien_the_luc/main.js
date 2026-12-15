@@ -8,7 +8,7 @@
 //   gốc; mọi đặc trưng phố thị của bậc đó (phường thị, lò rèn, trạm dịch...) nên đủ tiện ích như thôn trấn gốc.
 // Vương Thành: thêm bậc thế gia → hoàng tộc riêng cho nhà này, có Hoàng cung; chức danh hoàng tộc gốc của game.
 (() => {
-const ID = 'phat_trien_the_luc', VERSION = '1.4.2';
+const ID = 'phat_trien_the_luc', VERSION = '1.4.3';
 // Bậc Vương Thành: game không có luật thế gia → hoàng tộc, đặt theo khuôn các bậc của game.
 const VT_RULE = { to: 'hoang_toc', min: { power: 80, prestige: 70, defense: 60 }, hold: 3 };
 const VT_CANH = 5, VT_CANH_TEN = 'Hóa Thần';
@@ -191,14 +191,30 @@ const laThaiTu = (run) => String(hoangTocTa(run)?.seat || '').startsWith('vice_l
 const FAc = () => T.core['world/faction'];
 const RYc = () => T.core['world/royal'];
 // Thành viên hoàng tộc (game: members): { seat, rank, npcId? | virtual: { name, realm, stage } }. Phần lớn là người ảo.
-const thanhVien = (env, f) => { try { return RYc().members(env, f, env.run.nam) || []; } catch (_) { return []; } };
+let loiThanhVien = '';
+const thanhVien = (env, f) => {
+  try { return RYc().members(env, f, env.run.nam) || []; }
+  catch (e) { const s = String(e?.message || e); if (s !== loiThanhVien) { loiThanhVien = s; console.warn('[phat_trien_the_luc] liệt kê hoàng tộc lỗi:', e); } }
+  try { return hamGame('core/world/royal', 'members')?.(env, f, env.run.nam) || []; } catch (_) { return []; }
+};
+// Hoàng đế khi danh sách trên không ra: ghế leader.0 có NPC sống, rồi tới danh sách màn Hoàng thành của game.
+const vuaDuPhong = (env, f) => {
+  const r = env.run, id = r.factionSeats?.[f]?.['leader.0'];
+  if (typeof id === 'string' && r.npc?.[id]?.song) return { seat: 'leader.0', rank: 'leader', npcId: id };
+  try {
+    const m = (hamGame('core/encounter/manor', 'membersOf')?.(env, f) || []).find((x) => x.rank === 'leader' && !x.self);
+    if (m?.npcId) return { seat: m.seat, rank: 'leader', npcId: m.npcId };
+    if (m) return { seat: m.seat, rank: 'leader', virtual: { name: m.name, realm: m.realm, stage: 0, gender: m.gender } };
+  } catch (e) { console.warn('[phat_trien_the_luc] tìm Hoàng đế lỗi:', e); }
+  return null;
+};
 const ghe = (env, f, rank) => thanhVien(env, f).filter((x) => x.rank === rank);
 const tenTv = (env, x) => (x?.npcId ? env.run.npc[x.npcId]?.ten : x?.virtual?.name) || '';
 const canhTv = (env, x) => { const n = x?.npcId ? env.run.npc[x.npcId] : null; return n ? { cg: n.canhGioi ?? 0, tcg: n.tieuCanhGioi ?? 0 } : { cg: x?.virtual?.realm ?? 0, tcg: x?.virtual?.stage ?? 0 }; };
 const diemCanh = (n) => (n?.canhGioi ?? n?.cg ?? 0) * 10 + (n?.tieuCanhGioi ?? n?.tcg ?? 0) * 2;
 // NPC thật của một thành viên (người ảo thì game tạo NPC): chỉ gọi trong hiệu ứng / lệnh (đổi save).
 const thatTv = (env, f, x) => { if (!x) return null; if (x.npcId) return env.run.npc[x.npcId]?.song ? x.npcId : null; try { const id = RYc().real(env, f, x); return id && env.run.npc[id]?.song ? id : null; } catch (_) { return null; } };
-const vuaTv = (env, f) => ghe(env, f, 'leader')[0] || null;
+const vuaTv = (env, f) => ghe(env, f, 'leader')[0] || vuaDuPhong(env, f);
 const vuaId = (env, f) => thatTv(env, f, vuaTv(env, f));            // đổi save: chỉ trong hiệu ứng
 const vuaHc = (env, f) => { const x = vuaTv(env, f); return x?.npcId ? Number(env.run.npc[x.npcId]?.haoCam) || 0 : 0; };
 // Hoàng tử đang có ghế (Thái tử được cộng 5 vì đang ở ngôi).
@@ -506,7 +522,8 @@ const boChuPhu = (o) => { if (typeof o?.name === 'string') o.name = o.name.repla
     api.addCondition(ID + '_cung_bien', (v, env) => { const rb = hoangTocTa(env.run); return (!!rb && !!vuaTv(env, rb.faction)) === (v !== false); }, { describe: () => 'chỉ hoàng thân khi có Hoàng đế' });
     api.addEffect(ID + '_dang_le', (v, env) => {
       const r = env.run, rb = hoangTocTa(r), vu = rb && vuaId(env, rb.faction), gia = Number(v) || DANG_LE;
-      if (!vu || (r.nhanVat.linhThach ?? 0) < gia) return;
+      if (!vu) { baoTa(env, 'Thái giám đầu cung trả lễ về: không tìm thấy Hoàng đế, linh thạch còn nguyên.'); return; }
+      if ((r.nhanVat.linhThach ?? 0) < gia) return;
       r.nhanVat.linhThach -= gia;
       const n = r.npc[vu]; n.haoCam = Math.min(100, (Number(n.haoCam) || 0) + 8);
       baoTa(env, 'Dâng lễ lên Hoàng đế ' + (n.ten || '') + ': −' + gia + ' linh thạch, hảo cảm +8 (' + n.haoCam + ').');
@@ -803,6 +820,11 @@ const boChuPhu = (o) => { if (typeof o?.name === 'string') o.name = o.name.repla
         } catch (_) {}
         return out;
       }) || api.log('Không ẩn được việc cung phụng của hoàng thân');
+      // Hoàng thân gặp người trong cung nhà mình: game coi là khách lạ ("Bệ hạ không tiếp khách lạ") → bỏ.
+      wrapGame('core/character/house_reception', 'memberRefusal', (goc) => function (e, f) {
+        try { const rb = hoangTocTa(e?.run); if (rb && rb.faction === f) return undefined; } catch (_) {}
+        return goc.apply(this, arguments);
+      });
       // Con cháu đủ đông: hoàng thân lập Vương phủ ở kinh đô thay cho gia trang ở nơi khác.
       wrapGame('core/admin/clan', 'foundFamilyClan', (goc) => function (e) {
         try {
