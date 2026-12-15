@@ -8,7 +8,7 @@
 //   gốc; mọi đặc trưng phố thị của bậc đó (phường thị, lò rèn, trạm dịch...) nên đủ tiện ích như thôn trấn gốc.
 // Vương Thành: thêm bậc thế gia → hoàng tộc riêng cho nhà này, có Hoàng cung; chức danh hoàng tộc gốc của game.
 (() => {
-const ID = 'phat_trien_the_luc', VERSION = '1.3.0';
+const ID = 'phat_trien_the_luc', VERSION = '1.3.1';
 // Bậc Vương Thành: game không có luật thế gia → hoàng tộc, đặt theo khuôn các bậc của game.
 const VT_RULE = { to: 'hoang_toc', min: { power: 80, prestige: 70, defense: 60 }, hold: 3 };
 const VT_CANH = 5, VT_CANH_TEN = 'Hóa Thần';
@@ -309,7 +309,7 @@ const hangCho = (env) => {
 
     // ---- Bổng lộc hoàng thất (1.3.0): hoàng tử / công chúa sinh trong cung (run.royalBirth) không có tên trong sổ bổng
     // của game (rể, dâu, nghĩa tử nhập nhà thì có). Sổ riêng: tích theo tháng, lĩnh ở Nội vụ phủ tại kinh đô của hoàng tộc.
-    // Mức: bổng khách khanh game tính cho hoàng tộc đó (mỗi kỳ 2 năm) quy ra tháng, Thái tử ×8, Hoàng tử / Công chúa ×5;
+    // Mức: bảng BONG_CANH theo cảnh giới (dưới);
     // Cộng dồn không giới hạn từ năm sinh trong cung: chưa lĩnh thì còn nguyên.
     const hoangThan = (env) => {
       const r = env.run, rb = r?.royalBirth;
@@ -317,9 +317,12 @@ const hangCho = (env) => {
       let home; try { home = T.core['world/faction'].sectInfo(env, rb.faction)?.home; } catch (_) {}
       return home ? { key: rb.faction, home, rank: String(rb.seat || '').split('.')[0] || 'core_disciple', tu: rb.year } : null;
     };
+    // 1.3.1: bổng khách khanh của game quá thấp (vài linh thạch / năm) nên bỏ; bảng riêng theo cảnh giới người chơi
+    // (linh thạch / tháng cho Hoàng tử, Công chúa; Thái tử gấp đôi).
+    const BONG_CANH = [20, 30, 60, 150, 400, 1000];
     const bongThang = (env, hb) => {
-      let ky = 0; try { ky = Number(T.core['character/guest'].payAmount(env, hb.key)) || 0; } catch (_) {}
-      return Math.max(1, (ky / 24) * (hb.rank === 'vice_leader' ? 8 : 5));
+      const cg = Math.max(0, env.run.nhanVat?.canhGioi ?? 0);
+      return BONG_CANH[Math.min(BONG_CANH.length - 1, cg)] * (hb.rank === 'vice_leader' ? 2 : 1);
     };
     const bongCho = (env, hb, d) => {
       const r = env.run, moc = d?.bong?.[hb.key] ?? (hb.tu ?? r.nam);
