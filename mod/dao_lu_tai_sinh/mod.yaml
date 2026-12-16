@@ -1,6 +1,6 @@
 id: dao_lu_tai_sinh
 name: Đạo Lữ Tái Sinh
-version: 1.6.0
+version: 1.8.1
 api_version: 1
 author: duchx
 description: |
@@ -11,15 +11,25 @@ description: |
   chỉ để làm nhiệm vụ phục sinh: không trang bị, không chỉ số, phẩm Bất diệt, không bán, không rơi, không bị cướp;
   luôn khóa nên không vứt, bán, nộp được, không cất vào động phủ, luôn nằm ô đầu hành trang, bấm vào chỉ hiện mô tả và các tàn hồn),
   2-4. tìm Dưỡng Hồn Mộc (rừng), Cửu U Tức Nhưỡng (núi / cốc), Tạo Hóa Thanh Liên (đầm / thác), đánh yêu thú tinh anh canh giữ,
-  5. nặn lại nhục thân (cần Kết Đan), chọn vật làm chủ, 6. đưa hồn vào nhục thân (cần Nguyên Anh và 1 Dẫn Hồn Hoa): người sống lại, tụt một đại cảnh giới.
+  5. nặn lại nhục thân (cần Kết Đan), chọn vật làm chủ, 6. hái Dẫn Hồn Hoa ở chốn mộ hoang, 7. đưa hồn vào nhục thân (cần Nguyên Anh và 1 Dẫn Hồn Hoa): người sống lại.
   Cố nhân kiếp trước (người lạ kiếp này nhưng có Ký ức kiếp trước) đã khuất: gọi hồn ở bảng mod, hồn vương ở chỗ ở của họ,
-  không tan; làm đủ chuỗi 6 bước như đạo lữ.
-  Thân mới: Thiên linh căn hệ Mộc, Thổ hoặc Thủy (theo vật làm chủ: Dưỡng Hồn Mộc, Tức Nhưỡng, Thanh Liên) và Bách Thảo thể.
+  không tan; làm đủ chuỗi 7 bước như đạo lữ.
+  Thân mới nặn từ ba thiên tài địa bảo Tiên phẩm: hệ theo vật làm chủ (Dưỡng Hồn Mộc: Mộc, Tức Nhưỡng: Thổ, Thanh Liên: Thủy),
+  nửa phần Thiên linh căn hệ đó, nửa phần Biến dị linh căn gốc hệ đó (Mộc: Lôi / Phong, Thủy: Băng / Ám; Thổ luôn Thiên linh căn);
+  thể chất ngẫu nhiên một trong Bách Thảo, Vạn Độc, Hoang Cổ thánh thể, Huyền Vũ, Cửu Âm tuyệt mạch, Cửu U; tư chất thiên kiêu;
+  17 tuổi, Trúc Cơ đại viên mãn, đạo cơ Hoàn Mỹ (ghi trên thẻ người trong Nhân mạch).
+  Bước 6 hái Dẫn Hồn Hoa: điểm "Vạt hoa giữa mộ hoang" ở nơi hoang gần nhất mang tên mộ địa,
+  oan hồn (Cốt Mộ, Băng Hồn Trủng, Bách Cốt Dã…; không có thì di tích gần nhất); diệt tà vật canh hoa để hái 1 đóa, thua hay
+  rút lui thì điểm mọc lại chỗ cũ; có hoa sẵn trong túi (kể cả mua đấu giá) thì chuỗi tự sang bước 7, tới bước 7 mà mất hoa thì về bước 6.
+  Lá phiên có nhiều hồn: nặn xong nhục thân (bước 5) thì chọn thân dành cho ai, tới bước dẫn hồn đưa thẳng người đó vào;
+  thân nặn từ trước bản 1.8.1 (chưa chọn người) thì ở bước 7 chọn "Mở Dưỡng Hồn Phiên" rồi chọn hồn. Người còn lại chờ lượt sau.
+  Dưỡng Hồn Phiên có nhiều hồn: ở bảng mod, mục Hồn phách đang chờ, bấm "Hồi sinh người này trước" để đưa người đó lên chuỗi;
+  người đang làm dở chờ lượt sau, vật liệu đã tìm và nhục thân đã nặn vẫn giữ (vật liệu có sẵn trong túi thì bỏ qua bước tìm).
   Người được ghim trong Nhân mạch (đạo lữ coi như luôn ghim) mất vì bất cứ lẽ gì, trừ bị ngươi giết: hồn vương ở chỗ người đó
   3 năm, có thông báo tới thu hồn, rồi làm chuỗi Tái sinh như đạo lữ. Chỉ tính người mất từ khi cài bản 1.6.0.
   Sống lại xong để báo đáp: người khác giới (chưa là đạo lữ, không phải con cháu) ngỏ lời kết đạo lữ, nhận hay từ chối tùy ngươi;
   còn lại hẹn ba năm sau gửi một món quà ngẫu nhiên ít nhất Thiên phẩm.
-  Người nhà (con cháu) cũng y hệt đạo lữ: gặp nạn thì cầu viện, không cứu được thì chuỗi Tái sinh 6 bước.
+  Người nhà (con cháu) cũng y hệt đạo lữ: gặp nạn thì cầu viện, không cứu được thì chuỗi Tái sinh 7 bước.
   Đạo lữ đã mất trước khi cài mod được coi như đã thu hồn; người nhà đã mất vì nạn (không tính hết thọ, đột phá) cũng vậy.
   Bảng "Đạo Lữ Tái Sinh" ở nút Mod.
 script: main.js

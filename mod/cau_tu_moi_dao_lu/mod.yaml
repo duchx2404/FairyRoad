@@ -1,0 +1,10 @@
+id: cau_tu_moi_dao_lu
+name: Cầu Tự Mọi Đạo Lữ
+version: 1.0.0
+api_version: 1
+author: duchx
+description: |
+  Sự kiện Song tu của game chỉ có nút "Cầu tự cùng …" cho 3 đạo lữ đầu (xếp theo ai thành đạo lữ trước) đang ở cùng chỗ;
+  đạo lữ thứ 4 trở đi không cầu tự được. Mod nâng lên 12 đạo lữ. Nút mới chép y hệt nút gốc: cùng điều kiện
+  (5 năm mới cầu tự một lần, đạo lữ đang bận…), cùng tỉ lệ có con của game.
+script: main.js

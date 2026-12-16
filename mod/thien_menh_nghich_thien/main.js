@@ -621,13 +621,21 @@ function showSeed(){const r=state()?.run;if(seedOpening||!tmHas(r?.modData?.[ID]
  // 'ok' | 'chua_ly_hon' | 'chua_gap' | 'noi_lai' | 'noi_lai_chua_gap' | null (không liên quan)
  // noi_lai: đã giải thích ở bản 1.6.16 (chỉ về quen biết), chưa nối lại đạo lữ
  function loveExplainState(env,id){const r=env.run,w=loveWrongedMap(r)[id],x=r?.npc?.[id];if(!w||!x?.song)return null;if(w.forgiven){if(w.restored||x.danhPhan==='dao_lu'||(x.haoCam??0)<0)return null;return loveFaceToFace(env,id)?'noi_lai':'noi_lai_chua_gap';}if(!(x.danhPhan==='tu_thu'||x.danhPhan==='ke_thu'||(x.haoCam??0)<0))return null;const c=r.npc[w.by];if(c?.song&&c.danhPhan==='dao_lu')return 'chua_ly_hon';return loveFaceToFace(env,id)?'ok':'chua_gap';}
- api.addAction('love_explain',(env,arg)=>{if(!loveActionReady(env))return;const r=env.run,id=arg?.id,x=r.npc?.[id],st=loveExplainState(env,id);if(st!=='ok'){api.ui.toast(st==='chua_ly_hon'?'Còn là đạo lữ của người thi phù, nói gì cũng không ai tin.':st==='chua_gap'?'Phải gặp mặt mới giải thích được.':'Không có gì để giải thích.');return;}
+ api.addAction('love_explain',(env,arg)=>{if(!loveActionReady(env))return;const r=env.run,id=arg?.id,x=r.npc?.[id],st=loveExplainState(env,id);if(st!=='ok'){api.ui.toast(st==='chua_ly_hon'?'Còn là đạo lữ của người thi phù, nói gì cũng không ai tin.':st==='chua_gap'?'Phải gặp mặt mới giải thích được.':'Không có gì để giải thích.');return;}loveExplainDo(env,id);});
+ function loveExplainDo(env,id){const r=env.run,x=r.npc?.[id];if(!x)return false;
   const w=loveWrongedMap(r)[id],c=r.npc[w.by],npc=t.core?.['character/npc'],bonds=t.core?.['character/npc_bonds'];
-  const restored=loveRestore(env,id);if(!restored){if(!npc?.datDanhPhan?.(env,id,'quen_biet')){api.ui.toast('Engine từ chối đổi quan hệ.');return;}x.haoCam=Math.max(x.haoCam??0,50);}
+  const restored=loveRestore(env,id);if(!restored){if(!npc?.datDanhPhan?.(env,id,'quen_biet')){api.ui.toast('Engine từ chối đổi quan hệ.');return false;}x.haoCam=Math.max(x.haoCam??0,50);}
   if(c&&typeof bonds?.setNpcBond==='function'&&!(x.bonds||[]).some(b=>b.id===w.by&&b.kind==='foe'))bonds.setNpcBond(env,id,w.by,'foe',r.nam);
   r.modData??={};const d=r.modData[ID]??={};(d.loveWronged??={})[id]={by:w.by,year:w.year??null,forgiven:r.nam,restored};
   const ta=r.nhanVat.gioiTinh??'nam',loi=x.gioiTinh==='nu'&&ta==='nam'?'Thì ra là yêu phù của '+(c?.ten||'kẻ đó')+'... Thiếp đã trách lầm chàng.':x.gioiTinh==='nam'&&ta==='nu'?'Thì ra là yêu phù của '+(c?.ten||'kẻ đó')+'... Ta đã trách lầm nàng.':'Thì ra là yêu phù của '+(c?.ten||'kẻ đó')+'... Ta đã trách lầm ngươi.';
-  loveStory([['Giãi bày','Ngươi kể cho '+x.ten+' nghe chuyện '+(c?.ten||'kẻ kia')+' lén phát động Hồng Loan Phù lên mình, và việc ngươi đã '+(c?.song?'đoạn tuyệt với kẻ đó.':'không còn dây dưa gì với kẻ đó.')],[x.ten,loi],['Nhân quả hồng trần',x.ten+' bỏ qua cho ngươi. Mối thù này, '+x.ten+' chỉ ghi lên đầu '+(c?.ten||'người thi phù')+'.'],restored?['Tơ hồng nối lại',x.ten+' nắm lấy tay ngươi. Hai người lại là đạo lữ.']:['Tơ hồng chưa nối',x.ten+' đã tha thứ, nhưng lúc này chưa nối lại duyên được (luật game chặn người này kết đạo lữ). Hồng Loan Phù dùng lại được với '+x.ten+'.']]);});
+  loveStory([['Giãi bày','Ngươi kể cho '+x.ten+' nghe chuyện '+(c?.ten||'kẻ kia')+' lén phát động Hồng Loan Phù lên mình, và việc ngươi đã '+(c?.song?'đoạn tuyệt với kẻ đó.':'không còn dây dưa gì với kẻ đó.')],[x.ten,loi],['Nhân quả hồng trần',x.ten+' bỏ qua cho ngươi. Mối thù này, '+x.ten+' chỉ ghi lên đầu '+(c?.ten||'người thi phù')+'.'],restored?['Tơ hồng nối lại',x.ten+' nắm lấy tay ngươi. Hai người lại là đạo lữ.']:['Tơ hồng chưa nối',x.ten+' đã tha thứ, nhưng lúc này chưa nối lại duyên được (luật game chặn người này kết đạo lữ). Hồng Loan Phù dùng lại được với '+x.ten+'.']]);return true;}
+ // 1.6.30: đạo lữ cũ bị oan chặn đường (sự kiện "Oan gia ngõ hẹp" của game) thì giải thích ngay tại đó, khỏi phải đánh.
+ // Chỉ hiện khi đã ly hôn người thi phù (hoặc kẻ đó đã chết); còn là đạo lữ của kẻ đó thì vẫn phải đánh hoặc chạy.
+ const FOE_EV='ev.ke_thu_gap_mat',loveFoeId=env=>{const a=env?.run?.active;const v=a?.vars?.dich??a?.bindings?.dich;return typeof v==='string'?v:v?.id;};
+ const loveFoeCan=env=>{const id=loveFoeId(env);if(!id)return false;const st=loveExplainState(env,id);return st==='ok'||st==='chua_gap';};
+ api.addCondition(ID+'_hl_giai_thich',(v,env)=>loveFoeCan(env)===(v!==false),{describe:()=>'không có gì để giải thích'});
+ api.addEffect(ID+'_hl_giai_thich',(_v,env)=>{if(env.readOnly||!loveFoeCan(env))return;loveExplainDo(env,loveFoeId(env));});
+ try{const goc=api.original?.(FOE_EV);if(goc?.choices)api.patchContent({[FOE_EV]:{choices:[{text:'Giải thích chuyện Hồng Loan Phù',hien_khi:{[ID+'_hl_giai_thich']:true},effects:[{log:'Ngươi giơ tay, không rút binh khí: “Khoan đã, nghe ta nói một lời.”'},{[ID+'_hl_giai_thich']:true}]},...goc.choices]}});}catch(e){note('loveFoeEv',e);}
  // Khối "Tơ hồng" trên thẻ: Hồng Loan oan khuất trước, rồi tới đạo lữ đã bỏ đi vì ghen
  function loveCardState(env,id){const st=loveExplainState(env,id);if(st)return st;if(!daoLuBoDi(env.run,id))return null;return loveFaceToFace(env,id)?'ghen_noi_lai':'ghen_chua_gap';}
  api.addAction('love_rejoin',(env,arg)=>{if(!loveActionReady(env))return;const r=env.run,id=arg?.id,x=r.npc?.[id];if(loveCardState(env,id)!=='ghen_noi_lai'){api.ui.toast('Phải gặp mặt mới nối lại duyên được.');return;}if(!loveRestore(env,id)){api.ui.toast('Luật game chặn người này kết đạo lữ.');return;}delete x.jealousy;loveStory([['Tơ hồng nối lại',x.ten+' quay mặt đi một lúc lâu, rồi vẫn để ngươi nắm tay. Hai người lại là đạo lữ.']]);});
@@ -638,9 +646,18 @@ function showSeed(){const r=state()?.run;if(seedOpening||!tmHas(r?.modData?.[ID]
   const p=doc.createElement('div');p.className='hud-phu';
   if(st==='ok'){p.textContent='Hận ngươi vì '+ke+' thi Hồng Loan Phù lên ngươi. Ngươi đã thoát khỏi mối duyên đó, có thể giải thích. Giải thích xong hai người lại là đạo lữ.';el.append(p,nut('Giải thích chuyện Hồng Loan Phù','love_explain'));}
   else if(st==='ghen_noi_lai'){p.textContent='Từng là đạo lữ, bỏ đi vì ghen khi ngươi kết thêm đạo lữ.';el.append(p,nut('Nối lại duyên đạo lữ','love_rejoin'));}
-  else if(st==='ghen_chua_gap'){p.textContent='Từng là đạo lữ, bỏ đi vì ghen khi ngươi kết thêm đạo lữ. Gặp mặt để nối lại duyên.';el.append(p);}
+  else if(st==='ghen_chua_gap'){p.textContent='Từng là đạo lữ, bỏ đi vì ghen khi ngươi kết thêm đạo lữ. Gặp mặt để nối lại duyên.';el.append(p);loveWhere(el,tt,npcId);}
   else if(st==='noi_lai'){p.textContent='Đã hiểu lầm được giải, nhưng tơ hồng chưa nối lại.';el.append(p,nut('Nối lại duyên đạo lữ','love_reunite'));}
-  else{p.textContent=st==='chua_ly_hon'?'Hận ngươi vì '+ke+' thi Hồng Loan Phù lên ngươi. Ly hôn với '+ke+' rồi gặp mặt mới giải thích được.':st==='noi_lai_chua_gap'?'Đã hiểu lầm được giải, nhưng tơ hồng chưa nối lại. Gặp mặt để nối lại duyên đạo lữ (hoặc dùng Hồng Loan Phù).':'Hận ngươi vì '+ke+' thi Hồng Loan Phù lên ngươi. Gặp mặt để giải thích.';el.append(p);}};render();}});
+  else{p.textContent=st==='chua_ly_hon'?'Hận ngươi vì '+ke+' thi Hồng Loan Phù lên ngươi. Ly hôn với '+ke+' rồi gặp mặt mới giải thích được.':st==='noi_lai_chua_gap'?'Đã hiểu lầm được giải, nhưng tơ hồng chưa nối lại. Gặp mặt để nối lại duyên đạo lữ (hoặc dùng Hồng Loan Phù).':'Hận ngươi vì '+ke+' thi Hồng Loan Phù lên ngươi. Gặp mặt để giải thích.';el.append(p);if(st!=='chua_ly_hon')loveWhere(el,tt,npcId);}};render();}});
+ // 1.6.29: chưa gặp mặt thì dò tin người đó đang ở đâu (nơi game tính cho NPC lúc này) và nút đi tới; game chỉ hiện chỗ thấy lần cuối
+ function loveWhere(el,tt,npcId){try{const s=tt.state(),r=s?.run,x=r?.npc?.[npcId];if(!x)return;const env={...tt.game.env,run:r,meta:s.meta},w=env.world||tt.game.env?.world;
+  const slot=t.core?.['character/npc_place']?.npcLocation?.(env,x);const doc=el.ownerDocument,p=doc.createElement('div');p.className='hud-phu';
+  if(!slot||!w?.hasSlot?.(slot)){p.textContent='Chưa dò được tin '+x.ten+' đang ở đâu.';el.append(p);return;}
+  const ten=w.info(slot)?.ten||'nơi kia',den=x.trip&&x.trip.until>r.nam&&!(x.trip.arrive>r.nam)?' đến khoảng năm '+Math.floor(x.trip.until):'';
+  if(slot===r.viTri){p.textContent='Nghe tin '+x.ten+' đang ở ngay đây ('+ten+'). Vào nơi này tìm trong Người ở đây.';el.append(p);return;}
+  p.textContent='Dò được tin: '+x.ten+' đang ở '+ten+den+'. Đến đó gặp mặt rồi mở lại thẻ này.';el.append(p);
+  const go=()=>{try{if(api.ui.gamePanel?.('relations'))api.ui.gamePanel('relations',false);}catch(e){}try{tt.game.travelTo(slot);}catch(e){api.ui.toast(String(e?.message||e));}};
+  el.append(api.ui.kit?.button?api.ui.kit.button({text:'Đi tới '+ten,kind:'nho',onClick:go}):Object.assign(doc.createElement('button'),{textContent:'Đi tới '+ten,onclick:go}));}catch(e){note('loveWhere',e);}}
  // Keep destiny artifacts out of NPC inventories, including legacy saves.
  const destinyIds=new Set([...allItems.map(c=>c.id),...furnaceSlots.slice(1).map(furnaceProxy)]);
  const specialIds=new Set([pill,love,divorce]);

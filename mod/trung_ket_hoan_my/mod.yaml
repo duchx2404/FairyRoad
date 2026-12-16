@@ -1,0 +1,10 @@
+id: trung_ket_hoan_my
+name: Trùng Kết Hoàn Mỹ
+version: 1.0.0
+api_version: 1
+author: duchx
+description: |
+  "Phá cơ trùng kết" (đạo cơ, kim đan, nguyên anh…) luôn ra Hoàn Mỹ: không tẩu hỏa, không thân tử đạo tiêu.
+  Vẫn cần điều kiện trùng kết của game (Đại viên mãn đầy tu vi…), vẫn mất thời gian, tu vi về Sơ kỳ, thương thế nhẹ.
+  Màn trùng kết ghi 100% Hoàn Mỹ, tẩu hỏa 0%.
+script: main.js
