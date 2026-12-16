@@ -1,0 +1,14 @@
+id: dong_phu_ho_dao
+name: Động Phủ Hộ Đạo
+version: 1.1.0
+api_version: 1
+author: duchx
+description: |
+  Game cấm nhập định (bế quan, đột phá, song tu nhập định) ở nơi "tử địa", kể cả trong động phủ của chính ngươi.
+  Mod: ở động phủ của ngươi có đạo lữ canh phủ hoặc trận phòng hộ thì tử địa tính như "nơi hiểm": bế quan, đột phá được,
+  chịu hệ số quấy nhiễu của nơi hiểm như game, rồi được người canh phủ và trận phòng hộ giảm như luật game.
+  Động phủ không có ai canh, không có trận phòng hộ thì vẫn bị cấm như cũ.
+  Bị đánh ngay trong động phủ của ngươi thì đạo lữ đang ở nhà có cảnh giới cao hơn ngươi vào trận đánh cùng (người cảnh giới
+  cao trước; số người theo trần đồng minh của game). Không tính đạo lữ đang bị thương; không kéo vào khi kẻ địch là đạo lữ /
+  người nhà hay khi đang tỉ thí.
+script: main.js

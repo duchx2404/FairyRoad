@@ -8,7 +8,7 @@
 //   gốc; mọi đặc trưng phố thị của bậc đó (phường thị, lò rèn, trạm dịch...) nên đủ tiện ích như thôn trấn gốc.
 // Vương Thành: thêm bậc thế gia → hoàng tộc riêng cho nhà này, có Hoàng cung; chức danh hoàng tộc gốc của game.
 (() => {
-const ID = 'phat_trien_the_luc', VERSION = '1.4.3';
+const ID = 'phat_trien_the_luc', VERSION = '1.4.9';
 // Bậc Vương Thành: game không có luật thế gia → hoàng tộc, đặt theo khuôn các bậc của game.
 const VT_RULE = { to: 'hoang_toc', min: { power: 80, prestige: 70, defense: 60 }, hold: 3 };
 const VT_CANH = 5, VT_CANH_TEN = 'Hóa Thần';
@@ -235,13 +235,110 @@ const phongThaiTu = (env, f) => {
 // Lên ngôi: ghế Hoàng đế = người chơi, tạo quyền quản lý nhà gốc (bảng quản lý của game) cho hoàng tộc.
 const lenNgoi = (env, f, how) => {
   const r = env.run, FA = FAc(), v = vuaId(env, f), rb = r.royalBirth;
+  // 1.4.5: ghi năm lên ngôi và ghế cũ để bổng trước khi lên ngôi tính mức cũ, sau đó tính ngự bổng Hoàng đế
+  const md = r.modData || (r.modData = {}), dm = md[ID] || {};
+  md[ID] = { ...dm, lenNgoi: { ...(dm.lenNgoi || {}), [f]: { nam: r.nam, seat: rb?.seat || '' } } };
   if (v) { const n = r.npc[v]; delete n.seat; delete n.factionRank; if (how === 'cung_bien') { n.formerCourt = f; delete n.theLuc; } }
   if (rb?.seat && rb.seat !== 'leader.0') FA.setSeat(env, f, rb.seat, { resumeYear: r.nam + 2 });
   FA.setSeat(env, f, 'leader.0', 'player');
   delete r.royalBirth;
   const live = r.factionLive?.[f]; if (live) delete live.head;
   try { T.core['admin/succession'].createAdmin(env, f, 'head', 'clan'); } catch (e) { baoTa(env, 'Chưa mở được triều chính: ' + (e?.message || e)); }
+  doiTrieu(env, f, r.nam);
   return v;
+};
+// 1.4.8: người chơi khác họ lên ngôi thì lập triều mới theo họ mình (tên triều, năm thứ, tên hoàng tộc, quốc sử).
+// Không dùng changeDynasty của game: hàm đó đuổi người trong cung và để lại "tiền triều" mưu phục ngôi.
+const hoTa = (r) => String(r?.nhanVat?.ten || '').trim().split(/\s+/)[0] || '';
+const canDoiTrieu = (r, f) => { const ds = r?.factionLive?.[f]?.dynasty, ho = hoTa(r); return !!(ds && ho && ds.surname !== ho); };
+const doiTrieu = (env, f, nam) => {
+  const r = env.run; if (!canDoiTrieu(r, f)) return null;
+  const live = r.factionLive[f], cu = live.dynasty.surname, ho = hoTa(r), ov = r.factionOverlay?.[f];
+  live.dynasty = { surname: ho, since: nam };
+  if (ov) { r.factionOverlay[f] = { ...ov, name: 'Hoàng tộc ' + ho, surname: ho }; try { T.core['world/faction_state'].invalidateOverlayIndex(r); } catch (_) {} }
+  try { T.core['world/faction_annals'].noteFactionAnnal(r, f, 'dynasty', cu + '>' + ho, nam); } catch (_) {}
+  return cu;
+};
+// Nhà hoàng tộc người chơi đang làm Hoàng đế (lên ngôi trong cung; không tính Vương Thành tự lập của mod).
+const vuaTa = (run) => {
+  const tw = myTown(run);
+  for (const [k, st] of Object.entries(run?.admin || {})) {
+    if (st?.kind !== 'clan' || st.role !== 'head' || tw?.key === k) continue;
+    const live = run.factionLive?.[k];
+    if (live?.tier === 'hoang_toc' && live.fallen === undefined) return k;
+  }
+  return null;
+};
+// Vương phủ người chơi còn đứng đầu (chưa gộp vào hoàng cung).
+const vuongPhuTa = (run, vua) => Object.entries(run?.factionOverlay || {}).filter(([k, ov]) => ov?.vuongPhu && k !== vua
+  && run.admin?.[k]?.role === 'head' && run.factionLive?.[k]?.fallen === undefined).map(([k]) => k);
+// Game chỉ quản một nhà: Gia vụ, "Lên điện nghị sự" mở nhà đầu tiên trong run.admin (clanAdmin). Đưa hoàng tộc lên đầu.
+const hoangTocDauTien = (run, vua) => Object.entries(run?.admin || {}).find(([, st]) => st?.kind === 'clan')?.[0] === vua;
+const datHoangTocDau = (r, vua) => {
+  const a = r.admin; if (!a?.[vua] || hoangTocDauTien(r, vua)) return;
+  r.admin = { [vua]: a[vua], ...Object.fromEntries(Object.entries(a).filter(([k]) => k !== vua)) };
+};
+// ---- Gộp vương phủ vào hoàng cung khi lên ngôi (1.4.5) ----
+// Kho phủ về quốc khố, sản nghiệp về triều đình (tới trần sản nghiệp của hoàng tộc, còn lại bỏ), thôi quản phủ (dropAdmin
+// của game), phủ đóng như game đóng chi nhánh (fallen) nên biến khỏi danh sách Phủ đệ; người giữ ghế trong phủ ra khỏi phủ.
+const gopVuongPhu = (env) => {
+  const r = env.run, vua = vuaTa(r); if (!vua) return null;
+  const ra = r.admin[vua], of = hamGame('core/world/holdings', 'holdingsOf'), set = hamGame('core/world/holdings', 'setHoldingOwner');
+  const cap = hamGame('core/world/holdings', 'holdingCap'), drop = hamGame('core/admin/succession', 'dropAdmin');
+  const thaHet = hamGame('core/world/holdings', 'releaseAll');
+  const kq = { ten: [], lt: 0, sn: 0, bo: 0 };
+  for (const k of vuongPhuTa(r, vua)) {
+    const st = r.admin[k];
+    kq.ten.push(nameOf(env, k));
+    const lt = Math.max(0, Math.floor(Number(st?.treasury) || 0));
+    if (st) st.treasury = 0;
+    ra.treasury = (Number(ra.treasury) || 0) + lt;
+    kq.lt += lt;
+    for (const slot of [...(of?.(env, k) || [])]) {
+      const tran = cap ? cap(env, vua) : Infinity;
+      if ((of(env, vua) || []).length < tran && set?.(env, slot, vua, 'player')) kq.sn++; else kq.bo++;
+    }
+    if (drop) drop(env, k); else delete r.admin[k];
+    try { thaHet?.(env, k); } catch (_) {}
+    for (const id of Object.values(r.factionSeats?.[k] || {})) {
+      const n = typeof id === 'string' ? r.npc?.[id] : null;
+      if (n && n.theLuc === k) { delete n.seat; delete n.factionRank; delete n.theLuc; }
+    }
+    if (r.factionLive?.[k]) r.factionLive[k].fallen = r.nam;
+  }
+  datHoangTocDau(r, vua);
+  try { hamGame('core/world/faction_state', 'invalidateOverlayIndex')(r); } catch (_) {}
+  return kq;
+};
+// ---- Người nhà ra ở riêng (1.4.6): sự kiện "Xin ra ở riêng" của game (phan_gia) lập nhà mới kiểu "split", game coi như tách
+// nhà bất hòa nên đặt nhà mới làm kẻ thù của nhà người chơi; nhà mới yếu, không chủ, về sau thần phục nhà mạnh ở thành đó.
+// Ở đây nhà mới thành chư hầu của nhà người chơi (Hoàng tộc khi người chơi là Hoàng đế): addVassal của game, gỡ quan hệ
+// thù với nhà cũ và quan hệ chư hầu với chủ khác.
+const LONG_TRUNG_NGUOI_NHA = 70; // game cho chư hầu mới 60; người nhà trung hơn
+const laNhaTa = (r, key) => r?.admin?.[key]?.role === 'head' || !!r?.factionOverlay?.[key]?.vuongPhu || r?.factionOverlay?.[key]?.founder === 'player';
+const chuHauLord = (r, from) => vuaTa(r) || (r?.admin?.[from]?.role === 'head' ? from : null);
+const nhanChuHau = (env, g, from) => {
+  const r = env.run, lord = chuHauLord(r, from), st = lord ? r.admin?.[lord] : null;
+  const setRel = hamGame('core/world/faction_rel', 'setRel'), lordOf = hamGame('core/world/faction_rel', 'lordOf');
+  const add = hamGame('core/admin/vassal', 'addVassal');
+  if (!lord || lord === g || !st || !setRel || !add) return null;
+  const cu = lordOf?.(r, g);
+  if (cu && cu !== lord) setRel(r, g, cu, undefined, { note: true });
+  if (from && from !== lord) setRel(r, g, from, undefined, { note: true });
+  add(env, lord, st, g, LONG_TRUNG_NGUOI_NHA, 1);
+  return lord;
+};
+// Nhà người nhà đã tách từ trước bản 1.4.6 (còn là thù / chư hầu nhà khác), chưa xét lần nào
+const nhaTachCanNhan = (r) => {
+  const xet = r?.modData?.[ID]?.chuHau || {};
+  let lordOf; try { lordOf = hamGame('core/world/faction_rel', 'lordOf'); } catch (_) { return []; }
+  return Object.entries(r?.factionOverlay || {}).filter(([k, ov]) => ov?.origin === 'split' && ov.from && !xet[k]
+    && r.factionLive?.[k]?.fallen === undefined && laNhaTa(r, ov.from) && chuHauLord(r, ov.from)
+    && lordOf?.(r, k) !== chuHauLord(r, ov.from)).map(([k]) => k);
+};
+const ghiDaXetChuHau = (r, k) => {
+  const md = r.modData || (r.modData = {}), dm = md[ID] || {};
+  md[ID] = { ...dm, chuHau: { ...(dm.chuHau || {}), [k]: r.nam } };
 };
 const giaiNgoi = (env, f) => {
   const r = env.run, rb = r.royalBirth;
@@ -254,8 +351,12 @@ const tenVuongPhu = (env) => {
   const ten = String(env.run.nhanVat?.ten || '').trim(); let ho = '';
   try { ho = hamGame('core/character/person_name', 'surnameOf')(env, ten) || ''; } catch (_) {}
   const rieng = (ho && ten.startsWith(ho) ? ten.slice(ho.length).trim() : '') || ten.split(/\s+/).slice(-1)[0] || ten;
-  return { ho: ho || ten.split(/\s+/)[0] || ten, ten: 'Vương phủ ' + rieng };
+  return { ho: ho || ten.split(/\s+/)[0] || ten, ten: tenNhaVuong(rieng) };
 };
+// Tên nhà của vương phủ (1.4.4): "<tên> Vương" như "<họ> gia" của nhà thường; game tự ghép "Phủ {tên}" → "Phủ Hàn Vương".
+// Trước 1.4.4 tên là "Vương phủ <tên>" nên game ghép thành "Phủ Vương phủ <tên>".
+const tenNhaVuong = (rieng) => String(rieng || '').trim() + ' Vương';
+const tenVuongCu = (name) => (typeof name === 'string' && name.startsWith('Vương phủ ') ? tenNhaVuong(name.slice('Vương phủ '.length)) : null);
 const noiVuongPhu = (env, f) => {
   const home = FAc().sectInfo(env, f)?.home; if (!home) return null;
   const quoc = env.world.info(home)?.quocGia, pick = hamGame('core/world/faction_new', 'pickTown');
@@ -272,7 +373,6 @@ const thanhVuongPhu = (env, key, f) => {
   try { hamGame('core/world/faction_state', 'invalidateOverlayIndex')(r); } catch (_) {}
   return { ten, noi: env.world.info(moi)?.ten || moi, doi: moi !== cu };
 };
-const boChuPhu = (o) => { if (typeof o?.name === 'string') o.name = o.name.replace(/^Phủ (Vương phủ )/, '$1'); return o; };
 
 (window.tuTienMods = window.tuTienMods || []).push({
   id: ID, name: 'Phát triển thế lực', version: VERSION, apiVersion: 1,
@@ -437,23 +537,36 @@ const boChuPhu = (o) => { if (typeof o?.name === 'string') o.name = o.name.repla
     // của game (rể, dâu, nghĩa tử nhập nhà thì có). Sổ riêng: tích theo tháng, lĩnh ở Nội vụ phủ tại kinh đô của hoàng tộc.
     // Mức: bảng BONG_CANH theo cảnh giới (dưới);
     // Cộng dồn không giới hạn từ năm sinh trong cung: chưa lĩnh thì còn nguyên.
+    // 1.4.5: lên ngôi rồi vẫn lĩnh (ngự bổng Hoàng đế). cu = { nam, rank }: tháng trước năm lên ngôi tính theo ghế cũ.
     const hoangThan = (env) => {
       const r = env.run, rb = r?.royalBirth;
-      if (!rb?.faction || r.factionLive?.[rb.faction]?.fallen !== undefined) return null;
-      let home; try { home = T.core['world/faction'].sectInfo(env, rb.faction)?.home; } catch (_) {}
-      return home ? { key: rb.faction, home, rank: String(rb.seat || '').split('.')[0] || 'core_disciple', tu: rb.year } : null;
+      let key, rank, tu, cu;
+      if (rb?.faction && r.factionLive?.[rb.faction]?.fallen === undefined) {
+        key = rb.faction; rank = String(rb.seat || '').split('.')[0] || 'core_disciple'; tu = rb.year;
+      } else {
+        key = vuaTa(r); if (!key) return null;
+        const ln = r.modData?.[ID]?.lenNgoi?.[key];
+        rank = 'leader'; tu = ln?.nam ?? r.nam;
+        if (ln) cu = { nam: ln.nam, rank: String(ln.seat || '').split('.')[0] || 'core_disciple' };
+      }
+      let home; try { home = T.core['world/faction'].sectInfo(env, key)?.home; } catch (_) {}
+      return home ? { key, home, rank, tu, cu } : null;
     };
     // 1.3.1: bổng khách khanh của game quá thấp (vài linh thạch / năm) nên bỏ; bảng riêng theo cảnh giới người chơi
     // (linh thạch / tháng cho Hoàng tử, Công chúa; Thái tử gấp đôi).
     const BONG_CANH = [20, 30, 60, 150, 400, 1000];
-    const bongThang = (env, hb) => {
+    // Hệ số theo ghế: Hoàng tử / Công chúa 1, Thái tử 2, Hoàng đế 4 (ngự bổng, 1.4.5).
+    const HE_SO_BONG = { vice_leader: 2, leader: 4 };
+    const bongThang = (env, hb, rank = hb.rank) => {
       const cg = Math.max(0, env.run.nhanVat?.canhGioi ?? 0);
-      return BONG_CANH[Math.min(BONG_CANH.length - 1, cg)] * (hb.rank === 'vice_leader' ? 2 : 1);
+      return BONG_CANH[Math.min(BONG_CANH.length - 1, cg)] * (HE_SO_BONG[rank] || 1);
     };
     const bongCho = (env, hb, d) => {
       const r = env.run, moc = d?.bong?.[hb.key] ?? (hb.tu ?? r.nam);
       const thang = Math.max(0, Math.floor((r.nam - moc) * 12 + 1e-6));
-      return { thang, lt: Math.round(thang * bongThang(env, hb)) };
+      // Tháng chưa lĩnh từ trước khi lên ngôi: mức ghế cũ; từ năm lên ngôi: ngự bổng
+      const cu = hb.cu && moc < hb.cu.nam ? Math.min(thang, Math.max(0, Math.floor((hb.cu.nam - moc) * 12 + 1e-6))) : 0;
+      return { thang, lt: Math.round(cu * bongThang(env, hb, hb.cu?.rank) + (thang - cu) * bongThang(env, hb)) };
     };
     // Bù bổng (1.3.2): các tháng đã lĩnh theo mức cũ (1.3.0: bổng khách khanh ×5, Thái tử ×8, quá thấp) tính lại theo
     // bảng mới, trả phần chênh một lần. Mốc cũ = mốc lĩnh trước lần lĩnh đầu tiên ở bản mới (ghi ở bongMoc).
@@ -506,6 +619,22 @@ const boChuPhu = (o) => { if (typeof o?.name === 'string') o.name = o.name.repla
       }
       return ok === (v !== false);
     }, { describe: () => 'chỉ Hoàng đế nơi này' });
+    // 1.4.7: người chơi là Hoàng đế của hoàng tộc ở kinh đô đang đứng (kể cả Vương Thành tự lập)
+    api.addCondition(ID + '_hoang_de_noi_nay', (v, env) => {
+      const r = env.run; let ok = false;
+      for (const [k, st] of Object.entries(r?.admin || {})) {
+        if (st?.kind !== 'clan' || st.role !== 'head' || r.factionLive?.[k]?.tier !== 'hoang_toc' || r.factionLive[k].fallen !== undefined) continue;
+        try { if (FAc().sectInfo(env, k)?.home === r.viTri) ok = true; } catch (_) {}
+      }
+      return ok === (v !== false);
+    }, { describe: (v) => (v === false ? 'không phải Hoàng đế nơi này' : 'chỉ Hoàng đế nơi này') });
+    // Sự kiện gốc "Hoàng tử chiêu mộ" (hoàng tử mời làm môn khách tranh Đông cung): không xảy ra khi chính ngươi là Hoàng đế
+    api.patchContent({ 'ev.hoang_thanh_hoang_tu_chieu_mo': { requires: { [ID + '_hoang_de_noi_nay']: false } } });
+    // 1.4.9: "Tông cử quốc sư" (tông hộ quốc trao ấn) và "Vua mời quốc sư" không xảy ra ở triều mà chính ngươi là Hoàng đế
+    api.patchContent({
+      'ev.ho_quoc_cu_quoc_su': { requires: { [ID + '_hoang_de_noi_nay']: false } },
+      'ev.hoang_thanh_vua_moi_quoc_su': { requires: { [ID + '_hoang_de_noi_nay']: false } },
+    });
     api.addCondition(ID + '_lap_tru', (v, env, h) => {
       const r = env.run, rb = hoangTocTa(r); let ok = false;
       if (rb && !laThaiTu(r) && vuaTv(env, rb.faction)) {
@@ -571,15 +700,55 @@ const boChuPhu = (o) => { if (typeof o?.name === 'string') o.name = o.name.repla
       const M = T.core['admin/manor'], out = M?.foundPlayerClan?.(env, {});
       if (!out?.key) { baoTa(env, 'Không lập được vương phủ: ' + (out?.why || 'không rõ lý do') + '.'); return; }
       const ov = r.factionOverlay?.[out.key], ten = String(r.nhanVat?.ten || '').trim().split(/\s+/).slice(-1)[0] || '';
-      if (ov) r.factionOverlay[out.key] = { ...ov, name: 'Vương phủ ' + ten, vuongPhu: true };
-      baoTa(env, 'Lập Vương phủ ' + ten + '.');
+      if (ov) r.factionOverlay[out.key] = { ...ov, name: tenNhaVuong(ten), vuongPhu: true };
+      baoTa(env, 'Lập phủ ' + tenNhaVuong(ten) + '.');
+    });
+    // Lên ngôi (1.4.5): vương phủ nhập vào hoàng cung; hoàng tộc thành nhà người chơi quản (Gia vụ ở Hoàng thành)
+    api.addAction('gop_vuong_phu', (env) => {
+      const r = env.run; if (env.readOnly || r.active || r.tran) return 'khong_tick';
+      const kq = gopVuongPhu(env);
+      if (kq?.ten.length) {
+        baoTa(env, 'Ngươi đã ngồi trên long ỷ: ' + kq.ten.join(', ') + ' nhập vào hoàng cung. Kho phủ ' + kq.lt + ' linh thạch về quốc khố'
+          + (kq.sn ? ', ' + kq.sn + ' sản nghiệp về triều đình' : '') + (kq.bo ? ', ' + kq.bo + ' sản nghiệp vượt trần của hoàng tộc phải bỏ' : '')
+          + '. Gia vụ giờ ở Hoàng thành.');
+      }
+      return 'khong_tick';
+    });
+    // Nhà người nhà đã tách trước 1.4.6 → chư hầu của nhà người chơi
+    api.addAction('nhan_chu_hau', (env) => {
+      const r = env.run; if (env.readOnly || r.active || r.tran) return 'khong_tick';
+      for (const k of nhaTachCanNhan(r)) {
+        const lord = nhanChuHau(env, k, r.factionOverlay[k].from);
+        ghiDaXetChuHau(r, k);
+        if (lord) baoTa(env, nameOf(env, k) + ' do người nhà ra ở riêng lập nên, nay về làm chư hầu của ' + nameOf(env, lord) + '.');
+      }
+      return 'khong_tick';
+    });
+    // Save lên ngôi trước 1.4.8: triều vẫn mang họ nhà cũ → đổi theo họ người chơi, năm thứ tính từ năm lên ngôi
+    api.addAction('doi_trieu', (env) => {
+      const r = env.run, vua = vuaTa(r); if (env.readOnly || !vua) return 'khong_tick';
+      const nam = r.modData?.[ID]?.lenNgoi?.[vua]?.nam ?? r.nam;
+      const cu = doiTrieu(env, vua, nam);
+      if (cu) baoTa(env, 'Triều ' + cu + ' đã hết, họ ' + hoTa(r) + ' lên ngôi: nay là Triều ' + hoTa(r) + '.');
+      return 'khong_tick';
+    });
+    // Save trước 1.4.4: vương phủ tên "Vương phủ <tên>" → "<tên> Vương"
+    api.addAction('doi_ten_vuong_phu', (env) => {
+      const r = env.run; if (env.readOnly) return 'khong_tick';
+      let doi = false;
+      for (const ov of Object.values(r.factionOverlay || {})) {
+        const moi = ov?.vuongPhu ? tenVuongCu(ov.name) : null;
+        if (moi) { ov.name = moi; doi = true; }
+      }
+      if (doi) { try { hamGame('core/world/faction_state', 'invalidateOverlayIndex')(r); } catch (_) {} }
+      return 'khong_tick';
     });
     // Gia trang game đã tự lập cho hoàng thân → Vương phủ ở kinh đô.
     api.addAction('doi_vuong_phu', (env) => {
       const r = env.run, rb = hoangTocTa(r); if (env.readOnly || !rb) return 'khong_tick';
       const key = giaTrangTa(r); if (!key) return 'khong_tick';
       const cuTen = nameOf(env, key), kq = thanhVuongPhu(env, key, rb.faction);
-      if (kq) baoTa(env, cuTen + ' đổi thành ' + kq.ten + (kq.doi ? ', dời về ' + kq.noi : '') + '. Hoàng thân lập phủ thì là vương phủ.');
+      if (kq) baoTa(env, cuTen + ' đổi thành phủ ' + kq.ten + (kq.doi ? ', dời về ' + kq.noi : '') + '. Hoàng thân lập phủ thì là vương phủ.');
       return 'khong_tick';
     });
     api.addAction('mo_su_kien', (env, _arg, ctx) => {
@@ -835,16 +1004,31 @@ const boChuPhu = (o) => { if (typeof o?.name === 'string') o.name = o.name.repla
             if (noi) {
               const { ho, ten } = tenVuongPhu(e), key = start(e, { slot: noi, name: ten, surname: ho, origin: 'family' });
               if (e.run.factionOverlay?.[key]) e.run.factionOverlay[key].vuongPhu = true;
-              baoTa(e, 'Con cháu đủ đông, lập ' + ten + ' ở ' + (e.world.info(noi)?.ten || noi) + '. Ngươi là chủ phủ.');
+              baoTa(e, 'Con cháu đủ đông, lập phủ ' + ten + ' ở ' + (e.world.info(noi)?.ten || noi) + '. Ngươi là chủ phủ.');
               return key;
             }
           }
         } catch (err) { api.log('vương phủ', err); }
         return goc.apply(this, arguments);
       }) || api.log('Không vá được lập phủ của hoàng thân');
-      // Tên vương phủ đã có chữ "phủ": game ghép "Phủ {tên}" thành "Phủ Vương phủ ..." → bỏ chữ thừa.
-      wrapGame('core/encounter/manor', 'rowOf', (goc) => function () { return boChuPhu(goc.apply(this, arguments)); });
-      wrapGame('core/encounter/manor', 'manorView', (goc) => function () { return boChuPhu(goc.apply(this, arguments)); });
+      // Người nhà ra ở riêng (1.4.6): nhà mới thành chư hầu của nhà người chơi thay vì kẻ thù (xem nhanChuHau).
+      wrapGame('core/world/faction_new', 'foundFaction', (goc) => function (e, n) {
+        const g = goc.apply(this, arguments);
+        try {
+          if (g && n?.origin === 'split' && n.from && laNhaTa(e?.run, n.from) && !e.readOnly) {
+            const lord = nhanChuHau(e, g, n.from);
+            ghiDaXetChuHau(e.run, g);
+            if (lord) baoTa(e, nameOf(e, g) + ' về làm chư hầu của ' + nameOf(e, lord) + ', giữ họ cũ, hằng năm nộp cống.');
+          }
+        } catch (err) { api.log('nhận chư hầu', err); }
+        return g;
+      }) || api.log('Không vá được lập nhà của người nhà ra ở riêng');
+      // Gia vụ ở Hoàng thành (1.4.5): game bỏ tiện ích phủ đệ chung (phu_de: true) khỏi phủ hoàng tộc; Hoàng đế là người
+      // chơi thì cho Gia vụ hiện trong Hoàng thành của chính nhà mình (điều kiện dung_dau / o_phu_nha của game vẫn xét).
+      wrapGame('core/encounter/manor', 'phuDeFits', (goc) => function (e, ev, f) {
+        try { if (ev?.id === 'ev.gia_vu' && f && vuaTa(e?.run) === f) return true; } catch (_) {}
+        return goc.apply(this, arguments);
+      }) || api.log('Không vá được Gia vụ ở Hoàng thành');
       // Người đứng đầu vương phủ: Vương gia / Công chúa (game gọi chủ hào tộc là Trang chủ).
       wrapGame('core/world/faction', 'rankTitle', (goc) => function (e, f, rank, gioi) {
         try { if (rank === 'leader' && e?.run?.factionOverlay?.[f]?.vuongPhu) return gioi === 'nu' ? 'Công chúa' : 'Vương gia'; } catch (_) {}
@@ -939,6 +1123,11 @@ const boChuPhu = (o) => { if (typeof o?.name === 'string') o.name = o.name.repla
         }
         if (d.mo) viec.push('mo_su_kien');
         if (hoangTocTa(r) && giaTrangTa(r)) viec.push('doi_vuong_phu');
+        if (Object.values(r.factionOverlay || {}).some((ov) => ov?.vuongPhu && tenVuongCu(ov.name))) viec.push('doi_ten_vuong_phu');
+        const vua = vuaTa(r);
+        if (vua && (vuongPhuTa(r, vua).length || !hoangTocDauTien(r, vua))) viec.push('gop_vuong_phu');
+        else if (nhaTachCanNhan(r).length) viec.push('nhan_chu_hau');
+        if (vua && canDoiTrieu(r, vua)) viec.push('doi_trieu');
         const sk = headOf(r, 'sect');
         if (sk && d.tong?.[sk] === undefined) viec.push('hoan_tat_tong');
         if (!viec.length) return;

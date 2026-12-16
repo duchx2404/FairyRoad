@@ -1,0 +1,20 @@
+id: ninh_tam_sinh_xuat_hien
+name: Ninh Tam Sinh · Thiên Môn
+version: 1.2.1
+api_version: 1
+author: duchx
+description: |
+  Ninh Tam Sinh (nữ tu nhớ những kiếp trước, có từ kiếp thứ hai) luôn gặp ở Tiên Phủ (bí cảnh gần Thanh Vân Kiếm Tông):
+  cô còn sống mà ngươi chưa gặp thì Tiên Phủ có việc "Người nhớ ngươi" của game, đầu kiếp có tin đồn báo chỗ. Gặp rồi cô
+  vẫn ở Tiên Phủ (trừ khi thành đạo lữ của ngươi hay giữ chức trong tông). Chân dung cố định là ảnh riêng của cô.
+  Cô nhớ mọi kiếp nên không chết (hết thọ, gặp nạn, bị giết…) trước khi ngươi đạt Hóa Thần Đại viên mãn; lúc ngươi đạt
+  Hóa Thần Đại viên mãn thì cô cũng lên Hóa Thần Đại viên mãn (nếu đang thấp hơn). Cô tu luyện nhanh hơn mọi NPC
+  (tu vi mỗi năm gấp đôi theo tư chất, hơn cả thiên kiêu; đột phá cộng thêm 30% tỉ lệ); sắp hết thọ (còn 3 năm) mà chưa
+  tới Hóa Thần thì cô đột phá kịp lên đại cảnh giới kế, thọ tăng theo.
+  Chuỗi "Mở Thiên Môn" (Ghi chú, điểm trên bản đồ): nhận ở khối "Thiên Môn" trên thẻ người của cô, khi gặp cô ở Tiên Phủ,
+  hảo cảm từ 30 và ngươi đã Hóa Thần Đại viên mãn trở lên.
+  1. ấn Hồn trong mộ cổ (đánh kẻ canh mộ hoặc lần theo hồn cũ), 2. ấn Huyết dưới huyết trì (nhỏ tinh huyết hoặc đánh
+  yêu thú), 3. ấn Tâm (hóa giải tâm ma chín kiếp của cô: thuyết phục hoặc chém), 4. về Tiên Phủ hợp ba ấn:
+  tiễn cô thoát luân hồi (cô rời thế gian, các kiếp sau không còn gặp; để lại một món Tiên phẩm) hoặc giữ cô lại kiếp này
+  (hảo cảm tối đa; tặng một món Thiên phẩm).
+script: main.js

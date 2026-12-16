@@ -1,0 +1,198 @@
+# Chuỗi "Mở Thiên Môn" của Ninh Tam Sinh. weight 0: không tự rút, chỉ mở từ main.js (nút trên thẻ người) hoặc điểm của chuỗi.
+# doi_tuong = Ninh Tam Sinh (npc.ninh_tam_sinh, khai qua nhan_mach). Hiệu ứng ninh_tam_sinh_xuat_hien_* khai ở main.js.
+
+# Mở đầu: ở Tiên Phủ, cô kể về Thiên Môn (nhận nhiệm vụ cần Hóa Thần Đại viên mãn, main.js xét trước khi mở)
+- id: ev.ninh_tam_sinh_xuat_hien_tm_mo
+  nhan_mach: [quen_biet]
+  kind: su_kien
+  weight: 0
+  ten: Bức vách sau gốc hòe
+  text: >
+    {doi_tuong} dẫn ngươi vòng ra sau gốc hòe. Vách đá trơn như gương, khắc ba vết lõm hình ấn. "Kiếp nào ta cũng tới đây,
+    đứng trước bức vách này rồi chết già. Sau vách là Thiên Môn. Ba ấn khóa cửa: ấn Hồn giấu trong mộ cổ, ấn Huyết chìm dưới
+    huyết trì, ấn Tâm thì nằm trong chính ta. Một mình ta không gom đủ. Kiếp trước ngươi hứa sẽ giúp, rồi ngươi quên."
+  choices:
+    - text: Lần này ta nhớ. Cùng cô gom đủ ba ấn
+      effects:
+        - time: 0.01
+        - say: { ai: "{doi_tuong}", text: "Vậy bắt đầu từ ấn Hồn. Mộ cổ ở gần đây, kiếp thứ nhất ta chôn nó ở đó." }
+        - ninh_tam_sinh_xuat_hien_mo_chuoi: true
+    - text: Chưa phải lúc
+      effects:
+        - ninh_tam_sinh_xuat_hien_hen_lai: true
+        - log: "{doi_tuong} quay lại nhìn bức vách. \"Ta quen chờ rồi.\""
+
+# Bước 1: ấn Hồn trong mộ cổ (chốn hoang dã gần Tiên Phủ, main.js đặt chỗ)
+- id: ev.ninh_tam_sinh_xuat_hien_tm_hon
+  nhan_mach: [quen_biet]
+  kind: chien_dau
+  weight: 0
+  ten: Mộ cổ kiếp thứ nhất
+  vars:
+    giu:
+      from: enemy
+      theo_nguoi_choi: true
+      loai: tu_si
+      canh_gioi: [0, 0]
+  text: >
+    Ở {dia_danh}, nấm mộ không bia đã sụt quá nửa. {doi_tuong} quỳ xuống bốc một nắm đất: "Kiếp đầu ta chết ở đây." Dưới
+    đất có ánh xanh, nhưng một {giu} đã ngồi canh trên nắp quan, mắt không có con ngươi.
+  choices:
+    - text: Hạ kẻ canh mộ, lấy ấn Hồn
+      effects:
+        - time: 0.1
+        - combat: "{giu}"
+          muc: tinh_anh
+        - add_item: item.ninh_tam_sinh_xuat_hien_hon_an
+          if: won
+        - log: Ấn Hồn nằm gọn trong lòng bàn tay, lạnh như sương. {doi_tuong} khẽ run, như vừa nhớ lại cái chết đầu tiên.
+          if: won
+        - advance_chain: chain.ninh_tam_sinh_xuat_hien_thien_mon
+          if: won
+        - ninh_tam_sinh_xuat_hien_dat_noi: hoang_da
+          if: won
+        - advance_chain: { id: chain.ninh_tam_sinh_xuat_hien_thien_mon, buoc: "1" }
+          if: { not: { node_flag: won } }
+        - ninh_tam_sinh_xuat_hien_dat_noi: tai_cho
+          if: { not: { node_flag: won } }
+    - text: Lần theo hồn cũ của cô, lách qua kẻ canh
+      check: { chi_so: than_thuc, do_kho: "+6" }
+      success:
+        - time: 0.1
+        - add_item: item.ninh_tam_sinh_xuat_hien_hon_an
+        - log: Thần thức bám theo sợi hồn mỏng như tơ của {doi_tuong}, dẫn tay ngươi tới đúng chỗ ấn nằm. Kẻ canh mộ không hề động.
+        - advance_chain: chain.ninh_tam_sinh_xuat_hien_thien_mon
+        - ninh_tam_sinh_xuat_hien_dat_noi: hoang_da
+      failure:
+        - time: 0.05
+        - log: Sợi hồn đứt giữa chừng. Kẻ canh mộ quay đầu, ngươi phải lui ra.
+        - advance_chain: { id: chain.ninh_tam_sinh_xuat_hien_thien_mon, buoc: "1" }
+        - ninh_tam_sinh_xuat_hien_dat_noi: tai_cho
+    - text: Để sau
+      effects:
+        - advance_chain: { id: chain.ninh_tam_sinh_xuat_hien_thien_mon, buoc: "1" }
+        - ninh_tam_sinh_xuat_hien_dat_noi: tai_cho
+
+# Bước 2: ấn Huyết dưới huyết trì
+- id: ev.ninh_tam_sinh_xuat_hien_tm_huyet
+  nhan_mach: [quen_biet]
+  kind: chien_dau
+  weight: 0
+  ten: Huyết trì chín vòng
+  vars:
+    yeu:
+      from: enemy
+      theo_nguoi_choi: true
+      loai: yeu_thu
+      canh_gioi: [0, 0]
+  text: >
+    Ở {dia_danh}, nước ao đỏ như máu, xoáy đúng chín vòng. "Mỗi kiếp ta để lại ở đây một giọt máu," {doi_tuong} nói,
+    "ấn Huyết chỉ nổi lên khi có máu người sống đổ xuống." Dưới đáy ao, một con {yeu} đã uống máu ấy rất nhiều năm.
+  choices:
+    - text: Nhỏ tinh huyết của mình xuống ao
+      effects:
+        - time: 0.1
+        - injury: 1
+        - add_item: item.ninh_tam_sinh_xuat_hien_huyet_an
+        - log: Máu ngươi chạm mặt nước, chín vòng xoáy dừng lại. Ấn Huyết nổi lên. {doi_tuong} nắm lấy cổ tay ngươi băng lại, không nói gì.
+        - npc_relation: { npc: "{doi_tuong}", gia_tri: 10 }
+        - advance_chain: chain.ninh_tam_sinh_xuat_hien_thien_mon
+        - ninh_tam_sinh_xuat_hien_dat_noi: hoang_da
+    - text: Hạ con yêu thú dưới đáy ao
+      effects:
+        - time: 0.1
+        - combat: "{yeu}"
+          muc: tinh_anh
+        - add_item: item.ninh_tam_sinh_xuat_hien_huyet_an
+          if: won
+        - log: Yêu thú chìm xuống, máu nó nhuộm thêm một vòng xoáy. Ấn Huyết nổi lên theo.
+          if: won
+        - advance_chain: chain.ninh_tam_sinh_xuat_hien_thien_mon
+          if: won
+        - ninh_tam_sinh_xuat_hien_dat_noi: hoang_da
+          if: won
+        - advance_chain: { id: chain.ninh_tam_sinh_xuat_hien_thien_mon, buoc: "2" }
+          if: { not: { node_flag: won } }
+        - ninh_tam_sinh_xuat_hien_dat_noi: tai_cho
+          if: { not: { node_flag: won } }
+    - text: Để sau
+      effects:
+        - advance_chain: { id: chain.ninh_tam_sinh_xuat_hien_thien_mon, buoc: "2" }
+        - ninh_tam_sinh_xuat_hien_dat_noi: tai_cho
+
+# Bước 3: ấn Tâm, tâm ma chín kiếp của cô
+- id: ev.ninh_tam_sinh_xuat_hien_tm_tam
+  nhan_mach: [quen_biet]
+  kind: chien_dau
+  weight: 0
+  ten: Tâm ma chín kiếp
+  text: >
+    Đêm ở {dia_danh}, {doi_tuong} ngồi tĩnh tọa giữa hai ấn. Gần sáng, một bóng người tách khỏi cô, cũng gương mặt ấy nhưng
+    già đi chín lần. Bóng ấy cười: "Thoát luân hồi? Chín kiếp ngươi chết trong tay chính mình, kiếp này cũng thế."
+  choices:
+    - text: Nói với bóng ấy về kiếp này
+      check: { chi_so: dao_tam, do_kho: "+6" }
+      success:
+        - time: 0.1
+        - add_item: item.ninh_tam_sinh_xuat_hien_tam_an
+        - log: "Ngươi kể về kiếp này: cái gốc hòe, lời hứa, những năm đi tìm ấn. Bóng người lặng đi rồi tan, để lại Tâm Ấn trong suốt trên đầu gối {doi_tuong}."
+        - npc_relation: { npc: "{doi_tuong}", gia_tri: 10 }
+        - advance_chain: chain.ninh_tam_sinh_xuat_hien_thien_mon
+        - ninh_tam_sinh_xuat_hien_dat_noi: tien_phu
+      failure:
+        - time: 0.05
+        - tam_ma: 2
+        - log: Lời ngươi rơi vào khoảng không. Bóng người lại nhập vào {doi_tuong}. Phải đợi một đêm khác.
+        - advance_chain: { id: chain.ninh_tam_sinh_xuat_hien_thien_mon, buoc: "3" }
+        - ninh_tam_sinh_xuat_hien_dat_noi: tai_cho
+    - text: Rút kiếm chém bóng tâm ma
+      effects:
+        - time: 0.1
+        - combat: "{doi_tuong}"
+          xu_tri: false
+        - add_item: item.ninh_tam_sinh_xuat_hien_tam_an
+          if: won
+        - log: Bóng người vỡ như gương. Trong mảnh vỡ còn lại Tâm Ấn trong suốt.
+          if: won
+        - advance_chain: chain.ninh_tam_sinh_xuat_hien_thien_mon
+          if: won
+        - ninh_tam_sinh_xuat_hien_dat_noi: tien_phu
+          if: won
+        - advance_chain: { id: chain.ninh_tam_sinh_xuat_hien_thien_mon, buoc: "3" }
+          if: { not: { node_flag: won } }
+        - ninh_tam_sinh_xuat_hien_dat_noi: tai_cho
+          if: { not: { node_flag: won } }
+    - text: Để sau
+      effects:
+        - advance_chain: { id: chain.ninh_tam_sinh_xuat_hien_thien_mon, buoc: "3" }
+        - ninh_tam_sinh_xuat_hien_dat_noi: tai_cho
+
+# Bước 4: về Tiên Phủ, hợp ba ấn
+- id: ev.ninh_tam_sinh_xuat_hien_tm_mon
+  nhan_mach: [quen_biet]
+  kind: su_kien
+  weight: 0
+  ten: Thiên Môn
+  text: >
+    Ba ấn đặt vào ba vết lõm, bức vách ở {dia_danh} tan như sương. Sau vách là một cánh cửa không có tường hai bên, ánh sáng
+    trắng tràn qua khe. {doi_tuong} đứng trước cửa rất lâu. "Bước qua thì không còn kiếp sau, cũng không còn nhớ ai.
+    Ngươi muốn ta đi, hay ở lại?"
+  choices:
+    - text: Mở Thiên Môn, tiễn cô thoát luân hồi
+      effects:
+        - time: 0.05
+        - ninh_tam_sinh_xuat_hien_xong: tien
+    - text: Khép cửa lại, giữ cô ở kiếp này
+      effects:
+        - time: 0.05
+        - ninh_tam_sinh_xuat_hien_xong: o_lai
+
+# Chuỗi của game (Ghi chú, điểm trên bản đồ); tai: truoc = ô main.js đặt. nguoi: doi_tuong nên cô mất thì chuỗi dứt.
+- id: chain.ninh_tam_sinh_xuat_hien_thien_mon
+  ten: Mở Thiên Môn
+  nguoi: doi_tuong
+  steps:
+    "1": { encounter: ev.ninh_tam_sinh_xuat_hien_tm_hon, tre_nam: [0.01, 0.03], tai: truoc }
+    "2": { encounter: ev.ninh_tam_sinh_xuat_hien_tm_huyet, tre_nam: [0.01, 0.03], tai: truoc }
+    "3": { encounter: ev.ninh_tam_sinh_xuat_hien_tm_tam, tre_nam: [0.01, 0.03], tai: truoc }
+    "4": { encounter: ev.ninh_tam_sinh_xuat_hien_tm_mon, tre_nam: [0.01, 0.03], tai: truoc }

@@ -1,0 +1,13 @@
+id: tang_con_mo_loai
+name: Tặng Con Mở Loại
+version: 1.1.0
+api_version: 1
+author: duchx
+description: |
+  Game chỉ cho tặng con (ngự thú, linh trùng…) cho người nhà, đạo lữ khi người nhận đã mở loại con đó (tông môn hoặc tâm pháp
+  ngự linh của họ), chưa mở thì báo "Người ấy chưa mở được loại con này". Mod: tặng là mở. Người nhận nhớ loại con được tặng,
+  dắt được loại ấy từ đó, game không thu hồi con đã tặng, con có sức mạnh như loại họ mở sẵn. Các luật khác của game vẫn giữ:
+  linh thú mỗi người một con, con thương nặng, đủ số con, ngự lực.
+  Con cảnh giới cao hơn người nhận vẫn tặng được (làm thú hộ đạo, vào trận cùng người dắt); ngự lực con chiếm tính theo cảnh
+  giới thật của người nhận như luật game (con cao hơn tốn nhiều hơn), không đủ ngự lực thì vẫn bị chặn.
+script: main.js

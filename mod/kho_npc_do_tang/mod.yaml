@@ -1,0 +1,11 @@
+id: kho_npc_do_tang
+name: Kho NPC Chỉ Tính Đồ Tặng
+version: 1.0.0
+api_version: 1
+author: duchx
+description: |
+  Kho đồ của người nhà, đạo lữ (số "Kho a / 10" ở Hành trang trên thẻ người) chỉ tính đồ ngươi cho hoặc truyền.
+  Đồ họ tự có (tự kiếm, tông phát, vốn có, đoạt được, thưởng) không tính vào Kho, có ngăn riêng 10 món: có món mới thì
+  món yếu nhất trong ngăn đó bị bỏ như luật game. Cho đồ không còn đẩy đồ tự kiếm của họ ra ngoài; đủ 10 món ngươi cho
+  thì không cho thêm được (lấy lại bớt một món trước).
+script: main.js

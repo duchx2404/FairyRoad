@@ -170,7 +170,8 @@
   text: >
     Ngươi bày Dưỡng Hồn Mộc làm cốt, đắp Tức Nhưỡng làm da thịt, đặt Tạo Hóa Thanh Liên ở ngực. Lửa nặn thân phải
     giữ bằng chân nguyên một năm không tắt, tu vi dưới Kết Đan thì lửa tàn giữa chừng. Ba vật chỉ một vật làm chủ được:
-    vật nào làm chủ thì linh khí trong thân mới thuần theo hệ ấy, thành Thiên linh căn.
+    vật nào làm chủ thì linh khí trong thân mới thuần theo hệ ấy, thành Thiên linh căn, có khi biến dị (Mộc hóa Lôi, Phong;
+    Thủy hóa Băng, Ám; Thổ không biến dị). Trong Dưỡng Hồn Phiên có nhiều hồn thì nặn xong chọn thân này dành cho ai.
   choices:
     - text: Lấy Dưỡng Hồn Mộc làm chủ, nặn thân hệ Mộc cho {doi_tuong.ngoi}
       requires: { canh_gioi: ">= 3" }
@@ -192,7 +193,7 @@
         - log: Ngươi cất vật liệu lại.
         - advance_chain: { id: chain.dao_lu_tai_sinh_nhuc_than, buoc: "5" }
 
-# Bước 6: đưa hồn từ Dưỡng Hồn Phiên vào nhục thân. Người chơi phải tới Nguyên Anh (canh_gioi 4) và có một Dẫn Hồn Hoa
+# Bước 7: đưa hồn từ Dưỡng Hồn Phiên vào nhục thân. Người chơi phải tới Nguyên Anh (canh_gioi 4) và có một Dẫn Hồn Hoa
 # (vật của game, item.dan_hon_hoa: đấu giá, yêu vực / di tích); main.js lấy hoa khỏi túi khi hồn nhập xong.
 - id: ev.dao_lu_tai_sinh_nhap_hon
   nhan_mach: [dao_lu] # khai biến {doi_tuong}; chuỗi truyền id đạo lữ
@@ -200,19 +201,74 @@
   weight: 0
   ten: Hồn nhập nhục thân
   text: >
-    Nhục thân {doi_tuong} nằm yên như đang ngủ, chỉ thiếu hồn. Dẫn hồn từ Dưỡng Hồn Phiên vào thân phải dùng nguyên anh
+    Nhục thân nặn cho {doi_tuong} nằm yên như đang ngủ, chỉ thiếu hồn. Dẫn hồn từ Dưỡng Hồn Phiên vào thân phải dùng nguyên anh
     của chính mình làm cầu nối; chưa có nguyên anh thì hồn đi nửa đường sẽ tán. Hồn rời lá phiên lại dễ lạc: phải cho nhục thân
     ngậm một cánh Dẫn Hồn Hoa, hồn nhìn màu hoa mà tìm về.
   choices:
+    # 1.8.1: thân nặn trước bản này chưa chọn người mà lá phiên nhiều hồn thì chọn hồn ở bảng (hiện khi sự kiện đóng);
+    # thân đã chọn người lúc nặn (hoặc lá phiên một hồn) thì đưa thẳng
+    - text: Mở Dưỡng Hồn Phiên, chọn hồn đưa vào nhục thân
+      hien_khi: { dao_lu_tai_sinh_can_chon_hon: true }
+      requires: { canh_gioi: ">= 4", co_item: item.dan_hon_hoa }
+      effects:
+        - dao_lu_tai_sinh_chon_hon: true # nửa năm dẫn hồn tính lúc chọn xong (nhap_hon_chon)
     - text: Cho {doi_tuong.ngoi} ngậm cánh Dẫn Hồn Hoa, lấy nguyên anh làm cầu dẫn hồn vào thân
+      hien_khi: { dao_lu_tai_sinh_can_chon_hon: false }
       requires: { canh_gioi: ">= 4", co_item: item.dan_hon_hoa }
       effects:
         - time: 0.5
         - dao_lu_tai_sinh_nhap_hon: true
+    # Bước 7 mà túi không còn hoa (đã dùng / bán): quay lại bước 6 hái hoa
+    - text: Đi tìm Dẫn Hồn Hoa ở chốn mộ hoang gần nhất
+      hien_khi: { not: { co_item: item.dan_hon_hoa } }
+      effects:
+        - log: Ngươi phủ lại tấm vải lên nhục thân, đi hỏi chỗ nào có Dẫn Hồn Hoa mọc.
+        - dao_lu_tai_sinh_buoc_hoa: tim
     - text: Để sau
       effects:
         - log: Ngươi phủ lại tấm vải lên nhục thân rồi rời đi.
-        - advance_chain: { id: chain.dao_lu_tai_sinh_nhuc_than, buoc: "6" }
+        - advance_chain: { id: chain.dao_lu_tai_sinh_nhuc_than, buoc: "7" }
+
+# Bước 6 hái Dẫn Hồn Hoa (1.8.0): điểm ở nơi hoang gần nhất mang tên mộ địa / oan hồn (Mộ, Trủng, Táng, Cốt, Hồn, Quỷ, Thi,
+# Oan, Vong; không có thì di tích), main.js chọn. Thắng tà vật canh hoa thì được 1 Dẫn Hồn Hoa, sang bước 7 ở chỗ nhục thân
+# nằm; thua / rút lui thì bước 6 mọc lại ngay vạt hoa đó.
+- id: ev.dao_lu_tai_sinh_tim_hoa
+  nhan_mach: [dao_lu] # khai biến {doi_tuong}; main.js truyền id người đang chờ hồi sinh
+  kind: chien_dau
+  weight: 0
+  ten: Vạt hoa giữa mộ hoang
+  vars:
+    yeu:
+      from: enemy
+      theo_nguoi_choi: true
+      tag: [ta_vat]
+      canh_gioi: [0, 1]
+  text: >
+    {dia_danh} là chốn mộ hoang, xương trắng lấp dưới cỏ, oan hồn vất vưởng không siêu thoát được, đêm nào cũng nghe
+    tiếng khóc. Nơi âm khí đặc nhất, giữa những nấm mồ không bia, một vạt hoa đỏ không lá nở rộ: Dẫn Hồn Hoa, hút oan
+    hồn mà sống, thứ còn thiếu để đưa hồn {doi_tuong} về thân. Giữa vạt hoa, một con {yeu} đứng canh, quanh nó âm phong
+    cuộn từng vòng.
+  choices:
+    - text: Diệt {yeu}, hái một đóa Dẫn Hồn Hoa
+      effects:
+        - time: 0.25
+        - combat: "{yeu}"
+          muc: tinh_anh
+        - add_item: { id: item.dan_hon_hoa, so: 1 }
+          if: won
+        - log: Đóa hoa đỏ nằm trong tay ngươi, cánh hoa lạnh, màu không phai. Mang về cho nhục thân ngậm là dẫn được hồn.
+          if: won
+        - dao_lu_tai_sinh_buoc_hoa: xong
+          if: won
+        - log: "{yeu} vẫn đứng giữa vạt hoa. Phải quay lại lần khác."
+          if: { not: { node_flag: won } }
+        - dao_lu_tai_sinh_buoc_hoa: lai
+          if: { not: { node_flag: won } }
+    - text: Rút lui, lần sau quay lại
+      effects:
+        - time: 0.25
+        - log: Ngươi lùi ra khỏi bãi mộ. Vạt hoa vẫn đó, {yeu} vẫn canh.
+        - dao_lu_tai_sinh_buoc_hoa: lai
 
 # Sau khi hồi sinh (1.6.0): người sống lại khác giới với người chơi, chưa là đạo lữ, không phải con cháu thì ngỏ lời kết
 # đạo lữ để báo đáp. main.js mở sự kiện này ngay sau "Hồn nhập nhục thân" (biến doi_tuong = người vừa sống lại).
@@ -243,4 +299,5 @@
     "3": { encounter: ev.dao_lu_tai_sinh_tim_nhuong, tre_nam: [0.01, 0.03], tai: truoc }
     "4": { encounter: ev.dao_lu_tai_sinh_tim_lien, tre_nam: [0.01, 0.03], tai: truoc }
     "5": { encounter: ev.dao_lu_tai_sinh_nan_than, tre_nam: [0.01, 0.03], tai: truoc } # ngay chỗ vừa hái Thanh Liên
-    "6": { encounter: ev.dao_lu_tai_sinh_nhap_hon, tre_nam: [0.01, 0.03], tai: truoc } # chỗ nhục thân nằm
+    "6": { encounter: ev.dao_lu_tai_sinh_tim_hoa, tre_nam: [0.01, 0.03], tai: truoc } # chốn mộ hoang gần nhất (main.js chọn)
+    "7": { encounter: ev.dao_lu_tai_sinh_nhap_hon, tre_nam: [0.01, 0.03], tai: truoc } # chỗ nhục thân nằm

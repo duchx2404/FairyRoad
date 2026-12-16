@@ -1,0 +1,23 @@
+# Ba ấn khóa Thiên Môn: vật nhiệm vụ của chuỗi "Mở Thiên Môn". Chỉ có từ sự kiện của mod (chi_khai_bao), không rơi ngẫu nhiên.
+# Loại khac, không khai gia: không bán được, không vào bảng rơi / cửa hàng. main.js lấy lại cả ba khi chuỗi xong.
+# Hình mượn vật gốc, đặt ở main.js.
+- id: item.ninh_tam_sinh_xuat_hien_hon_an
+  ten: Hồn Ấn
+  loai: khac
+  pham_cap: 7
+  tag: [chi_khai_bao]
+  mo_ta: Mảnh ấn xanh lạnh như sương đêm, giữ một sợi hồn của Ninh Tam Sinh từ kiếp đầu tiên. Ấn thứ nhất của Thiên Môn.
+
+- id: item.ninh_tam_sinh_xuat_hien_huyet_an
+  ten: Huyết Ấn
+  loai: khac
+  pham_cap: 7
+  tag: [chi_khai_bao]
+  mo_ta: Mảnh ấn đỏ sẫm, bên trong vân máu xoáy chín vòng, mỗi vòng là một kiếp người. Ấn thứ hai của Thiên Môn.
+
+- id: item.ninh_tam_sinh_xuat_hien_tam_an
+  ten: Tâm Ấn
+  loai: khac
+  pham_cap: 7
+  tag: [chi_khai_bao]
+  mo_ta: Mảnh ấn trong suốt, nhìn vào chỉ thấy mặt mình. Tâm ma chín kiếp tan đi mới kết thành. Ấn thứ ba của Thiên Môn.
